@@ -11,7 +11,7 @@ import (
 func TestCaps(t *testing.T) {
 	want := map[string]Caps{
 		"darwin":  {ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true, Input: true},
-		"windows": {ListWindows: true, ShowClicks: true, ExcludesSelf: true},
+		"windows": {ListWindows: true, ShowClicks: true, ExcludesSelf: true, Input: true},
 	}[runtime.GOOS]
 	r := New()
 	if got := r.Caps(); got != want {
