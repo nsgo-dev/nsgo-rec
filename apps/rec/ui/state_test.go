@@ -246,6 +246,20 @@ func TestSystemEndGoesIdleWithError(t *testing.T) {
 	}
 }
 
+func TestStopOutsideKeepsRecording(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	sess.StopOutside()
+	h.waitState(StateEditing)
+	if sess.State() != recorderfake.Stopped {
+		t.Fatalf("session state = %v", sess.State())
+	}
+	if master := h.c.master.GetUntracked(); master != sess.Options.OutPath {
+		t.Fatalf("master = %q, want %q", master, sess.Options.OutPath)
+	}
+	h.expectViews("close overlay", "editor "+filepath.Base(sess.Options.OutPath))
+}
+
 func TestSystemPermissionEndOpensPermission(t *testing.T) {
 	h := newHarness(t, 0)
 	sess := h.record()

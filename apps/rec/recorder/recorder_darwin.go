@@ -28,7 +28,7 @@ const (
 	maxFPS = 120
 )
 
-// New returns the macOS Recorder, which records with ScreenCaptureKit's SCRecordingOutput. It must run from the app's bundle: an unbundled process is not among SCK's applications, so its own windows cannot be excluded from a display or region recording.
+// New returns the macOS Recorder, which records with ScreenCaptureKit's SCRecordingOutput. Display and region recordings exclude this app through its SCRunningApplication, which covers windows opened during the recording. An unbundled process is not among SCK's applications; for it they exclude the app's windows on screen when the recording starts, so a window opened later is recorded unless it is marked ExcludeFromCapture.
 func New() Recorder { return macRecorder{} }
 
 type macRecorder struct{}
@@ -150,7 +150,8 @@ type session struct {
 	startOnce, finishOnce sync.Once
 	fail                  chan struct{}
 	failOnce              sync.Once
-	failErr               error // written before fail closes
+	failErr               error       // written before fail closes
+	streamStopped         atomic.Bool // stream:didStopWithError: arrived, so the stream must not be sent stopCapture
 	ending                atomic.Bool
 	endOnce               sync.Once
 	endErr                error
@@ -248,11 +249,28 @@ func newFilter(c *content, t Target) (objc.ID, error) {
 	if err != nil {
 		return 0, err
 	}
-	var exclude []objc.ID
-	if self, ok := c.app(int32(os.Getpid())); ok {
-		exclude = append(exclude, self.obj)
+	pid := int32(os.Getpid())
+	if self, ok := c.app(pid); ok {
+		return alloc.Send(objcx.Sel("initWithDisplay:excludingApplications:exceptingWindows:"), d.obj, objcx.Array(self.obj), objcx.Array()), nil
 	}
-	return alloc.Send(objcx.Sel("initWithDisplay:excludingApplications:exceptingWindows:"), d.obj, objcx.Array(exclude...), objcx.Array()), nil
+	var own []objc.ID
+	for _, w := range c.windows {
+		if w.pid == pid {
+			own = append(own, w.obj)
+		}
+	}
+	return alloc.Send(objcx.Sel("initWithDisplay:excludingWindows:"), d.obj, objcx.Array(own...)), nil
+}
+
+// regionSource returns the part of rect, a region in points local to a display of size display, that the capture records: clipped to the display and aligned to its pixel grid at scale. It fails when nothing of rect is on the display.
+func regionSource(rect geom.Rect, display geom.Rect, scale float64) (geom.Rect, error) {
+	local := geom.Rect{W: display.W, H: display.H}
+	r := rect.Intersect(local)
+	if r.Empty() {
+		return geom.Rect{}, errors.New("recorder: the region is outside its display")
+	}
+	// Snap rounds the size to even pixels, which can reach one pixel past the edge; Clamp moves it back inside.
+	return r.Snap(scale).Clamp(local), nil
 }
 
 // newStreamConfig returns a retained SCStreamConfiguration: the source rectangle and pixel size for t, and the frame rate, cursor and click options of o, in BGRA.
@@ -272,12 +290,12 @@ func newStreamConfig(c *content, filter objc.ID, t Target, o Options) (objc.ID, 
 		if err != nil {
 			return 0, err
 		}
-		local := geom.Rect{W: d.frame.W, H: d.frame.H}
-		if t.Rect.Intersect(local).Empty() {
-			return 0, errors.New("recorder: the region is outside its display")
+		rect, err := regionSource(t.Rect, d.frame, scale)
+		if err != nil {
+			return 0, err
 		}
-		r := objcx.Rect(t.Rect.X, t.Rect.Y, t.Rect.W, t.Rect.H)
-		source, size = &r, t.Rect.Pixels(scale)
+		r := objcx.Rect(rect.X, rect.Y, rect.W, rect.H)
+		source, size = &r, rect.Pixels(scale)
 	case TargetDisplay:
 		d, err := c.display(t.DisplayID)
 		if err != nil {
@@ -309,7 +327,30 @@ func containsCodec(list []Codec, c Codec) bool {
 	return false
 }
 
-// failed records the error that ended the recording, from a delegate callback on an SCK queue. Unless Stop or Cancel is already ending the session, Done reports err at once and the session ends in the background, keeping its incomplete file for Cancel to remove.
+// streamDidStop handles stream:didStopWithError: on an SCK queue. Once the recording has started, a stop by the user or the system ends the session keeping its file; any other stop, or one during the start, fails it.
+func (s *session) streamDidStop(err error) {
+	s.streamStopped.Store(true)
+	if code := scCode(err); (code == scUserStopped || code == scSystemStopped) && s.isStarted() {
+		// end waits for recordingOutputDidFinishRecording, and release must not run inside the delegate's own callback.
+		go s.stoppedOutside(err)
+		return
+	}
+	s.failed(fmt.Errorf("recorder: the capture stopped: %w", err))
+}
+
+// stoppedOutside ends a session stopped outside the app. Done reports ErrStoppedBySystem once the file is complete, or what went wrong finishing it; when Stop or Cancel is already ending the session, they report instead.
+func (s *session) stoppedOutside(cause error) {
+	if s.ending.Load() {
+		return
+	}
+	if err := s.end(); err != nil {
+		s.deliver(err)
+		return
+	}
+	s.deliver(fmt.Errorf("%w: %w", ErrStoppedBySystem, cause))
+}
+
+// failed records the error that ended the recording, from a delegate callback on an SCK queue. Unless Stop, Cancel or a stop outside the app is already ending the session, Done reports err at once and the session ends in the background, keeping its incomplete file for Cancel to remove.
 func (s *session) failed(err error) {
 	s.failOnce.Do(func() {
 		s.failErr = err
@@ -338,7 +379,7 @@ func (s *session) deliver(err error) {
 	})
 }
 
-// end stops the capture once, waits for the file to be finished, releases the stream, and returns what went wrong. Later calls wait for the first and return its result.
+// end stops the capture once, waits for the file to be finished, releases the stream, and returns what went wrong. Later calls wait for the first and return its result. It does not deliver Done; its callers do.
 func (s *session) end() error {
 	s.endOnce.Do(func() {
 		s.ending.Store(true)
@@ -346,8 +387,9 @@ func (s *session) end() error {
 		stream, running := s.stream, s.requested && !s.startErr
 		s.mu.Unlock()
 		var errs []error
-		if running && !s.hasFailed() {
-			if err := stopCapture(stream); err != nil {
+		// A failed recording output leaves the stream capturing, so it is stopped unless the stream itself reported its stop.
+		if running && !s.streamStopped.Load() {
+			if err := stopCapture(stream); err != nil && scCode(err) != scAttemptToStop {
 				errs = append(errs, err)
 			}
 		}
@@ -364,7 +406,6 @@ func (s *session) end() error {
 		}
 		s.release()
 		s.endErr = errors.Join(errs...)
-		s.deliver(nil)
 	})
 	return s.endErr
 }
@@ -435,11 +476,14 @@ func (s *session) Stats() Stats {
 }
 
 func (s *session) Stop() (string, error) {
-	return s.path, s.end()
+	err := s.end()
+	s.deliver(nil)
+	return s.path, err
 }
 
 func (s *session) Cancel() error {
 	s.end()
+	s.deliver(nil)
 	return removeFile(s.path)
 }
 

@@ -373,9 +373,13 @@ func (c *Controller) poll(sess recorder.Session) {
 	})
 }
 
-// ended takes the end of sess the system reported; ends Stop, Restart and Cancel caused are ignored, as they no longer hold the session.
+// ended takes the end of sess the system reported; ends Stop, Restart and Cancel caused are ignored, as they no longer hold the session. A recording stopped outside the app, as from the menu bar's screen recording indicator, is complete and is kept as Stop keeps it.
 func (c *Controller) ended(sess recorder.Session, err error) {
 	if c.session != sess || err == nil {
+		return
+	}
+	if errors.Is(err, recorder.ErrStoppedBySystem) {
+		c.Stop()
 		return
 	}
 	c.dropSession()

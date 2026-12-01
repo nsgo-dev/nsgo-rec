@@ -16,6 +16,9 @@ import (
 // ErrPermission is returned, wrapped, by Start and Windows when the system refuses screen capture because the user has not granted Screen Recording to the app; the UI answers it with the permission window.
 var ErrPermission = errors.New("recorder: screen recording is not permitted")
 
+// ErrStoppedBySystem is what Session.Done delivers, wrapped, when the user or the system ended the recording outside the app, as from the menu bar's screen recording indicator. The file is complete: the UI keeps it by calling Stop, which returns its path.
+var ErrStoppedBySystem = errors.New("recorder: the recording was stopped outside the app")
+
 // TargetKind is what a recording captures.
 type TargetKind int
 
@@ -118,6 +121,6 @@ type Session interface {
 	Stop() (path string, err error)
 	// Cancel ends the recording and deletes its file.
 	Cancel() error
-	// Done delivers one value and then closes: nil after Stop or Cancel has ended the recording, or the error that ended it when the system did, as when the permission is revoked or the display is unplugged. The file of a session the system ended is incomplete; Cancel removes it.
+	// Done delivers one value and then closes: nil after Stop or Cancel has ended the recording; an error wrapping ErrStoppedBySystem when the recording was stopped outside the app and its file is complete; or the error that ended it when it failed, as when the permission is revoked or the display is unplugged, whose file is incomplete and which Cancel removes.
 	Done() <-chan error
 }

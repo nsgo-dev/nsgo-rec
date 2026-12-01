@@ -4,6 +4,7 @@ package recorderfake
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 
@@ -143,6 +144,15 @@ func (s *Session) Fail(err error) {
 	if s.state == Running {
 		s.state = Failed
 		s.end(err)
+	}
+}
+
+// StopOutside ends the session as a stop from the system's screen recording indicator would, delivering an error wrapping recorder.ErrStoppedBySystem on Done; Stop still writes the file and returns its path.
+func (s *Session) StopOutside() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state == Running {
+		s.end(fmt.Errorf("%w: stopped from the menu bar", recorder.ErrStoppedBySystem))
 	}
 }
 

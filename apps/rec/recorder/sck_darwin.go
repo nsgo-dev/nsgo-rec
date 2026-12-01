@@ -18,8 +18,17 @@ import (
 
 // This file is the ScreenCaptureKit binding: loading the frameworks, the two delegate classes, and reading SCShareableContent into Go values. recorder_darwin.go builds streams and sessions on top of it.
 
-// scUserDeclined is SCStreamErrorUserDeclined: the user has not allowed this app to record the screen.
-const scUserDeclined = -3801
+// SCStreamError codes from ScreenCaptureKit's SCError.h.
+const (
+	// scUserDeclined is SCStreamErrorUserDeclined: the user has not allowed this app to record the screen.
+	scUserDeclined = -3801
+	// scAttemptToStop is SCStreamErrorAttemptToStopStreamState: stopCapture was sent to a stream that is not running.
+	scAttemptToStop = -3808
+	// scUserStopped is SCStreamErrorUserStopped: the user stopped the stream from the system's screen recording indicator.
+	scUserStopped = -3817
+	// scSystemStopped is SCStreamErrorSystemStoppedStream: the system stopped the stream.
+	scSystemStopped = -3821
+)
 
 // minWindowSide is the smallest width and height, in points, of a window Windows lists; smaller windows are status items, tooltips and other helpers nobody means to record.
 const minWindowSide = 40
@@ -72,7 +81,7 @@ func loadSCK() error {
 	streamDelegateClass, err = objcx.RegisterClass("RecStreamDelegate", []string{"SCStreamDelegate"}, []objc.MethodDef{
 		{Cmd: objcx.Sel("stream:didStopWithError:"), Fn: func(self objc.ID, _ objc.SEL, _, nsErr objc.ID) {
 			if s := sessionOf(self); s != nil {
-				s.failed(fmt.Errorf("recorder: the capture stopped: %w", scError(nsErr)))
+				s.streamDidStop(scError(nsErr))
 			}
 		}},
 	})
@@ -127,11 +136,19 @@ func scError(err objc.ID) error {
 	if e == nil {
 		return nil
 	}
-	var ns *objcx.NSError
-	if errors.As(e, &ns) && ns.Domain == scErrorDomain && ns.Code == scUserDeclined {
+	if scCode(e) == scUserDeclined {
 		return fmt.Errorf("%w: %w", ErrPermission, e)
 	}
 	return e
+}
+
+// scCode returns the code of the SCStreamErrorDomain NSError err wraps, or 0 when it wraps none.
+func scCode(err error) int {
+	var ns *objcx.NSError
+	if errors.As(err, &ns) && ns.Domain == scErrorDomain {
+		return ns.Code
+	}
+	return 0
 }
 
 // ---- Shareable content ----
@@ -260,7 +277,7 @@ func (c *content) window(id uint32) (scWindow, error) {
 	return scWindow{}, fmt.Errorf("recorder: window %d is no longer on screen", id)
 }
 
-// app returns this process's SCRunningApplication. An app started outside its bundle is not listed, and then nothing of ours can be excluded from a display capture.
+// app returns this process's SCRunningApplication. An app started outside its bundle is not listed, and then newFilter excludes its windows one by one.
 func (c *content) app(pid int32) (scApp, bool) {
 	for _, a := range c.apps {
 		if a.pid == pid {
