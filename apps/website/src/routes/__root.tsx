@@ -13,7 +13,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { name: 'theme-color', content: '#F6FBFB' },
       // The fallback title, which the page routes replace with their own.
-      { title: 'Rec' },
+      { title: 'Reel' },
     ],
     links: [
       { rel: 'stylesheet', href: css },

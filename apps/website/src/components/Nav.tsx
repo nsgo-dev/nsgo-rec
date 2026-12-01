@@ -16,7 +16,7 @@ export function Nav({ t, lang }: { t: Dict; lang: Lang }) {
       <nav aria-label={t.nav.aria} className="mx-auto flex h-[72px] max-w-[1248px] items-center gap-4 px-4 sm:gap-9 sm:px-6">
         <Link to={home} aria-label={t.nav.home} className="flex items-center gap-2.5 text-xl font-extrabold text-ink no-underline">
           <Mark />
-          Rec
+          Reel
         </Link>
         <div className="hidden gap-7 text-[15px] font-semibold min-[860px]:flex">
           {links.map(([href, label]) => (

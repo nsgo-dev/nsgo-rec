@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-const LATEST_RELEASE_API = 'https://api.github.com/repos/nsgo-dev/nsgo-rec/releases/latest'
+const LATEST_RELEASE_API = 'https://api.github.com/repos/nsgo-dev/nsgo-reel/releases/latest'
 
 interface GitHubAsset {
   name: string
@@ -22,7 +22,7 @@ export interface LatestRelease {
 // Prefer a disk image, then a zipped app; a name that says it is for another platform is skipped.
 function pickMacAsset(assets: GitHubAsset[]): GitHubAsset | undefined {
   const forMac = assets.filter((a) => !/windows|win64|linux|\.exe$|\.msi$|\.deb$|\.rpm$|\.appimage$/i.test(a.name))
-  return forMac.find((a) => /\.dmg$/i.test(a.name)) ?? forMac.find((a) => /\.zip$/i.test(a.name) && /mac|darwin|arm64|rec/i.test(a.name))
+  return forMac.find((a) => /\.dmg$/i.test(a.name)) ?? forMac.find((a) => /\.zip$/i.test(a.name) && /mac|darwin|arm64|reel/i.test(a.name))
 }
 
 // GitHub answers 404 while the repository has no release; that is a normal state, not an error.
@@ -40,7 +40,7 @@ async function fetchLatestRelease(): Promise<LatestRelease | null> {
 }
 
 export const latestReleaseQuery = queryOptions({
-  queryKey: ['github', 'nsgo-rec', 'latest-release'],
+  queryKey: ['github', 'nsgo-reel', 'latest-release'],
   queryFn: fetchLatestRelease,
   staleTime: 10 * 60 * 1000,
   retry: 1,

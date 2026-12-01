@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Design tokens: the "晨雾蓝绿" palette of the Rec design, exposed as Tailwind theme variables (bg-accent, text-muted, ...). */
+/* Design tokens: the "晨雾蓝绿" palette of the Reel design, exposed as Tailwind theme variables (bg-accent, text-muted, ...). */
 @theme {
   --color-bg: #f6fbfb;
   --color-ink: #0a1418;
