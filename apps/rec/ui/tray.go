@@ -26,7 +26,7 @@ func NewTray(app *core.Scope, c *Controller) *desktop.Tray {
 		Tooltip: "Rec",
 		Width:   trayIconWidth,
 		View:    func(cx *core.Scope) core.Node { return trayIcon(cx, c) },
-		OnClick: func() { trayClick(c) },
+		OnClick: func() { pressed(c) },
 		Menu:    func() []desktop.MenuItem { return TrayMenu(app, c) },
 	})
 	app.Run(func() { app.Effect(func() { tr.SetTitle(trayTitle(c)) }) })
@@ -38,20 +38,12 @@ func (c *Controller) canRecord() bool {
 	return c.deps.Recorder != nil && c.deps.Media != nil && c.deps.Output != nil
 }
 
-// trayClick is a primary click on the icon.
-func trayClick(c *Controller) {
-	switch c.state.GetUntracked() {
-	case StateEditing, StateExporting:
-		if master := c.master.GetUntracked(); master != "" && c.Views.OpenEditor != nil {
-			c.Views.OpenEditor(master)
-		}
-	case StateIdle:
-		if c.canRecord() {
-			c.Toggle()
-		}
-	default:
-		c.Toggle()
+// pressed is a primary click on the icon and a press of the shortcut: Controller.Toggle, except that when idle it starts nothing without the backends a recording needs.
+func pressed(c *Controller) {
+	if c.state.GetUntracked() == StateIdle && !c.canRecord() {
+		return
 	}
+	c.Toggle()
 }
 
 // trayTitle is the text beside the icon: the countdown's seconds or the recording's elapsed time, nothing otherwise.
@@ -111,7 +103,7 @@ func trayIcon(cx *core.Scope, c *Controller) core.Node {
 	}}
 }
 
-// TrayMenu is the icon's menu for c's state: Stop, Restart and Cancel while recording; Cancel while selecting or counting down; else the record actions, the recordings saved last, the format and the settings.
+// TrayMenu is the icon's menu for c's state: Stop, Restart and Cancel while recording; Cancel while selecting or counting down; else the record actions, the recording whose editor was closed unsaved, the recordings saved last, the format and the settings.
 func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 	tail := []desktop.MenuItem{
 		{Separator: true},
@@ -145,13 +137,18 @@ func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 		{Label: "Record Region", Disabled: !idle, OnSelect: record(recorder.TargetRegion)},
 		{Label: "Record Screen", Disabled: !idle, OnSelect: record(recorder.TargetDisplay)},
 		{Label: "Record Window", Disabled: !idle, OnSelect: record(recorder.TargetWindow)},
-		{Separator: true},
+	}
+	if master := c.master.GetUntracked(); state == StateIdle && master != "" {
+		items = append(items, desktop.MenuItem{Label: "Open Last Recording", OnSelect: func() { c.OpenEditor(master) }})
+	}
+	items = append(items,
+		desktop.MenuItem{Separator: true},
 		recentMenu(app, c, prefs.Recent),
-		{Label: "Format", Items: []desktop.MenuItem{
+		desktop.MenuItem{Label: "Format", Items: []desktop.MenuItem{
 			{Label: "MP4", Radio: true, Checked: prefs.Format == settings.FormatMP4, OnSelect: format(settings.FormatMP4)},
 			{Label: "GIF", Radio: true, Checked: prefs.Format == settings.FormatGIF, OnSelect: format(settings.FormatGIF)},
 		}},
-	}
+	)
 	return append(items, tail...)
 }
 

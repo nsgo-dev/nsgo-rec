@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
-// Output is a fake ui.Output rooted at Dir. Its methods call done before they return.
+// Output is a fake ui.Output rooted at Dir. Its methods call done before they return, except SaveAs while HoldSaveAs is set.
 type Output struct {
 	// Dir holds the temporary files in Dir/cache and the saved ones in Dir/saved.
 	Dir string
@@ -23,8 +23,11 @@ type Output struct {
 	Err error
 	// RefreshedToken, when set, is what Save reports as the save directory's refreshed grant.
 	RefreshedToken string
+	// HoldSaveAs, when set, keeps SaveAs's dialog open until FinishSaveAs, as a user who has not picked yet.
+	HoldSaveAs bool
 
 	mu      sync.Mutex
+	held    func()
 	n       int
 	saved   []string
 	copied  []string
@@ -67,6 +70,36 @@ func (o *Output) Save(cx *core.Scope, src string, made time.Time, s settings.Set
 
 // SaveAs moves src to SaveAsPath, or reports a cancel when it is "".
 func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, done func(string, error)) {
+	if o.HoldSaveAs {
+		o.mu.Lock()
+		o.held = func() { o.saveAs(src, done) }
+		o.mu.Unlock()
+		return
+	}
+	o.saveAs(src, done)
+}
+
+// HeldSaveAs reports whether a SaveAs waits for FinishSaveAs.
+func (o *Output) HeldSaveAs() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.held != nil
+}
+
+// FinishSaveAs completes the SaveAs held by HoldSaveAs, as the user picking SaveAsPath or cancelling; call it on the graph goroutine of the scope SaveAs got. It reports whether a SaveAs was held.
+func (o *Output) FinishSaveAs() bool {
+	o.mu.Lock()
+	held := o.held
+	o.held = nil
+	o.mu.Unlock()
+	if held == nil {
+		return false
+	}
+	held()
+	return true
+}
+
+func (o *Output) saveAs(src string, done func(string, error)) {
 	if o.Err != nil {
 		done("", o.Err)
 		return

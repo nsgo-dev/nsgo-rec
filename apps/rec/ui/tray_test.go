@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -143,6 +142,30 @@ func TestTrayWhileRecording(t *testing.T) {
 	}
 }
 
+func TestTrayReopensARecordingClosedUnsaved(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	var opened []string
+	u.app.Post(func() { u.c.Views.OpenEditor = func(p string) { opened = append(opened, p) } })
+	u.app.ClickTrayIndex(0, core.MouseButtonLeft)
+	u.panel("1").Key("space")
+	u.panel("1").Key("enter")
+	u.recorded()
+	u.app.ClickTrayIndex(0, core.MouseButtonLeft)
+	u.waitState(StateEditing)
+	master := core.Untracked(u.c.cx, u.c.Master)
+	u.app.Post(u.c.EditorClosed)
+	u.app.Settle()
+	u.app.ClickTrayIndex(0, core.MouseButtonRight)
+	if _, ok := findItem(u.app.PopupMenu, "Open Last Recording"); !ok {
+		t.Fatalf("menu = %q, want Open Last Recording", menuLabels(u.app.PopupMenu))
+	}
+	u.app.ChoosePopup("Open Last Recording")
+	u.waitState(StateEditing)
+	if len(opened) != 2 || opened[1] != master {
+		t.Fatalf("opened %q, want %s again", opened, master)
+	}
+}
+
 func TestTrayWithoutBackendsDoesNotRecord(t *testing.T) {
 	if nsgotest.Target() != "" {
 		t.Skip("drives the tray, which nsgotest clicks headless only")
@@ -177,7 +200,7 @@ func TestHotKeyWithoutBackendsDoesNotRecord(t *testing.T) {
 	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
 	// nsgotest has no step that presses a registered global shortcut, so the test runs its callback.
-	app.Post(func() { hotKeyPressed(c) })
+	app.Post(func() { pressed(c) })
 	app.Settle()
 	if s := c.state.GetUntracked(); s != StateIdle {
 		t.Fatalf("state = %v, want idle", s)
@@ -186,11 +209,11 @@ func TestHotKeyWithoutBackendsDoesNotRecord(t *testing.T) {
 
 func TestHotKeyTogglesTheSelection(t *testing.T) {
 	u := startRecUI(t, noCountdown())
-	u.do(func() { hotKeyPressed(u.c) })
+	u.do(func() { pressed(u.c) })
 	if s := u.state(); s != StateSelecting {
 		t.Fatalf("state = %v, want selecting", s)
 	}
-	u.do(func() { hotKeyPressed(u.c) })
+	u.do(func() { pressed(u.c) })
 	if s := u.state(); s != StateIdle {
 		t.Fatalf("state = %v, want idle", s)
 	}
@@ -232,27 +255,14 @@ func TestHotKeyRegistersTheSettingsKey(t *testing.T) {
 	}
 }
 
-func TestHotKeyTakenShowsAnError(t *testing.T) {
+func TestATakenHotKeyShowsNoAlert(t *testing.T) {
 	u := startRecUI(t, noCountdown(), nsgotest.HotKeyTaken("mod+shift+6"))
 	if s := core.Untracked(u.c.cx, u.hk.State); s != core.HotKeyTaken {
 		t.Fatalf("state = %v, want taken", s)
 	}
-	if e := u.c.Error(); !strings.Contains(e, "⇧⌘6") {
-		t.Fatalf("error = %q", e)
-	}
-}
-
-func TestShortcutLabel(t *testing.T) {
-	for key, want := range map[string]string{
-		"mod+shift+6":      "⇧⌘6",
-		"ctrl+alt+r":       "⌃⌥R",
-		"shift+ctrl+space": "⌃⇧Space",
-		"f5":               "F5",
-		"mod++":            "⌘+",
-	} {
-		if got := ShortcutLabel(key); got != want {
-			t.Errorf("ShortcutLabel(%q) = %q, want %q", key, got, want)
-		}
+	// The settings window marks the shortcut; nothing interrupts the user at launch.
+	if e := core.Untracked(u.c.cx, u.c.Error); e != "" {
+		t.Fatalf("error = %q, want none", e)
 	}
 }
 

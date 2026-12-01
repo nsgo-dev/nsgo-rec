@@ -122,6 +122,25 @@ func TestEqualCoversEveryField(t *testing.T) {
 	}
 }
 
+func TestToggleCountdownRestoresItsSeconds(t *testing.T) {
+	s := Defaults()
+	s.Countdown = 5
+	off := s.ToggleCountdown()
+	if off.Countdown != 0 || off.LastCountdown != 5 {
+		t.Fatalf("off = %d, last %d", off.Countdown, off.LastCountdown)
+	}
+	if on := off.ToggleCountdown(); on.Countdown != 5 {
+		t.Fatalf("on again = %d, want 5", on.Countdown)
+	}
+	s.Countdown, s.LastCountdown = 0, 0
+	if on := s.ToggleCountdown(); on.Countdown != 3 {
+		t.Fatalf("on with nothing remembered = %d, want 3", on.Countdown)
+	}
+	if got := (Settings{LastCountdown: 7}).Normalize().LastCountdown; got != 0 {
+		t.Fatalf("Normalize kept LastCountdown %d", got)
+	}
+}
+
 func TestOptions(t *testing.T) {
 	o := Defaults().Options("/tmp/x.mp4")
 	if o.FPS != 60 || o.Codec != recorder.CodecH264 || !o.ShowCursor || o.ShowClicks || o.OutPath != "/tmp/x.mp4" {

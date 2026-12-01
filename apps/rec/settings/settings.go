@@ -51,6 +51,8 @@ type Settings struct {
 	HotKey string `json:"hotKey"`
 	// Countdown is the seconds counted down before recording starts: 0, 3 or 5.
 	Countdown int `json:"countdown"`
+	// LastCountdown is the countdown in seconds before it was turned off, which turning it on again restores; 0 when it was never turned off.
+	LastCountdown int `json:"lastCountdown,omitempty"`
 	// Format is what Save writes by default.
 	Format Format `json:"format"`
 	// FPS caps the recording's frame rate: 30 or 60.
@@ -94,6 +96,9 @@ func (s Settings) Normalize() Settings {
 	if !slices.Contains(Countdowns, s.Countdown) {
 		s.Countdown = d.Countdown
 	}
+	if !slices.Contains(Countdowns, s.LastCountdown) {
+		s.LastCountdown = 0
+	}
 	if s.Format != FormatMP4 && s.Format != FormatGIF {
 		s.Format = d.Format
 	}
@@ -131,6 +136,19 @@ func (s Settings) AddRecent(path string) Settings {
 	return s
 }
 
+// ToggleCountdown returns s with the countdown turned off when it is on, remembering its seconds, or else turned back on at the seconds it had, 3 when none are remembered.
+func (s Settings) ToggleCountdown() Settings {
+	if s.Countdown > 0 {
+		s.LastCountdown, s.Countdown = s.Countdown, 0
+		return s
+	}
+	s.Countdown = s.LastCountdown
+	if s.Countdown <= 0 {
+		s.Countdown = Defaults().Countdown
+	}
+	return s
+}
+
 // Options returns the recorder options the settings ask for, writing to out.
 func (s Settings) Options(out string) recorder.Options {
 	return recorder.Options{FPS: s.FPS, Codec: s.Codec, ShowCursor: s.ShowCursor, ShowClicks: s.ShowClicks, OutPath: out}
@@ -141,7 +159,7 @@ func (s Settings) Equal(o Settings) bool {
 	if (s.LastRegion == nil) != (o.LastRegion == nil) || s.LastRegion != nil && *s.LastRegion != *o.LastRegion {
 		return false
 	}
-	return slices.Equal(s.Recent, o.Recent) && s.HotKey == o.HotKey && s.Countdown == o.Countdown && s.Format == o.Format &&
+	return slices.Equal(s.Recent, o.Recent) && s.HotKey == o.HotKey && s.Countdown == o.Countdown && s.LastCountdown == o.LastCountdown && s.Format == o.Format &&
 		s.FPS == o.FPS && s.GIFFPS == o.GIFFPS && s.GIFScale == o.GIFScale && s.ShowCursor == o.ShowCursor &&
 		s.ShowClicks == o.ShowClicks && s.Codec == o.Codec && s.SaveDir == o.SaveDir && s.SaveDirToken == o.SaveDirToken
 }

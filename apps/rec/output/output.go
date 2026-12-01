@@ -40,6 +40,8 @@ const (
 	clipboardDir  = "clipboard"
 	// DragDir is the subdirectory of the recordings directory where the editor puts the readable names it drags out; New cleans it with the rest.
 	DragDir = "drag"
+	// ReadyDir is the subdirectory of DragDir where the editor keeps the export it made ahead for a drag, apart from the recording's own link, which may have the same name; New cleans it with the rest.
+	ReadyDir = "ready"
 )
 
 // Output keeps Rec's files. Its methods may be called from the graph goroutine; the ones taking a scope do their file work on a goroutine and call done on the scope's graph goroutine.
@@ -63,7 +65,7 @@ func New(cx *core.Scope) (*Output, error) {
 // NewIn returns an Output keeping its files in dir and telling the time with now, after deleting the files in dir older than StaleAge.
 func NewIn(dir string, now func() time.Time) (*Output, error) {
 	o := &Output{cache: dir, now: now}
-	for _, d := range []string{o.recordings(), filepath.Join(o.recordings(), DragDir), o.clipboard()} {
+	for _, d := range []string{o.recordings(), filepath.Join(o.recordings(), DragDir), filepath.Join(o.recordings(), DragDir, ReadyDir), o.clipboard()} {
 		if err := removeStale(d, now().Add(-StaleAge)); err != nil {
 			return nil, err
 		}

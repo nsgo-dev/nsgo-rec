@@ -392,7 +392,7 @@ func TestSaveTrimmedMP4(t *testing.T) {
 func TestSaveAsCancelKeepsEditor(t *testing.T) {
 	h := newHarness(t, 0)
 	master := h.edit()
-	h.do(func() { h.c.SaveAs(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
+	h.do(func() { h.c.SaveAs(h.c.cx, Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
 	h.waitState(StateEditing)
 	if len(h.out.Saved()) != 0 {
 		t.Fatal("a cancelled Save As saved")
@@ -405,7 +405,7 @@ func TestSaveAsCancelKeepsEditor(t *testing.T) {
 		t.Fatalf("removed %v, want the GIF export", removed)
 	}
 	h.out.SaveAsPath = filepath.Join(t.TempDir(), "mine.gif")
-	h.do(func() { h.c.SaveAs(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
+	h.do(func() { h.c.SaveAs(h.c.cx, Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
 	h.waitState(StateIdle)
 	if saved := h.out.Saved(); len(saved) != 1 || saved[0] != h.out.SaveAsPath {
 		t.Fatalf("saved %v", saved)
@@ -526,6 +526,100 @@ func TestEditorClosedKeepsMaster(t *testing.T) {
 	h.expectState(StateIdle)
 	if _, err := os.Stat(master); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("closing a discarded editor kept the master: %v", err)
+	}
+}
+
+func TestSaveAsFinishingLateLeavesANewerRecording(t *testing.T) {
+	h := newHarness(t, 0)
+	first := h.edit()
+	h.out.HoldSaveAs = true
+	h.out.SaveAsPath = filepath.Join(t.TempDir(), "first.mp4")
+	h.do(func() { h.c.SaveAs(h.c.cx, Export{Format: settings.FormatMP4}) })
+	h.app.WaitUntil(wait, h.out.HeldSaveAs)
+	// The user closes the editor with the dialog still open, then records again.
+	h.do(func() { h.c.EditorClosed() })
+	h.expectState(StateIdle)
+	second := h.edit()
+	if second == first {
+		t.Fatal("the second recording reused the first's path")
+	}
+	var held bool
+	h.do(func() { held = h.out.FinishSaveAs() })
+	if !held {
+		t.Fatal("no Save As was waiting")
+	}
+	h.expectState(StateEditing)
+	if got := h.c.master.GetUntracked(); got != second {
+		t.Fatalf("master = %q, want the second recording %q", got, second)
+	}
+	if _, err := os.Stat(second); err != nil {
+		t.Fatalf("the late save deleted the second recording: %v", err)
+	}
+	if recent := h.c.prefs.GetUntracked().Recent; len(recent) != 1 || recent[0] != h.out.SaveAsPath {
+		t.Fatalf("Recent = %q, want the first recording's save", recent)
+	}
+	if _, err := os.Stat(h.out.SaveAsPath); err != nil {
+		t.Fatalf("the first recording was not saved: %v", err)
+	}
+	h.expectViews()
+}
+
+func TestSaveAsFinishingDuringARecordingKeepsIt(t *testing.T) {
+	h := newHarness(t, 0)
+	h.edit()
+	h.out.HoldSaveAs = true
+	h.out.SaveAsPath = filepath.Join(t.TempDir(), "first.mp4")
+	h.do(func() { h.c.SaveAs(h.c.cx, Export{Format: settings.FormatMP4}) })
+	h.app.WaitUntil(wait, h.out.HeldSaveAs)
+	h.do(func() { h.c.EditorClosed() })
+	sess := h.record()
+	h.do(func() { h.out.FinishSaveAs() })
+	h.expectState(StateRecording)
+	if sess.State() != recorderfake.Running {
+		t.Fatalf("session state = %v", sess.State())
+	}
+	if h.c.master.GetUntracked() != "" {
+		t.Fatal("the saved recording is still the master")
+	}
+	h.expectViews()
+}
+
+func TestANewRecordingReplacesOneClosedUnsaved(t *testing.T) {
+	h := newHarness(t, 0)
+	first := h.edit()
+	h.do(func() { h.c.EditorClosed() })
+	second := h.edit()
+	if _, err := os.Stat(first); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the recording closed unsaved stayed in the cache: %v", err)
+	}
+	if _, err := os.Stat(second); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestToggleWhileEditingShowsTheEditor(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	h.do(func() { h.c.Toggle() })
+	h.expectState(StateEditing)
+	h.expectViews("editor " + filepath.Base(master))
+}
+
+func TestTheEditorSnapsToTheRecordingsFrameRate(t *testing.T) {
+	h := newHarness(t, 0)
+	h.record()
+	// The frame rate changes in the settings while recording at 60 fps.
+	h.do(func() {
+		s := h.c.prefs.GetUntracked()
+		s.FPS = 30
+		if err := h.c.SetSettings(s); err != nil {
+			t.Error(err)
+		}
+	})
+	h.do(func() { h.c.Stop() })
+	h.waitState(StateEditing)
+	if fps := h.c.MasterFPS(); fps != 60 {
+		t.Fatalf("MasterFPS = %d, want 60", fps)
 	}
 }
 

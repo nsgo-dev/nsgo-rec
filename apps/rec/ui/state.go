@@ -143,8 +143,12 @@ type Controller struct {
 	prefs      *core.Signal[settings.Settings]
 
 	// gen changes whenever a start, countdown or export is abandoned, so that what a goroutine posts for an older one is dropped.
-	gen          int
-	session      recorder.Session
+	gen     int
+	session recorder.Session
+	// recFPS is the frame rate of the recording started last, and masterFPS that of master, which the editor's trim handles snap to.
+	recFPS, masterFPS int
+	// saving is the recording a Save or Save As is placing, which a new recording must not delete as it replaces the master; saved deals with it.
+	saving       string
 	stopTimer    func() bool
 	stopPoll     func() bool
 	stopDiscard  func() bool
@@ -197,6 +201,9 @@ func (c *Controller) Stats() recorder.Stats { return c.stats.Get() }
 // Master returns the path of the recording last stopped, which the editor shows; "" once it was saved or discarded.
 func (c *Controller) Master() string { return c.master.Get() }
 
+// MasterFPS returns the frame rate master was recorded at, 0 when unknown.
+func (c *Controller) MasterFPS() int { return c.masterFPS }
+
 // Progress returns how far an export is, from 0 to 1.
 func (c *Controller) Progress() float64 { return c.progress.Get() }
 
@@ -247,7 +254,7 @@ func (c *Controller) DismissError() { c.errMsg.Set("") }
 
 // ---- Selecting and recording ----
 
-// Toggle is the hot key's and the tray icon's action: it starts selecting a region when idle, stops a running recording, and cancels a selection, countdown or start.
+// Toggle is the hot key's and the tray icon's action: it starts selecting a region when idle, stops a running recording, cancels a selection, countdown or start, and brings the editor to the front while a recording is in it.
 func (c *Controller) Toggle() {
 	switch c.state.GetUntracked() {
 	case StateIdle:
@@ -256,6 +263,10 @@ func (c *Controller) Toggle() {
 		c.Cancel()
 	case StateRecording:
 		c.Stop()
+	case StateEditing, StateExporting:
+		if master := c.master.GetUntracked(); master != "" && c.Views.OpenEditor != nil {
+			c.Views.OpenEditor(master)
+		}
 	}
 }
 
@@ -344,6 +355,7 @@ func (c *Controller) StartRecording() {
 	gen := c.gen
 	c.state.Set(StateStarting)
 	t, opts := c.target.GetUntracked(), c.prefs.GetUntracked().Options(out)
+	c.recFPS = opts.FPS
 	rec, ctx := c.deps.Recorder, c.ctx
 	go func() {
 		sess, err := rec.Start(ctx, t, opts)
@@ -403,7 +415,7 @@ func (c *Controller) Stop() {
 	if c.state.GetUntracked() != StateRecording {
 		return
 	}
-	sess := c.dropSession()
+	sess, fps := c.dropSession(), c.recFPS
 	c.state.Set(StateStopping)
 	go func() {
 		path, err := sess.Stop()
@@ -415,6 +427,7 @@ func (c *Controller) Stop() {
 				c.fail(err)
 				return
 			}
+			c.masterFPS = fps
 			c.OpenEditor(path)
 		})
 	}()
@@ -482,10 +495,16 @@ func (c *Controller) toIdle() {
 
 // ---- Editing ----
 
-// OpenEditor opens the recording at path in the editor, after a recording stops or to reopen one closed unsaved.
+// OpenEditor opens the recording at path in the editor, after a recording stops or to reopen one closed unsaved. A new recording replaces the one closed unsaved, which is deleted.
 func (c *Controller) OpenEditor(path string) {
 	switch c.state.GetUntracked() {
-	case StateIdle, StateStopping:
+	case StateIdle:
+	case StateStopping:
+		if old := c.master.GetUntracked(); old != "" && old != path && old != c.saving {
+			if err := c.deps.Output.Remove(old); err != nil {
+				c.ShowError(err)
+			}
+		}
 	default:
 		return
 	}
@@ -498,7 +517,7 @@ func (c *Controller) OpenEditor(path string) {
 	}
 }
 
-// EditorClosed is the editor's report that the user closed it. A discarded recording is deleted now; one closed unsaved stays in the cache as Master until the next is stopped, and OpenEditor reopens it.
+// EditorClosed is the editor's report that the user closed it. A discarded recording is deleted now; one closed unsaved stays in the cache as Master until the next is stopped, and OpenEditor reopens it, as the tray menu's Open Last Recording does.
 func (c *Controller) EditorClosed() {
 	if c.discarding.GetUntracked() {
 		c.finishDiscard()
@@ -545,11 +564,12 @@ func (c *Controller) finishDiscard() {
 
 // Save exports e and saves it to the save directory, revealing it in Finder, then closes the editor.
 func (c *Controller) Save(e Export) {
-	c.export(e, func(path string, made time.Time, done func()) {
+	c.export(e, func(x exportRun) {
+		c.saving = x.master
 		s := c.prefs.GetUntracked()
-		c.deps.Output.Save(c.cx, path, made, s, func(saved, token string, err error) {
+		c.deps.Output.Save(c.cx, x.path, x.made, s, func(saved, token string, err error) {
 			c.refreshToken(s.SaveDirToken, token)
-			c.saved(path, saved, err, done)
+			c.saved(x, saved, err)
 		})
 	})
 }
@@ -566,21 +586,22 @@ func (c *Controller) refreshToken(old, token string) {
 	}
 }
 
-// SaveAs exports e and saves it where the user picks, then closes the editor; when the user cancels, the editor stays.
-func (c *Controller) SaveAs(e Export) {
-	c.export(e, func(path string, made time.Time, done func()) {
-		c.deps.Output.SaveAs(c.cx, path, made, func(saved string, err error) {
-			c.saved(path, saved, err, done)
+// SaveAs exports e and saves it where the user picks, then closes the editor; when the user cancels, the editor stays. cx is the editor's scope, so the save dialog is a sheet on the editor, which cannot close under it.
+func (c *Controller) SaveAs(cx *core.Scope, e Export) {
+	c.export(e, func(x exportRun) {
+		c.saving = x.master
+		c.deps.Output.SaveAs(cx, x.path, x.made, func(saved string, err error) {
+			c.saved(x, saved, err)
 		})
 	})
 }
 
 // Copy exports e and puts the file on the clipboard; the editor stays.
 func (c *Controller) Copy(e Export) {
-	c.export(e, func(path string, made time.Time, done func()) {
-		c.deps.Output.Copy(c.cx, path, made, func(err error) {
-			done()
-			c.removeExport(path)
+	c.export(e, func(x exportRun) {
+		c.deps.Output.Copy(c.cx, x.path, x.made, func(err error) {
+			x.done()
+			x.remove()
 			if err != nil {
 				c.ShowError(err)
 			}
@@ -588,11 +609,18 @@ func (c *Controller) Copy(e Export) {
 	})
 }
 
-// saved finishes Save and SaveAs: path, the export, was moved to saved, or the user cancelled when saved is "".
-func (c *Controller) saved(path, saved string, err error, done func()) {
-	done()
+// saved finishes Save and SaveAs: x's file was moved to saved, or the user cancelled when saved is "". The saved file goes to Recent in any case, but the editor is closed only while x's recording is still the master: a recording stopped since, with its editor, stays as it is, and x's recording, which it replaced, is deleted whether or not the save succeeded.
+func (c *Controller) saved(x exportRun, saved string, err error) {
+	x.done()
+	if c.saving == x.master {
+		c.saving = ""
+	}
+	current := c.master.GetUntracked() == x.master
 	if err != nil || saved == "" {
-		c.removeExport(path)
+		x.remove()
+		if !current {
+			c.remove(x.master)
+		}
 		if err != nil {
 			c.ShowError(err)
 		}
@@ -601,22 +629,19 @@ func (c *Controller) saved(path, saved string, err error, done func()) {
 	if err := c.SetSettings(c.prefs.GetUntracked().AddRecent(saved)); err != nil {
 		c.ShowError(err)
 	}
-	if master := c.master.GetUntracked(); master != path {
-		if err := c.deps.Output.Remove(master); err != nil {
-			c.ShowError(err)
-		}
+	if x.master != x.path {
+		c.remove(x.master)
+	}
+	if !current {
+		return
 	}
 	c.master.Set("")
-	c.state.Set(StateIdle)
-	call(c.Views.CloseEditor)
-}
-
-// removeExport deletes path, an export, unless it is the master itself.
-func (c *Controller) removeExport(path string) {
-	if path != c.master.GetUntracked() {
-		if err := c.deps.Output.Remove(path); err != nil {
-			c.ShowError(err)
-		}
+	// The master is kept while the editor is closed and through a new selection, countdown or recording, which the save must not end.
+	switch c.state.GetUntracked() {
+	case StateEditing, StateExporting:
+		c.abandonExport()
+		c.state.Set(StateIdle)
+		call(c.Views.CloseEditor)
 	}
 }
 
@@ -639,8 +664,42 @@ func (c *Controller) abandonExport() {
 	c.progress.Set(0)
 }
 
-// export renders e from the master on a goroutine, then hands the file and the recording's time (the master's modification time, which the editor's drag link is named for too) to then on the graph goroutine, in StateExporting; then calls done once it has finished with the file, which goes back to StateEditing unless then left the editor.
-func (c *Controller) export(e Export, then func(path string, made time.Time, done func())) {
+// remove deletes the file at path, reporting a failure.
+func (c *Controller) remove(path string) {
+	if err := c.deps.Output.Remove(path); err != nil {
+		c.ShowError(err)
+	}
+}
+
+// exportRun is a finished export that Save, Save As or Copy is placing.
+type exportRun struct {
+	c *Controller
+	// gen is the Controller's gen when the export started, and master the recording it was made from.
+	gen    int
+	master string
+	// path is the file made, master itself for a whole MP4; made is the recording's time, the master's modification time, which the editor's drag link is named for too.
+	path string
+	made time.Time
+}
+
+// done goes back from StateExporting to StateEditing, unless the export was abandoned or the state moved on meanwhile.
+func (x exportRun) done() {
+	c := x.c
+	if c.gen == x.gen && c.state.GetUntracked() == StateExporting {
+		c.state.Set(StateEditing)
+		c.progress.Set(0)
+	}
+}
+
+// remove deletes the export's file, unless it is the master itself.
+func (x exportRun) remove() {
+	if x.path != x.master {
+		x.c.remove(x.path)
+	}
+}
+
+// export renders e from the master on a goroutine, then hands the result to then on the graph goroutine, in StateExporting; then calls its done once it has finished with the file.
+func (c *Controller) export(e Export, then func(x exportRun)) {
 	if c.state.GetUntracked() != StateEditing || c.discarding.GetUntracked() {
 		return
 	}
@@ -680,12 +739,7 @@ func (c *Controller) export(e Export, then func(path string, made time.Time, don
 				return
 			}
 			c.progress.Set(1)
-			then(path, made, func() {
-				if c.gen == gen && c.state.GetUntracked() == StateExporting {
-					c.state.Set(StateEditing)
-					c.progress.Set(0)
-				}
-			})
+			then(exportRun{c: c, gen: gen, master: master, path: path, made: made})
 		})
 	}()
 }

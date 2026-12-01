@@ -225,16 +225,26 @@ func TestTrayMenuOpensSettings(t *testing.T) {
 func TestTheAppKeepsRecordingsInItsCache(t *testing.T) {
 	skipOnTarget(t)
 	var c *ui.Controller
+	var cache string
 	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		cache = app.CacheDir()
 		c = start(app, ui.Deps{Recorder: &recorderfake.Recorder{}, Media: mediafake.New(640, 480, time.Second, 30)})
 	}, macDesktop)
 	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
 	if alerts := app.Alerts(); len(alerts) != 0 {
 		t.Fatalf("alerts at start: %+v", alerts)
 	}
-	app.ClickTrayIndex(0, core.MouseButtonLeft)
-	if s := c.State(); s != ui.StateSelecting {
-		t.Fatalf("state = %v after a click, want selecting", s)
+	h := &harness{t: t, app: app, c: c}
+	h.selectDisplay()
+	h.waitState(ui.StateRecording)
+	h.click(core.MouseButtonLeft)
+	h.waitState(ui.StateEditing)
+	master := c.Master()
+	if cache == "" || filepath.Dir(master) != filepath.Join(cache, "recordings") {
+		t.Fatalf("recording at %s, want it in %s", master, filepath.Join(cache, "recordings"))
+	}
+	if _, err := os.Stat(master); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -96,7 +96,7 @@ func TestSettingsShowsATakenShortcut(t *testing.T) {
 	var state *core.Signal[core.HotKeyState]
 	h.app.Post(func() {
 		state = core.NewSignal(h.c.cx, core.HotKeyRegistered)
-		h.c.Views.OpenSettings = NewSettingsWindow(h.c.cx, h.c, state.Get).Open
+		h.c.Views.OpenSettings = NewSettingsWindow(h.c.cx, h.c, state.Get, nil).Open
 	})
 	s := h.openSettings()
 	if s.Exists("id:hotkey-taken") {
@@ -106,6 +106,41 @@ func TestSettingsShowsATakenShortcut(t *testing.T) {
 	s.WaitFor("id:hotkey-taken", wait)
 }
 
+func TestShortcutFieldPausesTheShortcut(t *testing.T) {
+	h := newEditorHarness(t, settings.Defaults())
+	var paused []bool
+	h.app.Post(func() {
+		h.c.Views.OpenSettings = NewSettingsWindow(h.c.cx, h.c, nil, func(on bool) { paused = append(paused, on) }).Open
+	})
+	s := h.openSettings()
+	last := func() bool {
+		var on bool
+		h.app.Post(func() { on = len(paused) > 0 && paused[len(paused)-1] })
+		h.app.Settle()
+		return on
+	}
+	if last() {
+		t.Fatal("the shortcut is paused before the field records")
+	}
+	s.Press("id:hotkey")
+	if !last() {
+		t.Fatal("the shortcut stays registered while the field records")
+	}
+	// Typing the current shortcut reaches the field, which stores it and lets the shortcut register again.
+	s.Key("mod+shift+6")
+	if last() {
+		t.Fatal("the shortcut stays paused after the field took one")
+	}
+	if got := h.c.prefs.GetUntracked().HotKey; got != "mod+shift+6" {
+		t.Fatalf("shortcut = %q", got)
+	}
+	s.Press("id:hotkey")
+	s.Key("escape")
+	if last() {
+		t.Fatal("the shortcut stays paused after Escape")
+	}
+}
+
 func TestHotKeyText(t *testing.T) {
 	for key, want := range map[string]string{
 		"mod+shift+6":  "⇧⌘6",
@@ -113,6 +148,8 @@ func TestHotKeyText(t *testing.T) {
 		"mod+space":    "⌘Space",
 		"f5":           "F5",
 		"mod+shift+up": "⇧⌘↑",
+		"mod++":        "⌘+",
+		"mod+left":     "⌘←",
 	} {
 		if got := hotKeyText(key); got != want {
 			t.Errorf("hotKeyText(%q) = %q, want %q", key, got, want)

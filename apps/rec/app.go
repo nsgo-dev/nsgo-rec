@@ -33,7 +33,7 @@ func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 	if deps.GIF == nil {
 		deps.GIF = writeGIF
 	}
-	// output.New also deletes what earlier runs left in the cache. Without an Output the tray offers no recording, and the error says why once the views are wired.
+	// output.New also deletes the files earlier runs left in the cache more than output.StaleAge (24 hours) ago. Without an Output the tray offers no recording, and the error says why once the views are wired.
 	var outErr error
 	if deps.Output == nil {
 		out, err := output.New(app)
@@ -52,7 +52,7 @@ func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 		OpenEditor:     editor.Open,
 		CloseEditor:    editor.Close,
 		OpenPermission: func() { ui.OpenPermission(app) },
-		OpenSettings:   ui.NewSettingsWindow(app, c, hotKey.State).Open,
+		OpenSettings:   ui.NewSettingsWindow(app, c, hotKey.State, hotKey.Pause).Open,
 		ShowError:      func(msg string) { showError(app, c, msg) },
 	}
 	ui.NewTray(app, c)

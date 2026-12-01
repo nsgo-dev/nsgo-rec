@@ -19,12 +19,20 @@ import (
 type SettingsWindow struct {
 	cx     *core.Scope
 	c      *Controller
-	hotKey func() core.HotKeyState
+	hotKey shortcut
 }
 
-// NewSettingsWindow returns the settings of c, opening its window in cx, the app's scope. hotKey reports the registration state of the shortcut the settings name, so the window can say when another app holds it; nil says nothing.
-func NewSettingsWindow(cx *core.Scope, c *Controller, hotKey func() core.HotKeyState) *SettingsWindow {
-	return &SettingsWindow{cx: cx, c: c, hotKey: hotKey}
+// shortcut is what the settings window knows of the registered shortcut.
+type shortcut struct {
+	// state reports the registration state of the shortcut the settings name, so the window can say when another app holds it; nil says nothing.
+	state func() core.HotKeyState
+	// pause unregisters the shortcut while the shortcut field records one (HotKey.Pause); nil pauses nothing.
+	pause func(on bool)
+}
+
+// NewSettingsWindow returns the settings of c, opening its window in cx, the app's scope. hotKey reports the registration state of the shortcut the settings name and pause unregisters it while the shortcut field records a new one (HotKey.State and HotKey.Pause); either may be nil.
+func NewSettingsWindow(cx *core.Scope, c *Controller, hotKey func() core.HotKeyState, pause func(on bool)) *SettingsWindow {
+	return &SettingsWindow{cx: cx, c: c, hotKey: shortcut{state: hotKey, pause: pause}}
 }
 
 // Open shows the settings window, bringing it to the front when it is open already.
@@ -49,7 +57,7 @@ func (p prefsEditor) update(change func(s *settings.Settings)) error {
 }
 
 // settingsView is every setting, in a recording section and a saving section.
-func settingsView(cx *core.Scope, c *Controller, hotKey func() core.HotKeyState) core.Node {
+func settingsView(cx *core.Scope, c *Controller, hotKey shortcut) core.Node {
 	p := prefsEditor{c}
 	get := func() settings.Settings { return c.Settings() }
 	return core.Scroll{TestID: "settings", Class: "flex-1 bg-white dark:bg-neutral-900", Children: []core.Node{
@@ -187,9 +195,13 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 
 // ---- Shortcut ----
 
-// hotKeyField records the shortcut: pressed, it takes the next key combination with a modifier; Escape gives up, Delete removes the shortcut. It says when another app holds the shortcut.
-func hotKeyField(cx *core.Scope, p prefsEditor, hotKey func() core.HotKeyState) core.Node {
+// hotKeyField records the shortcut: pressed, it takes the next key combination with a modifier; Escape gives up, Delete removes the shortcut. The shortcut is unregistered while it records, so that typing it again reaches the field. It says when another app holds the shortcut.
+func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 	recording := core.NewSignal(cx, false)
+	if hotKey.pause != nil {
+		cx.Effect(func() { hotKey.pause(recording.Get()) })
+		cx.Cleanup(func() { hotKey.pause(false) })
+	}
 	ref := &core.Ref{}
 	current := func() string { return p.c.Settings().HotKey }
 	return core.View{Class: "items-end gap-1", Children: []core.Node{
@@ -250,7 +262,7 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey func() core.HotKeyState) 
 					OnPress: func() { p.update(func(s *settings.Settings) { s.HotKey = "" }) }}
 			}},
 		}},
-		core.Show{When: func() bool { return hotKey != nil && current() != "" && hotKey() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
+		core.Show{When: func() bool { return hotKey.state != nil && current() != "" && hotKey.state() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
 			return core.Text{TestID: "hotkey-taken", Class: "text-xs text-red-600 dark:text-red-400", Content: "Another app uses this shortcut"}
 		}},
 	}}
@@ -285,9 +297,9 @@ func isFunctionKey(key string) bool {
 	return err == nil && n >= 1 && n <= 20 && key == fmt.Sprintf("f%d", n)
 }
 
-// hotKeyText shows a shortcut as macOS's menus do: "⌘⇧6", modifiers in Control, Option, Shift, Command order.
+// hotKeyText shows a shortcut as macOS's menus do: "⇧⌘6", modifiers in Control, Option, Shift, Command order.
 func hotKeyText(key string) string {
-	parts := strings.Split(key, "+")
+	parts := splitKey(key)
 	mods := parts[:len(parts)-1]
 	var b strings.Builder
 	for _, m := range []struct{ name, symbol string }{{"ctrl", "⌃"}, {"alt", "⌥"}, {"shift", "⇧"}, {"mod", "⌘"}, {"meta", "⌘"}} {
@@ -305,4 +317,17 @@ func hotKeyText(key string) string {
 	}
 	b.WriteString(name)
 	return b.String()
+}
+
+// splitKey splits a shortcut at its "+" signs, keeping a "+" key itself: "mod++" is "mod" and "+".
+func splitKey(key string) []string {
+	var parts []string
+	start := 0
+	for i := 0; i < len(key); i++ {
+		if key[i] == '+' && i > start {
+			parts = append(parts, key[start:i])
+			start = i + 1
+		}
+	}
+	return append(parts, key[start:])
 }

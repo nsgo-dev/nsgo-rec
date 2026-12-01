@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"os"
@@ -57,7 +58,10 @@ func (e *EditorWindow) Close() {
 // clipboardFiler is an Output that tells which file it put on the clipboard last (output.Output does): the editor shows a copied GIF's actual size and drags that file out.
 type clipboardFiler interface{ ClipboardFile() string }
 
-// exported is a file an export of this editor made that is still around: the clipboard's copy of the last export copied.
+// prepareDelay is how long the export must stay unchanged before the editor makes its file for a drag.
+const prepareDelay = 500 * time.Millisecond
+
+// exported is a file an export of this editor made that is still around: the clipboard's copy of the last export copied, or the file made ahead for a drag.
 type exported struct {
 	export Export
 	path   string
@@ -67,6 +71,7 @@ type exported struct {
 // editState is one editor's: the recording, its trim and the export chosen.
 type editState struct {
 	c    *Controller
+	cx   *core.Scope
 	path string
 	ref  *core.Ref
 
@@ -79,8 +84,12 @@ type editState struct {
 	gifFPS *core.Signal[int]
 	scale  *core.Signal[int]
 	copied *core.Signal[exported]
+	// ready is the export made ahead under a readable name for a drag, and the size text; empty until made.
+	ready *core.Signal[exported]
 	// link is a hard link to the recording under a readable name, which a drag carries out while the export is the recording itself; "" until made.
 	link *core.Signal[string]
+	// made is the recording's time, its modification time, which the drag names are made of; zero until loaded.
+	made time.Time
 
 	// fps is the frame rate the handles snap to; width the timeline's.
 	fps   float64
@@ -97,8 +106,13 @@ type editState struct {
 // editor is the editor's content for the recording at path: the preview, the timeline with its trim handles, and a row choosing the format, then Copy and Save.
 func editor(cx *core.Scope, c *Controller, path string) core.Node {
 	prefs := c.prefs.GetUntracked()
+	// The handles snap to the frames of the recording, whose rate the settings may no longer name.
+	fps := c.MasterFPS()
+	if fps <= 0 {
+		fps = prefs.FPS
+	}
 	e := &editState{
-		c: c, path: path, ref: &core.Ref{}, fps: float64(prefs.FPS),
+		c: c, cx: cx, path: path, ref: &core.Ref{}, fps: float64(fps),
 		info:   core.NewSignal(cx, media.Info{}),
 		size:   core.NewSignal(cx, int64(0)),
 		rng:    core.NewSignal(cx, media.Range{}),
@@ -108,15 +122,18 @@ func editor(cx *core.Scope, c *Controller, path string) core.Node {
 		gifFPS: core.NewSignal(cx, prefs.GIFFPS),
 		scale:  core.NewSignal(cx, prefs.GIFScale),
 		copied: core.NewSignal(cx, exported{}),
+		ready:  core.NewSignal(cx, exported{}),
 		link:   core.NewSignal(cx, ""),
 	}
 	e.load(cx)
 	e.keys(cx)
 	e.watchCopy(cx)
+	e.prepare(cx)
 	cx.Cleanup(func() {
 		if l := e.link.GetUntracked(); l != "" {
 			os.Remove(l)
 		}
+		e.dropReady()
 	})
 	return core.View{TestID: "editor", Class: "flex-1 p-4 gap-3 bg-white dark:bg-neutral-900", Children: []core.Node{
 		e.preview(),
@@ -139,10 +156,11 @@ func (e *editState) load(cx *core.Scope) {
 				e.c.ShowError(err)
 				return
 			}
+			e.made = st.ModTime()
 			e.info.Set(info)
 			e.size.Set(st.Size())
 			e.rng.Set(media.Range{End: info.Duration})
-			e.link.Set(dragLink(path, st.ModTime()))
+			e.link.Set(dragLink(path, e.made))
 		})
 	}()
 }
@@ -168,7 +186,7 @@ func (e *editState) export() Export {
 
 func (e *editState) save() { e.c.Save(e.exportNow()) }
 
-func (e *editState) saveAs() { e.c.SaveAs(e.exportNow()) }
+func (e *editState) saveAs() { e.c.SaveAs(e.cx, e.exportNow()) }
 
 // copy exports to the clipboard and remembers the export, so that the copy's file can be shown and dragged once it is made.
 func (e *editState) copy() {
@@ -226,6 +244,66 @@ func (e *editState) keys(cx *core.Scope) {
 	cx.OnKey("space", func() { e.paused.Set(!e.paused.GetUntracked()) })
 }
 
+// prepare makes the export's file ahead of time once the export has stayed the same for prepareDelay while the editor waits for the user, so that a drag can carry a trimmed MP4 or a GIF out: it renders into the cache, then moves the file into the drag directory's ReadyDir under the name Save gives it. A change of the export cancels the render and deletes the file made for the previous one. The whole recording as MP4 needs no file; the drag link is it.
+func (e *editState) prepare(cx *core.Scope) {
+	cx.Effect(func() {
+		x, total := e.export(), e.info.Get().Duration
+		if r := e.ready.GetUntracked(); r.path != "" && !sameExport(r.export, x) {
+			e.dropReady()
+		}
+		if total <= 0 || e.c.State() != StateEditing || e.c.Discarding() || x.Format == settings.FormatMP4 && x.Range.Whole(total) {
+			return
+		}
+		if e.ready.GetUntracked().path != "" {
+			return
+		}
+		// The timer and ctx belong to this run of the effect: a new run, or the editor closing, stops the timer and cancels the render.
+		ctx := cx.Context()
+		cx.AfterFunc(prepareDelay, func() {
+			c, master, made := e.c, e.path, e.made
+			go func() {
+				tmp, err := c.render(ctx, master, x, func(float64) {})
+				if err != nil {
+					return
+				}
+				cx.Post(func() { e.placeReady(ctx, x, tmp, made) })
+			}()
+		})
+	})
+}
+
+// placeReady moves tmp, the file rendered for x, to the drag directory under the readable name for made and makes it the ready file, unless ctx ended meanwhile; it runs on the graph goroutine, so a render cancelled late cannot replace a newer one's file.
+func (e *editState) placeReady(ctx context.Context, x Export, tmp string, made time.Time) {
+	if ctx.Err() != nil {
+		os.Remove(tmp)
+		return
+	}
+	dir := filepath.Join(filepath.Dir(e.path), output.DragDir, output.ReadyDir)
+	dst := filepath.Join(dir, output.FileName(made, filepath.Ext(tmp)))
+	var st os.FileInfo
+	err := os.MkdirAll(dir, 0o755)
+	if err == nil {
+		err = os.Rename(tmp, dst)
+	}
+	if err == nil {
+		st, err = os.Stat(dst)
+	}
+	if err != nil {
+		os.Remove(tmp)
+		os.Remove(dst)
+		return
+	}
+	e.ready.Set(exported{export: x, path: dst, size: st.Size()})
+}
+
+// dropReady deletes the file made ahead, if any.
+func (e *editState) dropReady() {
+	if r := e.ready.GetUntracked(); r.path != "" {
+		os.Remove(r.path)
+		e.ready.Set(exported{})
+	}
+}
+
 // ---- Preview ----
 
 // preview plays the trimmed range over and over; a press pauses and plays it, and a drag carries the export's file out once there is one.
@@ -257,7 +335,7 @@ func (e *editState) progress(pos, _ time.Duration) {
 	}
 }
 
-// dragFiles is what a drag on the preview carries out: the recording itself under a readable name while the export is the whole MP4, else the clipboard's copy of the same export, else nothing.
+// dragFiles is what a drag on the preview carries out: the recording itself under a readable name while the export is the whole MP4, else the file made ahead or the clipboard's copy of the same export, else nothing, until prepare has made it.
 func (e *editState) dragFiles() []string {
 	x := e.export()
 	if x.Format == settings.FormatMP4 && x.Range.Whole(e.info.Get().Duration) {
@@ -266,10 +344,20 @@ func (e *editState) dragFiles() []string {
 		}
 		return nil
 	}
-	if c := e.copied.Get(); c.path != "" && sameExport(c.export, x) {
-		return []string{c.path}
+	if f, ok := e.madeFile(x); ok {
+		return []string{f.path}
 	}
 	return nil
+}
+
+// madeFile returns a file already made for x: the one made ahead, else the clipboard's copy.
+func (e *editState) madeFile(x Export) (exported, bool) {
+	for _, f := range []exported{e.ready.Get(), e.copied.Get()} {
+		if f.path != "" && sameExport(f.export, x) {
+			return f, true
+		}
+	}
+	return exported{}, false
 }
 
 // sameExport reports whether a and b make the same file; GIF settings do not change an MP4.
@@ -495,13 +583,13 @@ func (e *editState) choose() core.Node {
 	)
 }
 
-// sizeText is the export's size: an MP4's estimated from the recording's size in proportion to the range, a GIF's once a copy made it.
+// sizeText is the export's size: the file's once made ahead or copied, else for an MP4 an estimate from the recording's size in proportion to the range, and nothing for a GIF.
 func (e *editState) sizeText() string {
 	x := e.export()
+	if f, ok := e.madeFile(x); ok {
+		return bytesText(f.size)
+	}
 	if x.Format == settings.FormatGIF {
-		if c := e.copied.Get(); c.path != "" && sameExport(c.export, x) {
-			return bytesText(c.size)
-		}
 		return ""
 	}
 	total, size := e.info.Get().Duration, e.size.Get()

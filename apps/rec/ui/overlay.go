@@ -442,14 +442,9 @@ func (o *Overlay) barButtons() []core.Node {
 	}
 }
 
-// toggleCountdown turns the countdown off, or on at 3 seconds.
+// toggleCountdown turns the countdown off, or on again at the seconds it had (settings.Settings.ToggleCountdown).
 func (o *Overlay) toggleCountdown() {
-	s := o.c.prefs.GetUntracked()
-	if s.Countdown > 0 {
-		s.Countdown = 0
-	} else {
-		s.Countdown = 3
-	}
+	s := o.c.prefs.GetUntracked().ToggleCountdown()
 	if err := o.c.SetSettings(s); err != nil {
 		o.c.ShowError(err)
 	}

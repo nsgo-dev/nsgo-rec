@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,7 +58,7 @@ func newEditorHarness(t *testing.T, s settings.Settings) *editorHarness {
 		h.root = app
 		h.c = NewController(app, Deps{Recorder: h.rec, Media: h.med, Output: h.out, GIF: gif})
 		ed := NewEditorWindow(app, h.c)
-		h.c.Views = Views{OpenEditor: ed.Open, CloseEditor: ed.Close, OpenSettings: NewSettingsWindow(app, h.c, nil).Open}
+		h.c.Views = Views{OpenEditor: ed.Open, CloseEditor: ed.Close, OpenSettings: NewSettingsWindow(app, h.c, nil, nil).Open}
 	}, desktopMac, nsgotest.Storage(map[string]string{settings.Key: string(data)}))
 	return h
 }
@@ -258,6 +259,38 @@ func TestEditorDragsTheWholeRecordingOut(t *testing.T) {
 		_, err := os.Stat(files[0])
 		return os.IsNotExist(err)
 	})
+}
+
+func TestEditorDragsATrimmedExportMadeAhead(t *testing.T) {
+	h := newEditorHarness(t, defaults())
+	s := h.open()
+	s.Focus("id:trim-end")
+	s.Key("shift+left")
+	s.WaitFor("text:0:00.0 – 0:09.0", wait)
+	drags := func() []string { return s.Find("id:preview").Props.DragFileList() }
+	if files := drags(); len(files) != 0 {
+		t.Fatalf("drags %q before the export was made", files)
+	}
+	h.app.Advance(prepareDelay)
+	h.app.WaitUntil(wait, func() bool { return len(drags()) == 1 })
+	files := s.DragFilesOut("id:preview", core.DragCopied)
+	ready := filepath.Join(filepath.Dir(h.master), output.DragDir, output.ReadyDir)
+	if len(files) != 1 || filepath.Dir(files[0]) != ready || !strings.HasPrefix(filepath.Base(files[0]), "Recording ") || filepath.Ext(files[0]) != ".mp4" {
+		t.Fatalf("dragged %q", files)
+	}
+	// The size is the file's, no longer an estimate.
+	s.WaitFor("text:1.0 MB", wait)
+
+	// Another range is another file: the one made goes.
+	s.Key("left")
+	h.app.WaitUntil(wait, func() bool { _, err := os.Stat(files[0]); return os.IsNotExist(err) })
+	h.app.Advance(prepareDelay)
+	h.app.WaitUntil(wait, func() bool { return len(drags()) == 1 })
+	again := drags()[0]
+	if !s.Close() {
+		t.Fatal("the editor did not close")
+	}
+	h.app.WaitUntil(wait, func() bool { _, err := os.Stat(again); return os.IsNotExist(err) })
 }
 
 func TestEditorCopyAndSaveAsKeys(t *testing.T) {
