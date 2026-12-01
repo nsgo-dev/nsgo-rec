@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/mediafake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/outputfake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/recorderfake"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/settings"
 	"github.com/nsgo-dev/nsgo/core"
@@ -30,7 +32,7 @@ func startPanel(t *testing.T, s settings.Settings, opts ...nsgotest.Option) (*ha
 	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 10*time.Second, 30), out: outputfake.New(t.TempDir())}
 	var p *QuickPanel
 	opts = append([]nsgotest.Option{
-		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Displays: testDisplays}),
+		nsgotest.Environment(macDesktop(testDisplays)),
 		nsgotest.Storage(map[string]string{settings.Key: string(data)}),
 	}, opts...)
 	h.app = nsgotest.StartApp(t, func(app *core.Scope) {
@@ -186,7 +188,11 @@ func TestQuickPanelRecents(t *testing.T) {
 
 func TestQuickPanelWithoutRecents(t *testing.T) {
 	skipOnTarget(t)
-	h, p := startPanel(t, settings.Defaults())
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip(err)
+	}
+	h, p := startPanel(t, settings.Defaults(), nsgotest.UserDirs(map[core.StandardDir]string{core.VideosDir: filepath.Join(home, "Movies")}))
 	panel := openPanel(h, p)
 	if !panel.Exists("text:No recordings yet") || panel.Exists("id:panel-recent-0") {
 		t.Fatal("an empty list shows rows")
@@ -290,14 +296,27 @@ func TestSaveFolder(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
+	var cx *core.Scope
+	nsgotest.Start(t, func(c *core.Scope) core.Node { cx = c; return core.View{} })
+	def, err := output.DefaultDir(cx)
+	if err != nil {
+		t.Skip(err)
+	}
+	wantDef := def
+	if rel, ok := strings.CutPrefix(def, home+string(filepath.Separator)); ok {
+		wantDef = filepath.Join("~", rel)
+	}
 	for dir, want := range map[string]string{
-		"":                                     filepath.FromSlash("~/Movies/Reel"),
+		"":                                     wantDef,
 		filepath.Join(home, "Desktop", "Reel"): filepath.FromSlash("~/Desktop/Reel"),
 		"/Volumes/Media/Reel":                  "/Volumes/Media/Reel",
 	} {
-		if got := saveFolder(dir); got != want {
+		if got := saveFolder(cx, dir); got != want {
 			t.Errorf("saveFolder(%q) = %q, want %q", dir, got, want)
 		}
+	}
+	if filepath.Base(def) != output.AppName {
+		t.Errorf("default folder %q is not named %q", def, output.AppName)
 	}
 }
 

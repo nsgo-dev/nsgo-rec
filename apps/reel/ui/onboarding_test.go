@@ -288,19 +288,31 @@ func TestPermissionOpensStep2(t *testing.T) {
 	}
 }
 
-func TestOnbKeys(t *testing.T) {
+func TestOnbSplit(t *testing.T) {
 	for _, c := range []struct {
-		key  string
+		text string
 		want []string
 	}{
-		{"alt+shift+r", []string{"⌥", "⇧", "R"}},
-		{"mod+shift+6", []string{"⇧", "⌘", "6"}},
-		{"ctrl+alt+space", []string{"⌃", "⌥", "Space"}},
-		{"f5", []string{"F5"}},
-		{"", nil},
+		{"⌥⇧R", []string{"⌥", "⇧", "R"}},
+		{"⇧⌘6", []string{"⇧", "⌘", "6"}},
+		{"⌃⌥Space", []string{"⌃", "⌥", "Space"}},
+		{"F5", []string{"F5"}},
+		{"Alt+Shift+R", []string{"Alt", "Shift", "R"}},
+		{"Ctrl++", []string{"Ctrl", "+"}},
+		{"Super+Space", []string{"Super", "Space"}},
 	} {
-		if got := onbKeys(c.key); !slices.Equal(got, c.want) {
-			t.Errorf("onbKeys(%q) = %q, want %q", c.key, got, c.want)
+		if got := onbSplit(c.text); !slices.Equal(got, c.want) {
+			t.Errorf("onbSplit(%q) = %q, want %q", c.text, got, c.want)
+		}
+	}
+	for _, k := range []string{"⌘", "⌥", "Ctrl", "Shift", "Win", "Super"} {
+		if !onbIsModifier(k) {
+			t.Errorf("%q is not a modifier", k)
+		}
+	}
+	for _, k := range []string{"R", "Space", "F5", "+"} {
+		if onbIsModifier(k) {
+			t.Errorf("%q is a modifier", k)
 		}
 	}
 }

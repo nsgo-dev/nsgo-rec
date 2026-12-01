@@ -8,19 +8,40 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
 
+// shortcutIn returns ShortcutText of key in an app running on os.
+func shortcutIn(t *testing.T, os core.OS, key string) string {
+	t.Helper()
+	var got string
+	nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		got = ShortcutText(cx, key)
+		return core.View{}
+	}, nsgotest.Environment(core.Environment{OS: os, Idiom: core.IdiomDesktop}))
+	return got
+}
+
 func TestShortcutText(t *testing.T) {
-	for key, want := range map[string]string{
-		"mod+shift+6":  "⇧⌘6",
-		"alt+shift+r":  "⌥⇧R",
-		"ctrl+alt+r":   "⌃⌥R",
-		"mod+space":    "⌘Space",
-		"f5":           "F5",
-		"mod+shift+up": "⇧⌘↑",
-		"mod++":        "⌘+",
-		"mod+left":     "⌘←",
+	if nsgotest.Target() != "" {
+		t.Skip("sets the platform the shortcuts are written for, which only a headless run can")
+	}
+	for _, c := range []struct {
+		key                 string
+		mac, windows, linux string
+	}{
+		{"mod+shift+6", "⇧⌘6", "Ctrl+Shift+6", "Ctrl+Shift+6"},
+		{"alt+shift+r", "⌥⇧R", "Alt+Shift+R", "Alt+Shift+R"},
+		{"ctrl+alt+r", "⌃⌥R", "Ctrl+Alt+R", "Ctrl+Alt+R"},
+		{"mod+space", "⌘Space", "Ctrl+Space", "Ctrl+Space"},
+		{"f5", "F5", "F5", "F5"},
+		{"mod+shift+up", "⇧⌘↑", "Ctrl+Shift+↑", "Ctrl+Shift+↑"},
+		{"mod++", "⌘+", "Ctrl++", "Ctrl++"},
+		{"mod+left", "⌘←", "Ctrl+←", "Ctrl+←"},
+		{"meta+r", "⌘R", "Win+R", "Super+R"},
+		{"enter", "↩", "Enter", "Enter"},
 	} {
-		if got := ShortcutText(key); got != want {
-			t.Errorf("ShortcutText(%q) = %q, want %q", key, got, want)
+		for os, want := range map[core.OS]string{core.OSMacOS: c.mac, core.OSWindows: c.windows, core.OSLinux: c.linux} {
+			if got := shortcutIn(t, os, c.key); got != want {
+				t.Errorf("ShortcutText(%q) on %v = %q, want %q", c.key, os, got, want)
+			}
 		}
 	}
 }
@@ -83,7 +104,7 @@ func TestKitGallery(t *testing.T) {
 		return core.View{Style: core.Style{FlexGrow: 1, Padding: core.All(32), Gap: 24, Background: surface, FontFamily: sans, Color: ink}, Children: []core.Node{
 			row(BrandMark(40, ink, rec), BrandMark(16, ink, rec), core.Text{Content: "Reel", Style: core.Style{FontSize: 28, FontWeight: core.FontWeightBold}}),
 			row(
-				Button(BtnSpec{TestID: "g-rec", Text: "Start Recording", Kind: btnRec, Height: 56, Chip: ShortcutText("alt+shift+r")}),
+				Button(BtnSpec{TestID: "g-rec", Text: "Start Recording", Kind: btnRec, Height: 56, Chip: "⌥⇧R"}),
 				Button(BtnSpec{Text: "Save", Kind: btnAccent, Height: 52}),
 				Button(BtnSpec{Text: "Done", Kind: btnInk}),
 				Button(BtnSpec{Text: "Copy", Icon: lucide.Copy(), Kind: btnSecondary, Height: 36}),

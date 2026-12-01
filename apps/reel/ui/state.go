@@ -76,7 +76,7 @@ const UndoWindow = 6 * time.Second
 // noticeTime is how long a notice without an action stays.
 const noticeTime = 3 * time.Second
 
-// excludeFromCapture is what Reel's own windows and panels (overlay, recording frame, HUD, toast, editor) pass as ExcludeFromCapture, keeping them out of recordings and screenshots. It is always true in the app; only the screenshot tests turn it off before opening them, because a window excluded from capture comes out blank in nsgotest's screenshots (https://github.com/nsgo-dev/nsgo/issues/2879).
+// excludeFromCapture is what every window and panel Reel opens (overlay, recording frame, HUD, toast, quick panel, editor, settings, onboarding, the region picker) passes as ExcludeFromCapture, keeping them out of recordings and screenshots where the platform can (desktop.CanExcludeWindowsFromCapture: macOS, and Windows 10 version 2004 and later); where it cannot, Caps.ExcludesSelf is false and the views keep out of the way instead. It is always true in the app; only the screenshot tests turn it off before opening them, because a window excluded from capture comes out blank in nsgotest's screenshots (https://github.com/nsgo-dev/nsgo/issues/2879).
 var excludeFromCapture = true
 
 // Export says what to make of the recording being edited.
@@ -100,7 +100,7 @@ type GIFEncoder func(ctx context.Context, m media.Media, master string, r media.
 type Output interface {
 	// TempPath returns a new path, not yet existing, in the app's cache directory, ending in ext (".mp4" or ".gif"); its directory exists.
 	TempPath(ext string) (string, error)
-	// Save moves src into the save directory s names (s.SaveDir, or ~/Movies/Reel) under a new name, the user's title name with its format's extension, or for "" one for the recording's time made, such as "Recording 2026-12-01 at 10.39.27.mp4"; a name taken gets " 2", " 3" and so on. It reveals the file in Finder and calls done with its path. token is the save directory's refreshed grant, which replaces s.SaveDirToken, or "" when it did not change.
+	// Save moves src into the save directory s names (s.SaveDir, or output.DefaultDir: Reel in the user's videos folder) under a new name, the user's title name with its format's extension, or for "" one for the recording's time made, such as "Recording 2026-12-01 at 10.39.27.mp4"; a name taken gets " 2", " 3" and so on. It reveals the file in the file manager and calls done with its path. token is the save directory's refreshed grant, which replaces s.SaveDirToken, or "" when it did not change.
 	Save(cx *core.Scope, src string, made time.Time, name string, s settings.Settings, done func(path, token string, err error))
 	// SaveAs asks the user where to save src with the system's dialog, suggesting the name Save would give it for name and made, moves it there and calls done with its path; done gets "" and nil when the user cancels, and src stays.
 	SaveAs(cx *core.Scope, src string, made time.Time, name string, done func(path string, err error))
@@ -300,6 +300,33 @@ func (c *Controller) Recent() []string { return c.prefs.Get().Recent }
 // Recorder returns the recorder, for the overlay's window list.
 func (c *Controller) Recorder() recorder.Recorder { return c.deps.Recorder }
 
+// Caps returns what the recorder can do on this system, the zero Caps without one. The views choose their flow by it rather than by GOOS.
+func (c *Controller) Caps() recorder.Caps {
+	if c.deps.Recorder == nil {
+		return recorder.Caps{}
+	}
+	return c.deps.Recorder.Caps()
+}
+
+// CanChoose reports whether a target of kind can be chosen here: a window where windows are listed or a system picker chooses one, and a region and a display always, a region on the overlay or, where Caps.Still says the recorder takes frozen frames, on one of them. Whether the overlay's panels can be placed is a window's own capability in NSGo (desktop.CanPlaceWindows), which the app's scope cannot ask before opening one, so the recorder's Caps.Still decides instead.
+func (c *Controller) CanChoose(kind recorder.TargetKind) bool {
+	if c.deps.Recorder == nil {
+		// Without a recorder nothing records; the views offer every kind, disabled.
+		return true
+	}
+	caps := c.Caps()
+	if kind == recorder.TargetWindow {
+		return caps.ListWindows || caps.PickWindow
+	}
+	return true
+}
+
+// picked reports whether a target of kind is chosen by the system's picker, which Recorder.Start opens, rather than by the overlay.
+func (c *Controller) picked(kind recorder.TargetKind) bool {
+	caps := c.Caps()
+	return kind == recorder.TargetDisplay && caps.PickDisplay || kind == recorder.TargetWindow && caps.PickWindow
+}
+
 // Media returns the media reader, for the editor's preview and estimates.
 func (c *Controller) Media() media.Media { return c.deps.Media }
 
@@ -432,10 +459,26 @@ func (c *Controller) StartSelect(kind recorder.TargetKind) {
 		}
 		c.kind.Set(kind)
 		c.state.Set(StateSelecting)
+		if c.picked(kind) {
+			c.startPicked(kind)
+			return
+		}
 		if c.Views.OpenOverlay != nil {
 			c.Views.OpenOverlay(kind)
 		}
 	})
+}
+
+// startPicked starts recording a target of kind that the system's picker chooses as Recorder.Start opens it, without the overlay or a countdown: the picker is the user's last step, and a countdown before it would run out before the choice. The target names the main display as a hint and for its scale; a dismissed picker goes back to idle without a word.
+func (c *Controller) startPicked(kind recorder.TargetKind) {
+	t := recorder.Target{Kind: kind, Scale: 1}
+	d := mainDisplay(core.Untracked(c.cx, c.cx.Env().Displays))
+	t.DisplayID = d.ID
+	if d.Scale > 0 {
+		t.Scale = float64(d.Scale)
+	}
+	c.target.Set(t)
+	c.StartRecording()
 }
 
 // Select records t, the overlay's choice, after the countdown the settings ask for. A region is remembered for the next selection.
@@ -694,9 +737,12 @@ func (c *Controller) cancelSession(sess recorder.Session) {
 	}()
 }
 
-// fail goes back to idle and reports err; a refused permission opens the permission window instead.
+// fail goes back to idle and reports err; a refused permission opens the permission window instead, and a system picker the user dismissed says nothing.
 func (c *Controller) fail(err error) {
 	c.toIdle()
+	if errors.Is(err, recorder.ErrPickerCancelled) {
+		return
+	}
 	if errors.Is(err, recorder.ErrPermission) {
 		call(c.Views.OpenPermission)
 		return
@@ -782,7 +828,7 @@ func (c *Controller) finishDiscard() {
 	call(c.Views.CloseEditor)
 }
 
-// Save exports e and saves it to the save directory, revealing it in Finder, then closes the editor.
+// Save exports e and saves it to the save directory, revealing it in the file manager, then closes the editor.
 func (c *Controller) Save(e Export) {
 	c.export(e, func(x exportRun) {
 		c.saving = x.master

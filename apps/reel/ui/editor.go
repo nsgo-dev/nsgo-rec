@@ -504,6 +504,17 @@ func (e *editState) metaText() string {
 
 // ---- Preview ----
 
+// previewGStreamer is what a failed preview adds on Linux, where core.Video plays through GStreamer, which decodes H.264 only with a plugin a distribution may leave out.
+const previewGStreamer = "The preview needs GStreamer's H.264 decoder: install gst-libav (gstreamer1.0-libav on Debian and Ubuntu). Saving and exporting still work."
+
+// previewError is err, the preview's failure on os, with what to install where that is the likely cause.
+func previewError(os core.OS, err error) error {
+	if os == core.OSLinux {
+		return fmt.Errorf("%w\n\n%s", err, previewGStreamer)
+	}
+	return err
+}
+
 // videoShade is the dark glass behind the play button and the time badge.
 var videoShade = core.RGBA(0x0A2832, 0.72)
 
@@ -524,7 +535,7 @@ func (e *editState) preview() core.Node {
 				ProgressInterval: 30 * time.Millisecond,
 				OnProgress:       e.progress,
 				OnEnd:            func() { e.ref.Seek(e.rng.GetUntracked().Start) },
-				OnError:          func(err error) { e.c.ShowError(err) },
+				OnError:          func(err error) { e.c.ShowError(previewError(core.Untracked(e.cx, e.cx.Env().OS), err)) },
 			},
 			e.playButton(),
 			core.View{PointerEvents: core.PointerEventsNone,
@@ -941,10 +952,10 @@ func (e *editState) actions() core.Node {
 		Button(BtnSpec{TestID: "discard", Text: "Discard", Icon: lucide.Trash(), Kind: btnSecondary, OnPress: e.c.Discard}),
 		core.View{Style: core.Style{FlexGrow: 1}},
 		Button(BtnSpec{TestID: "save-as", Text: "Save As…", Kind: btnSecondary, OnPress: e.saveAs}),
-		Button(BtnSpec{TestID: "copy", Text: "Copy", Kind: btnSecondary, Chip: ShortcutText("mod+c"), OnPress: e.copy}),
+		Button(BtnSpec{TestID: "copy", Text: "Copy", Kind: btnSecondary, Chip: ShortcutText(e.cx, "mod+c"), OnPress: e.copy}),
 		// The wrapper stretches Save to the design's 120 points at least.
 		core.View{Style: core.Style{MinWidth: core.Pt(120)}, Children: []core.Node{
-			Button(BtnSpec{TestID: "save", Text: "Save", Kind: btnInk, Chip: ShortcutText("enter"), OnPress: e.save}),
+			Button(BtnSpec{TestID: "save", Text: "Save", Kind: btnInk, Chip: ShortcutText(e.cx, "enter"), OnPress: e.save}),
 		}},
 	)
 }

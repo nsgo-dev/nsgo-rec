@@ -11,22 +11,41 @@ import (
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 )
 
-// trayIconWidth is the width of the drawn menu bar icon, a standard icon's; the time of a running recording is the icon's title beside it, which the menu bar sizes.
-const trayIconWidth = 22
+// trayIconWidth is the width of the drawn menu bar icon, a standard icon's; the time of a running recording is the icon's title beside it, which the menu bar sizes. Windows rasterizes the view at the notification area's icon size, 16 points, so it gets a view that wide, drawn at its own size rather than shrunk from 22.
+const (
+	trayIconWidth        = 22
+	trayIconWidthWindows = 16
+)
 
-// NewTray adds Reel's menu bar icon for c under app. The icon draws the state: the brand mark when idle, the mark with a red dot and the elapsed time beside it while recording, the countdown's seconds before it, and a progress ring while exporting. A primary click opens the quick panel under the icon when idle (QuickPanel), and otherwise toggles (Controller.Toggle): it stops a recording, cancels a selection and brings the editor to the front while one is open. A secondary click shows the menu for the state.
-func NewTray(app *core.Scope, c *Controller) *desktop.Tray {
+// NewTray adds Reel's menu bar icon for c under app, the notification area's on Windows and the StatusNotifierItem on Linux. The icon draws the state: the brand mark when idle, the mark with a red dot and the elapsed time beside it while recording, the countdown's seconds before it, and a progress ring while exporting. Only macOS shows a title beside the icon, so elsewhere the tooltip carries the time and the countdown; Linux, whose tray shows a picture rather than a view, gets the mark as a PNG that changes with the state (trayPNG). A primary click opens the quick panel under the icon when idle (QuickPanel), and otherwise toggles (Controller.Toggle): it stops a recording, cancels a selection and brings the editor to the front while one is open. A secondary click shows the menu for the state.
+func NewTray(app *core.Scope, c *Controller) (tr *desktop.Tray) {
 	panel := NewQuickPanel(app, c)
-	var tr *desktop.Tray
-	tr = desktop.NewTray(app, desktop.TrayOptions{
-		Tooltip: "Reel",
-		Width:   trayIconWidth,
+	os := core.Untracked(app, app.Env().OS)
+	width := core.Points(trayIconWidth)
+	if os == core.OSWindows {
+		width = trayIconWidthWindows
+	}
+	opts := desktop.TrayOptions{
+		Tooltip: trayName,
+		Width:   width,
 		View:    func(cx *core.Scope) core.Node { return trayIcon(cx, c) },
 		// The quick panel is not TrayOptions.Panel, which would take every primary click: one must still stop a recording.
 		OnClick: func() { clicked(c, panel, tr) },
 		Menu:    func() []desktop.MenuItem { return TrayMenu(app, c) },
+	}
+	if os == core.OSLinux {
+		opts.Icon = trayPNG(trayIdle, core.Untracked(app, app.Dark))
+	}
+	tr = desktop.NewTray(app, opts)
+	app.Run(func() {
+		app.Effect(func() { tr.SetTitle(trayTitle(c)) })
+		if os != core.OSMacOS {
+			app.Effect(func() { tr.SetTooltip(trayTooltip(c)) })
+		}
+		if os == core.OSLinux {
+			app.Effect(func() { tr.SetIcon(trayPNG(trayLookOf(c.State()), app.Dark()), false) })
+		}
 	})
-	app.Run(func() { app.Effect(func() { tr.SetTitle(trayTitle(c)) }) })
 	return tr
 }
 
@@ -54,6 +73,29 @@ func pressed(c *Controller) {
 		return
 	}
 	c.Toggle()
+}
+
+// trayName is the icon's tooltip while nothing is in progress.
+const trayName = "Reel"
+
+// trayTooltip is the icon's tooltip where no title shows beside it: the app's name, and what is in progress with the countdown's seconds, the recording's time or the export's progress.
+func trayTooltip(c *Controller) string {
+	switch c.State() {
+	case StateCountdown:
+		return fmt.Sprintf("%s · Recording in %d", trayName, c.CountdownLeft())
+	case StateStarting:
+		return trayName + " · Starting"
+	case StateRecording:
+		return trayName + " · Recording " + Clock(c.Stats().Duration)
+	case StateStopping:
+		return trayName + " · Stopping"
+	case StateExporting:
+		if c.ProgressMeasured() {
+			return fmt.Sprintf("%s · Exporting %d%%", trayName, int(c.Progress()*100))
+		}
+		return trayName + " · Exporting"
+	}
+	return trayName
 }
 
 // trayTitle is the text beside the icon: the countdown's seconds or the recording's elapsed time, nothing otherwise.
@@ -140,11 +182,15 @@ func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 		return append([]desktop.MenuItem{{Label: "Cancel", OnSelect: c.Cancel}}, tail...)
 	}
 	idle := state == StateIdle && c.canRecord()
-	record := func(kind recorder.TargetKind) func() { return func() { c.StartSelect(kind) } }
-	items := []desktop.MenuItem{
-		{Label: "Record Region", Disabled: !idle, OnSelect: record(recorder.TargetRegion)},
-		{Label: "Record Screen", Disabled: !idle, OnSelect: record(recorder.TargetDisplay)},
-		{Label: "Record Window", Disabled: !idle, OnSelect: record(recorder.TargetWindow)},
+	var items []desktop.MenuItem
+	// Only the kinds of target that can be chosen here are offered (Controller.CanChoose).
+	for _, k := range []struct {
+		label string
+		kind  recorder.TargetKind
+	}{{"Record Region", recorder.TargetRegion}, {"Record Screen", recorder.TargetDisplay}, {"Record Window", recorder.TargetWindow}} {
+		if c.CanChoose(k.kind) {
+			items = append(items, desktop.MenuItem{Label: k.label, Disabled: !idle, OnSelect: func() { c.StartSelect(k.kind) }})
+		}
 	}
 	if master := c.master.GetUntracked(); state == StateIdle && master != "" {
 		items = append(items, desktop.MenuItem{Label: "Open Last Recording", OnSelect: func() { c.OpenEditor(master) }})
