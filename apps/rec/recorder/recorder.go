@@ -125,7 +125,7 @@ type Caps struct {
 	VFR bool
 }
 
-// StillGrabber is implemented by a Recorder whose Caps.Still is true.
+// StillGrabber is implemented by a Recorder whose Caps.Still is true. The UI decides by Caps.Still and only then asserts StillGrabber, because a fake or a wrapper that embeds one may have the method without the capability.
 type StillGrabber interface {
 	// Still captures one frame of the display named by displayID, a core.DisplayInfo.ID, at its full pixel size. It may show the same system prompt or picker Start does and fails like Start, with ErrPermission or ErrPickerCancelled wrapped.
 	Still(ctx context.Context, displayID string) (*image.RGBA, error)

@@ -61,7 +61,7 @@ func (r *Recorder) Caps() recorder.Caps {
 	return *r.Capabilities
 }
 
-// Still returns a copy of StillImage, or errors.ErrUnsupported when Caps().Still is false, as a real recorder without StillGrabber would leave the UI no way to call it.
+// Still returns a copy of StillImage, or errors.ErrUnsupported when Caps().Still is false. The fake always has the method, unlike a real recorder without the capability, so a UI that asserts StillGrabber without checking Caps.Still fails here instead of passing.
 func (r *Recorder) Still(ctx context.Context, displayID string) (*image.RGBA, error) {
 	if !r.Caps().Still {
 		return nil, errors.ErrUnsupported
