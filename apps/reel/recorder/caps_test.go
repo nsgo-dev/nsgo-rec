@@ -10,7 +10,7 @@ import (
 // TestCaps pins what New reports on each platform; macOS's answer must not change while the other platforms are ported.
 func TestCaps(t *testing.T) {
 	want := map[string]Caps{
-		"darwin":  {ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true},
+		"darwin":  {ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true, Input: true},
 		"windows": {ListWindows: true, ShowClicks: true, ExcludesSelf: true},
 	}[runtime.GOOS]
 	r := New()

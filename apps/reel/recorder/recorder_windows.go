@@ -206,6 +206,9 @@ func (s *winSession) Cancel() error {
 	return removeOutput(s.path)
 }
 
+// Mark does nothing: the Windows recorder writes no pointer sidecar while Caps.Input is false.
+func (s *winSession) Mark() {}
+
 // ask sends the first of Stop and Cancel to the loop; later ones only wait for it.
 func (s *winSession) ask(r request) {
 	s.reqOnce.Do(func() { s.requests <- r })
