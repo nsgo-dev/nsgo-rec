@@ -1,0 +1,168 @@
+package settings
+
+import (
+	"fmt"
+	"reflect"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/geom"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+func TestMain(m *testing.M) { nsgotest.Main(m) }
+
+func TestRoundTrip(t *testing.T) {
+	s := Defaults()
+	s.HotKey = "ctrl+alt+r"
+	s.Countdown = 0
+	s.Format = FormatGIF
+	s.FPS = 30
+	s.GIFFPS = 24
+	s.GIFScale = 25
+	s.ShowCursor = false
+	s.ShowClicks = true
+	s.Codec = recorder.CodecHEVC
+	s.SaveDir = "/Users/me/Desktop"
+	s.SaveDirToken = "token"
+	s.LastRegion = &SavedRegion{DisplayID: "2", Rect: geom.Rect{X: -10, Y: 20, W: 300, H: 200}}
+	s.Recent = []string{"/a.mp4", "/b.gif"}
+	data, err := Encode(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(s) || !reflect.DeepEqual(got, s) {
+		t.Fatalf("round trip = %+v, want %+v", got, s)
+	}
+}
+
+func TestMissingFieldsKeepDefaults(t *testing.T) {
+	got, err := Decode([]byte(`{"countdown":0,"showCursor":false}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Defaults()
+	want.Countdown = 0
+	want.ShowCursor = false
+	if !got.Equal(want) {
+		t.Fatalf("Decode = %+v, want %+v", got, want)
+	}
+	got, err = Decode([]byte(`{}`))
+	if err != nil || !got.Equal(Defaults()) {
+		t.Fatalf("empty document = %+v, %v", got, err)
+	}
+}
+
+func TestDecodeNormalizes(t *testing.T) {
+	got, err := Decode([]byte(`{"countdown":7,"format":"webm","fps":120,"gifFPS":60,"gifScale":33,"codec":"av1","lastRegion":{"displayID":"1","rect":{"x":0,"y":0,"w":0,"h":10}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(Defaults()) {
+		t.Fatalf("Decode = %+v, want the defaults", got)
+	}
+}
+
+func TestDecodeMalformed(t *testing.T) {
+	got, err := Decode([]byte(`{"countdown":`))
+	if err == nil || !got.Equal(Defaults()) {
+		t.Fatalf("Decode = %+v, %v", got, err)
+	}
+}
+
+func TestAddRecent(t *testing.T) {
+	s := Defaults()
+	for i := range MaxRecent + 3 {
+		s = s.AddRecent(fmt.Sprintf("/r%d.mp4", i))
+	}
+	if len(s.Recent) != MaxRecent || s.Recent[0] != "/r12.mp4" || s.Recent[MaxRecent-1] != "/r3.mp4" {
+		t.Fatalf("Recent = %v", s.Recent)
+	}
+	before := s.Recent
+	s2 := s.AddRecent("/r5.mp4")
+	if s2.Recent[0] != "/r5.mp4" || len(s2.Recent) != MaxRecent || before[0] != "/r12.mp4" {
+		t.Fatalf("moving an entry to the front = %v, original %v", s2.Recent, before)
+	}
+	for i, p := range s2.Recent[1:] {
+		if p == "/r5.mp4" {
+			t.Fatalf("duplicate at %d: %v", i+1, s2.Recent)
+		}
+	}
+}
+
+// TestEqualCoversEveryField fails when a field is added to Settings without being compared by Equal.
+func TestEqualCoversEveryField(t *testing.T) {
+	base := Defaults()
+	v := reflect.ValueOf(&base).Elem()
+	for i := range v.NumField() {
+		changed := Defaults()
+		f := reflect.ValueOf(&changed).Elem().Field(i)
+		switch f.Kind() {
+		case reflect.String:
+			f.SetString(f.String() + "x")
+		case reflect.Int:
+			f.SetInt(f.Int() + 1)
+		case reflect.Bool:
+			f.SetBool(!f.Bool())
+		case reflect.Pointer:
+			f.Set(reflect.ValueOf(&SavedRegion{DisplayID: "1", Rect: geom.Rect{W: 1, H: 1}}))
+		case reflect.Slice:
+			f.Set(reflect.ValueOf([]string{"x"}))
+		default:
+			t.Fatalf("field %s has kind %s, which this test does not change", v.Type().Field(i).Name, f.Kind())
+		}
+		if changed.Equal(base) {
+			t.Errorf("Equal ignores %s", v.Type().Field(i).Name)
+		}
+	}
+}
+
+func TestOptions(t *testing.T) {
+	o := Defaults().Options("/tmp/x.mp4")
+	if o.FPS != 60 || o.Codec != recorder.CodecH264 || !o.ShowCursor || o.ShowClicks || o.OutPath != "/tmp/x.mp4" {
+		t.Fatalf("Options = %+v", o)
+	}
+}
+
+func TestLoadSaveStorage(t *testing.T) {
+	var cx *core.Scope
+	app := nsgotest.Start(t, func(s *core.Scope) core.Node { cx = s; return core.View{} },
+		nsgotest.Storage(map[string]string{Key: `{"countdown":5}`}))
+	var got Settings
+	app.Post(func() { got = Load(cx) })
+	app.Settle()
+	if got.Countdown != 5 || got.FPS != 60 {
+		t.Fatalf("Load = %+v", got)
+	}
+	got.Format = FormatGIF
+	var err error
+	app.Post(func() { err = Save(cx, got) })
+	app.Settle()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := app.Storage().GetItem(Key)
+	if !ok {
+		t.Fatal("Save stored nothing")
+	}
+	back, err := Decode([]byte(stored))
+	if err != nil || !back.Equal(got) {
+		t.Fatalf("stored %s, decoded %+v, %v", stored, back, err)
+	}
+}
+
+func TestLoadDefaultsWithoutStorage(t *testing.T) {
+	var cx *core.Scope
+	app := nsgotest.Start(t, func(s *core.Scope) core.Node { cx = s; return core.View{} })
+	var got Settings
+	app.Post(func() { got = Load(cx) })
+	app.Settle()
+	if !got.Equal(Defaults()) {
+		t.Fatalf("Load = %+v", got)
+	}
+}
