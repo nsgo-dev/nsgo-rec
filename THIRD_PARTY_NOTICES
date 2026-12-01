@@ -1,0 +1,20 @@
+Reel third-party notices
+
+Reel is licensed under the Apache License 2.0 (LICENSE). It is built with NSGo (github.com/nsgo-dev/nsgo, Apache License 2.0) and the Go modules its go.mod lists, whose license texts `nsgo build` collects into THIRD_PARTY_NOTICES.txt beside every build and which Settings › About › Acknowledgements shows.
+
+FFmpeg (Windows and Linux builds)
+
+Reel's Windows and Linux builds use libraries of the FFmpeg project (https://ffmpeg.org), version 9.0.2, under the GNU Lesser General Public License version 2.1, built by nsgo-media (github.com/nsgo-dev/nsgo-media, release ffmpeg-9.0.2-4) with only LGPL parts configured and one line patched (ffmpeg.patch). Linked into them:
+
+- LAME 3.100, GNU Lesser General Public License version 2.0 or later.
+- libvpx 1.17.0, BSD 3-Clause License.
+- libopus 1.5.2, BSD 3-Clause License.
+- libxml2, MIT License.
+- Windows: Intel's libvpl dispatcher, MIT License; the nv-codec-headers and AMF headers, MIT License.
+- Linux: Cisco's OpenH264, BSD 2-Clause License, built from source.
+
+The libraries ship beside Reel as replaceable shared libraries with their license texts. You may replace them with versions of your own, and you may reverse engineer Reel to debug such changes. Their complete source, FFmpeg's and LAME's release archives (ffmpeg-9.0.2.tar.xz, lame-3.100.tar.gz) and ffmpeg.patch, is attached to every Reel release with a Windows or Linux build at https://github.com/nsgo-dev/nsgo-reel/releases.
+
+FFmpeg is a trademark of Fabrice Bellard; Reel is not affiliated with or endorsed by the FFmpeg project.
+
+macOS builds record and encode with the system's frameworks and ship no FFmpeg.

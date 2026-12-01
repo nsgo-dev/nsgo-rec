@@ -11,7 +11,7 @@ import (
 const (
 	noticesTitle = "Acknowledgements"
 	// noticesFFmpeg is what the LGPL 2.1 asks the app's about box to say where Reel ships FFmpeg's libraries (nsgo-media's docs/ffmpeg.md): that it uses them, with LAME, where their source is, and that the user may replace them and reverse engineer Reel to debug that.
-	noticesFFmpeg = "Reel uses libraries of the FFmpeg project (ffmpeg.org) under the GNU Lesser General Public License 2.1, with LAME linked into them under the same license, and libvpx, Opus, libxml2, Intel's libvpl (Windows) and Cisco's OpenH264 (Linux) under the BSD and MIT licenses below. The libraries ship beside Reel as shared libraries, which you may replace with versions of your own, and you may reverse engineer Reel to debug such changes. Their complete source, FFmpeg's and LAME's release archives with Reel's patch to FFmpeg, is attached to every Reel release at https://github.com/nsgo-dev/nsgo-reel/releases."
+	noticesFFmpeg = "Reel uses libraries of the FFmpeg project (ffmpeg.org) under the GNU Lesser General Public License 2.1, with LAME linked into them under the same license, and libvpx, Opus, libxml2, Intel's libvpl (Windows) and Cisco's OpenH264 (Linux) under the BSD and MIT licenses below. The libraries ship beside Reel as shared libraries, which you may replace with versions of your own, and you may reverse engineer Reel to debug such changes. Their complete source, FFmpeg's and LAME's release archives with the patch applied to FFmpeg, is attached to every Reel release for Windows and Linux at https://github.com/nsgo-dev/nsgo-reel/releases."
 	noticesNone   = "This build of Reel lists no third-party notices."
 )
 
