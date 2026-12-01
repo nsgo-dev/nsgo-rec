@@ -1,0 +1,22 @@
+# Rec
+
+Rec is a lightweight screen recorder built with NSGo: pick a region, a window or a whole screen, record, trim, and save MP4 or GIF. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing code.
+
+## Principles
+
+- Keep each app under `apps/`: the Go code, `nsgo.yaml` and runtime payload of Rec in `apps/rec`; run Go and NSGo commands there.
+- A website, when there is one, lives in `apps/website`, built with TanStack Start and Bun. Build web front ends with the TanStack stack, never Astro.
+- Keep documentation at the repository root.
+- macOS comes first. Keep platform code behind Go interfaces and build tags so Windows and Linux can be added without touching the UI.
+- Use NSGo's `ui` components; put every user-visible word in `apps/rec/locales/` once the app has any.
+- Report problems in NSGo itself to [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo/issues), and link the issue from any workaround here.
+
+## Verification
+
+From `apps/rec`, run `go vet ./...`, `go tool nsgo test .` and `go tool nsgo test -target macos .`. A green headless run does not prove native behavior: review UI changes, and anything that captures the screen, in a real window.
+
+## Documentation
+
+- Update a document only when a fact its reader needs changes, and repair what you touch instead of appending to it.
+- Record user-visible changes in [CHANGELOG.md](CHANGELOG.md).
+- Keep `README.md` and `README.zh-CN.md` equivalent; everything else, including code comments, is English.
