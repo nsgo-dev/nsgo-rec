@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"structs"
 	"sync"
 	"time"
 	"unsafe"
@@ -18,6 +19,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/objcx"
 )
 
@@ -36,6 +38,9 @@ const (
 	readerFailed = 3 // AVAssetReaderStatusFailed
 
 	lockReadOnly = 1 // kCVPixelBufferLock_ReadOnly
+
+	codecHVC1 = 0x68766331 // 'hvc1', kCMVideoCodecType_HEVC
+	codecHEV1 = 0x68657631 // 'hev1'
 )
 
 var (
@@ -43,6 +48,7 @@ var (
 	loadErr  error
 	sym      struct {
 		mediaVideo, fileMP4, presetPassthrough, preciseTiming objc.ID
+		presetHighest, presetHEVCHighest                      objc.ID
 		pixelFormatKey, widthKey, heightKey                   objc.ID
 	}
 	cf struct {
@@ -51,6 +57,7 @@ var (
 	cm struct {
 		imageBuffer func(sb uintptr) uintptr
 		pts         func(sb uintptr) objcx.CMTime
+		subType     func(desc uintptr) uint32
 	}
 	cv struct {
 		lock        func(pb uintptr, flags uint64) int32
@@ -85,6 +92,8 @@ func loadFrameworks() error {
 		{&sym.mediaVideo, "AVFoundation", "AVMediaTypeVideo"},
 		{&sym.fileMP4, "AVFoundation", "AVFileTypeMPEG4"},
 		{&sym.presetPassthrough, "AVFoundation", "AVAssetExportPresetPassthrough"},
+		{&sym.presetHighest, "AVFoundation", "AVAssetExportPresetHighestQuality"},
+		{&sym.presetHEVCHighest, "AVFoundation", "AVAssetExportPresetHEVCHighestQuality"},
 		{&sym.preciseTiming, "AVFoundation", "AVURLAssetPreferPreciseDurationAndTimingKey"},
 		{&sym.pixelFormatKey, "CoreVideo", "kCVPixelBufferPixelFormatTypeKey"},
 		{&sym.widthKey, "CoreVideo", "kCVPixelBufferWidthKey"},
@@ -99,6 +108,7 @@ func loadFrameworks() error {
 	purego.RegisterLibFunc(&cf.release, handles["CoreFoundation"], "CFRelease")
 	purego.RegisterLibFunc(&cm.imageBuffer, handles["CoreMedia"], "CMSampleBufferGetImageBuffer")
 	purego.RegisterLibFunc(&cm.pts, handles["CoreMedia"], "CMSampleBufferGetPresentationTimeStamp")
+	purego.RegisterLibFunc(&cm.subType, handles["CoreMedia"], "CMFormatDescriptionGetMediaSubType")
 	purego.RegisterLibFunc(&cv.lock, handles["CoreVideo"], "CVPixelBufferLockBaseAddress")
 	purego.RegisterLibFunc(&cv.unlock, handles["CoreVideo"], "CVPixelBufferUnlockBaseAddress")
 	purego.RegisterLibFunc(&cv.base, handles["CoreVideo"], "CVPixelBufferGetBaseAddress")
@@ -170,6 +180,23 @@ func (avMedia) Probe(path string) (Info, error) {
 }
 
 func (avMedia) Trim(ctx context.Context, in, out string, r Range) error {
+	return writeNew(ctx, out, func(tmp string) error { return export(ctx, in, tmp, r, nil, nil) })
+}
+
+func (avMedia) Render(ctx context.Context, in, out string, r Range, view View, fps int, progress func(float64)) error {
+	if fps <= 0 {
+		return fmt.Errorf("media: frame rate %d is not positive", fps)
+	}
+	if view == nil {
+		view = func(time.Duration) geom.Rect { return geom.Rect{W: 1, H: 1} }
+	}
+	return writeNew(ctx, out, func(tmp string) error {
+		return export(ctx, in, tmp, r, &rendering{view: view, fps: fps}, progress)
+	})
+}
+
+// writeNew has write make a file at a temporary path beside out, then moves it to out, which must not exist; the temporary file never outlives the call.
+func writeNew(ctx context.Context, out string, write func(tmp string) error) error {
 	if err := load(); err != nil {
 		return err
 	}
@@ -191,7 +218,7 @@ func (avMedia) Trim(ctx context.Context, in, out string, r Range) error {
 	}
 	defer os.Remove(tmp)
 
-	if err := export(ctx, in, tmp, r); err != nil {
+	if err := write(tmp); err != nil {
 		return err
 	}
 	// Link fails when out appeared meanwhile, where Rename would replace it.
@@ -214,8 +241,14 @@ func (avMedia) Trim(ctx context.Context, in, out string, r Range) error {
 	return nil
 }
 
-// export copies the part r of in to tmp with a passthrough AVAssetExportSession and waits for it, cancelling it when ctx is done. The cut is frame-exact through the edit list the session writes.
-func export(ctx context.Context, in, tmp string, r Range) error {
+// rendering is how Render re-encodes: the viewport over time and the output frame rate.
+type rendering struct {
+	view View
+	fps  int
+}
+
+// export copies the part r of in to tmp with an AVAssetExportSession and waits for it, cancelling it when ctx is done. Without z it is a passthrough copy, frame-exact through the edit list the session writes; with z it re-encodes through a video composition that applies z's viewport, at z's frame rate, and reports the session's progress to progress, when not nil, ten times a second and 1 once tmp is complete.
+func export(ctx context.Context, in, tmp string, r Range, z *rendering, progress func(float64)) error {
 	var session objc.ID
 	var err error
 	done := make(chan struct{})
@@ -229,14 +262,26 @@ func export(ctx context.Context, in, tmp string, r Range) error {
 			err = fmt.Errorf("media: trim range %v-%v is empty in %s of %v", r.Start, r.End, in, src.duration)
 			return
 		}
-		session = objcx.Class("AVAssetExportSession").Send(sel("alloc")).Send(sel("initWithAsset:presetName:"), src.asset, sym.presetPassthrough)
+		preset := sym.presetPassthrough
+		if z != nil {
+			preset = encodePreset(src.track)
+		}
+		session = objcx.Class("AVAssetExportSession").Send(sel("alloc")).Send(sel("initWithAsset:presetName:"), src.asset, preset)
 		if session == 0 {
-			err = fmt.Errorf("media: %s cannot be exported without re-encoding", in)
+			if z != nil {
+				err = fmt.Errorf("media: %s cannot be re-encoded", in)
+			} else {
+				err = fmt.Errorf("media: %s cannot be exported without re-encoding", in)
+			}
 			return
 		}
 		session.Send(sel("setOutputURL:"), objcx.FileURL(tmp))
 		session.Send(sel("setOutputFileType:"), sym.fileMP4)
 		session.Send(sel("setTimeRange:"), objcx.TimeRange(c.Start, c.End-c.Start))
+		if z != nil {
+			// The session cuts the composed asset as it cuts the asset, so trim and zoom happen in one pass.
+			session.Send(sel("setVideoComposition:"), composition(src, c, z))
+		}
 		block := apple.NewBlock(func(objc.Block) { close(done) })
 		session.Send(sel("exportAsynchronouslyWithCompletionHandler:"), block)
 		block.Release()
@@ -246,11 +291,31 @@ func export(ctx context.Context, in, tmp string, r Range) error {
 	}
 	defer objcx.Release(session)
 
-	select {
-	case <-done:
-	case <-ctx.Done():
-		apple.WithAutoreleasePool(func() { session.Send(sel("cancelExport")) })
-		<-done
+	var tick <-chan time.Time
+	if z != nil && progress != nil {
+		t := time.NewTicker(100 * time.Millisecond)
+		defer t.Stop()
+		tick = t.C
+	}
+	last := float32(0)
+wait:
+	for {
+		select {
+		case <-done:
+			break wait
+		case <-ctx.Done():
+			apple.WithAutoreleasePool(func() { session.Send(sel("cancelExport")) })
+			<-done
+			break wait
+		case <-tick:
+			var p float32
+			apple.WithAutoreleasePool(func() { p = objc.Send[float32](session, sel("progress")) })
+			// 1 is kept for when the file is complete.
+			if p > last && p < 1 {
+				last = p
+				progress(float64(p))
+			}
+		}
 	}
 	apple.WithAutoreleasePool(func() {
 		switch status := objc.Send[int](session, sel("status")); status {
@@ -271,7 +336,74 @@ func export(ctx context.Context, in, tmp string, r Range) error {
 			}
 		}
 	})
+	if err == nil && z != nil && progress != nil {
+		progress(1)
+	}
 	return err
+}
+
+// encodePreset returns the export preset that re-encodes track in its own codec family: HEVC for an HEVC recording, H.264 otherwise.
+func encodePreset(track objc.ID) objc.ID {
+	if descs := objcx.Items(track.Send(sel("formatDescriptions"))); len(descs) > 0 {
+		switch cm.subType(uintptr(descs[0])) {
+		case codecHVC1, codecHEV1:
+			return sym.presetHEVCHighest
+		}
+	}
+	return sym.presetHighest
+}
+
+// cgAffineTransform is CoreGraphics' CGAffineTransform on 64-bit Apple platforms: a point (x, y) maps to (A*x + C*y + TX, B*x + D*y + TY).
+type cgAffineTransform struct {
+	_                  structs.HostLayout
+	A, B, C, D, TX, TY float64
+}
+
+// rampStep is how often composition samples the viewport; the compositor interpolates the transform linearly in between.
+const rampStep = time.Second / 30
+
+// rampScale is the timescale of the times composition sets, which TimeOf uses too; ramps are placed on whole ticks of it so that rounding cannot make two of them overlap.
+const rampScale = 600
+
+// composition returns an autoreleased AVMutableVideoComposition of src at z's frame rate and src's size whose single layer shows, at each time of the range c, the viewport z.view gives scaled to fill the frame. The viewport is sampled every rampStep: a change between two samples becomes a linear transform ramp, and a span where it does not change needs nothing, as a transform holds until the next.
+func composition(src source, c Range, z *rendering) objc.ID {
+	size := objc.Send[objcx.CGSize](src.track, sel("naturalSize"))
+	// Video composition coordinates have their origin at the top-left corner, as the viewport does: the viewport's corner moves to the origin and its side to the frame's.
+	transform := func(v geom.Rect) cgAffineTransform {
+		if v.Empty() {
+			v = geom.Rect{W: 1, H: 1}
+		}
+		sx, sy := 1/v.W, 1/v.H
+		return cgAffineTransform{A: sx, D: sy, TX: -v.X * size.W * sx, TY: -v.Y * size.H * sy}
+	}
+	ticks := func(t time.Duration) int64 {
+		return int64(math.Round(t.Seconds() * rampScale))
+	}
+
+	layer := objcx.Class("AVMutableVideoCompositionLayerInstruction").Send(sel("videoCompositionLayerInstructionWithAssetTrack:"), src.track)
+	prev, prevT := z.view(c.Start), c.Start
+	layer.Send(sel("setTransform:atTime:"), transform(prev), objcx.Time(0, rampScale))
+	for t := c.Start; t < c.End; {
+		t = min(t+rampStep, c.End)
+		v := z.view(t)
+		if from, to := ticks(prevT), ticks(t); v != prev && to > from {
+			layer.Send(sel("setTransformRampFromStartTransform:toEndTransform:timeRange:"), transform(prev), transform(v),
+				objcx.CMTimeRange{Start: objcx.Time(from, rampScale), Duration: objcx.Time(to-from, rampScale)})
+		}
+		prev, prevT = v, t
+	}
+
+	// The instruction covers the whole asset, as a composition must; the session's time range then cuts it.
+	instruction := objcx.Class("AVMutableVideoCompositionInstruction").Send(sel("videoCompositionInstruction"))
+	d := objc.Send[objcx.CMTime](src.asset, sel("duration"))
+	instruction.Send(sel("setTimeRange:"), objcx.CMTimeRange{Start: objcx.Time(0, d.Timescale), Duration: d})
+	instruction.Send(sel("setLayerInstructions:"), objcx.Class("NSArray").Send(sel("arrayWithObject:"), layer))
+
+	comp := objcx.Class("AVMutableVideoComposition").Send(sel("videoComposition"))
+	comp.Send(sel("setRenderSize:"), size)
+	comp.Send(sel("setFrameDuration:"), objcx.Time(1, int32(z.fps)))
+	comp.Send(sel("setInstructions:"), objcx.Class("NSArray").Send(sel("arrayWithObject:"), instruction))
+	return comp
 }
 
 func (avMedia) Frames(ctx context.Context, path string, r Range, maxW int, fn func(Frame) error) error {

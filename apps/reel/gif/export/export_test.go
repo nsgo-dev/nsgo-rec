@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/mediafake"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/gif/enc"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 )
@@ -23,6 +24,8 @@ type imageMedia struct {
 	d      time.Duration
 	pts    []time.Duration
 	frames []*image.RGBA
+	// maxW records the maxW of each Frames call.
+	maxW []int
 }
 
 func (m *imageMedia) Probe(string) (media.Info, error) {
@@ -34,7 +37,12 @@ func (m *imageMedia) Trim(context.Context, string, string, media.Range) error {
 	return errors.ErrUnsupported
 }
 
-func (m *imageMedia) Frames(ctx context.Context, _ string, r media.Range, _ int, fn func(media.Frame) error) error {
+func (m *imageMedia) Render(context.Context, string, string, media.Range, media.View, int, func(float64)) error {
+	return errors.ErrUnsupported
+}
+
+func (m *imageMedia) Frames(ctx context.Context, _ string, r media.Range, maxW int, fn func(media.Frame) error) error {
+	m.maxW = append(m.maxW, maxW)
 	r = r.Clamp(m.d)
 	for i, img := range m.frames {
 		next := r.End
@@ -452,5 +460,76 @@ func TestWriteFile(t *testing.T) {
 			names = append(names, e.Name())
 		}
 		t.Fatalf("directory holds %v, want only rec.gif", names)
+	}
+}
+
+// quadrants is a still recording of 80×60 pixels whose quarters are red, green, blue and white, from the top-left in reading order.
+func quadrants() (*imageMedia, []color.RGBA) {
+	colors := []color.RGBA{{200, 30, 30, 255}, {30, 200, 30, 255}, {30, 30, 200, 255}, {240, 240, 240, 255}}
+	img := image.NewRGBA(image.Rect(0, 0, 80, 60))
+	fill(img, image.Rect(0, 0, 40, 30), colors[0])
+	fill(img, image.Rect(40, 0, 80, 30), colors[1])
+	fill(img, image.Rect(0, 30, 40, 60), colors[2])
+	fill(img, image.Rect(40, 30, 80, 60), colors[3])
+	return &imageMedia{d: 2 * time.Second, pts: []time.Duration{0}, frames: []*image.RGBA{img}}, colors
+}
+
+// A still recording still changes when the view zooms in, and the GIF keeps its size.
+func TestViewZoomsStill(t *testing.T) {
+	m, colors := quadrants()
+	// The bottom-right quarter from 0.5 s of the file; the range starts at 0.2 s, so the zoom shows from 0.3 s of the GIF.
+	view := func(t time.Duration) geom.Rect {
+		if t < 500*time.Millisecond {
+			return geom.Rect{W: 1, H: 1}
+		}
+		return geom.Rect{X: 0.5, Y: 0.5, W: 0.5, H: 0.5}
+	}
+	g := run(t, m, media.Range{Start: 200 * time.Millisecond}, Options{FPS: 10, Scale: 50, View: view})
+	if g.Config.Width != 40 || g.Config.Height != 30 {
+		t.Fatalf("GIF is %dx%d, want 40x30", g.Config.Width, g.Config.Height)
+	}
+	if want := []int{30, 150}; len(g.Delay) != 2 || g.Delay[0] != want[0] || g.Delay[1] != want[1] {
+		t.Fatalf("delays %v, want %v", g.Delay, want)
+	}
+	frames := composite(t, g)
+	if got := frames[0].RGBAAt(5, 5); got != colors[0] {
+		t.Fatalf("first frame's top-left shows %v, want %v", got, colors[0])
+	}
+	for _, p := range []image.Point{{2, 2}, {20, 15}, {39, 29}} {
+		if got := frames[1].RGBAAt(p.X, p.Y); got != colors[3] {
+			t.Fatalf("zoomed frame at %v shows %v, want the bottom-right quarter's %v", p, got, colors[3])
+		}
+	}
+}
+
+// A view that never moves makes the same frames as no view: a still recording stays one frame.
+func TestStillViewIsOneFrame(t *testing.T) {
+	m, _ := quadrants()
+	whole := func(time.Duration) geom.Rect { return geom.Rect{W: 1, H: 1} }
+	for _, v := range []media.View{nil, whole} {
+		if g := run(t, m, media.Range{}, Options{FPS: 10, Scale: 100, View: v}); len(g.Image) != 1 {
+			t.Fatalf("view %v: %d frames, want 1", v != nil, len(g.Image))
+		}
+	}
+}
+
+// Frames are decoded wide enough for the closest zoom: a GIF a quarter as wide zoomed in twice needs half the width.
+func TestViewDecodeWidth(t *testing.T) {
+	half := func(time.Duration) geom.Rect { return geom.Rect{X: 0.25, Y: 0.25, W: 0.5, H: 0.5} }
+	for _, c := range []struct {
+		scale int
+		view  media.View
+		want  int
+	}{
+		{25, nil, 20},
+		{25, half, 40},
+		{50, half, 0},
+		{100, nil, 0},
+	} {
+		m, _ := quadrants()
+		run(t, m, media.Range{}, Options{FPS: 10, Scale: c.scale, View: c.view})
+		if got := m.maxW[len(m.maxW)-1]; got != c.want {
+			t.Errorf("scale %d%%, view %v: decoded at maxW %d, want %d", c.scale, c.view != nil, got, c.want)
+		}
 	}
 }

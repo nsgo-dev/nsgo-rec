@@ -18,6 +18,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/objcx"
 )
 
@@ -29,8 +30,14 @@ var writerFuncs struct {
 	create func(alloc, w, h uintptr, format uint32, attrs uintptr, out *uintptr) int32
 }
 
-// synth writes an H.264 MP4 of w×h frames shown at pts (in order), ending at end, with a keyframe at most every keyInterval frames.
+// synth writes an H.264 MP4 of w×h frames shown at pts (in order), ending at end, with a keyframe at most every keyInterval frames; each frame shows its index (paintIndex).
 func synth(t *testing.T, w, h int, pts []time.Duration, end time.Duration, keyInterval int) string {
+	t.Helper()
+	return synthWith(t, w, h, pts, end, keyInterval, paintIndex)
+}
+
+// synthWith is synth with frames that paint draws.
+func synthWith(t *testing.T, w, h int, pts []time.Duration, end time.Duration, keyInterval int, paint func(buf []byte, w, h, stride, index int)) string {
 	t.Helper()
 	if err := load(); err != nil {
 		t.Fatal(err)
@@ -84,7 +91,7 @@ func synth(t *testing.T, w, h int, pts []time.Duration, end time.Duration, keyIn
 			}
 			cv.lock(pb, 0)
 			stride := int(cv.bytesPerRow(pb))
-			paintIndex(unsafe.Slice((*byte)(cv.base(pb)), stride*h), w, h, stride, i)
+			paint(unsafe.Slice((*byte)(cv.base(pb)), stride*h), w, h, stride, i)
 			cv.unlock(pb, 0)
 			ok := objc.Send[bool](adaptor, sel("appendPixelBuffer:withPresentationTime:"), pb, objcx.TimeOf(p))
 			cf.release(pb)
@@ -373,6 +380,104 @@ func TestVFR(t *testing.T) {
 			}
 		}
 	}
+}
+
+// quadrantGrays are the gray levels paintQuadrants gives the quarters of a frame, from the top-left in reading order.
+var quadrantGrays = [4]byte{0, 255, 64, 192}
+
+// paintQuadrants fills each quarter of a frame with its gray from quadrantGrays.
+func paintQuadrants(buf []byte, w, h, stride, _ int) {
+	for y := range h {
+		row := buf[y*stride:]
+		for x := range w {
+			q := 0
+			if x >= w/2 {
+				q++
+			}
+			if y >= h/2 {
+				q += 2
+			}
+			v := quadrantGrays[q]
+			row[x*4], row[x*4+1], row[x*4+2], row[x*4+3] = v, v, v, 255
+		}
+	}
+}
+
+// grayAt returns the green level of f at (x, y).
+func grayAt(f Frame, x, y int) byte { return f.BGRA[y*f.Stride+x*4+1] }
+
+// Render trims and zooms in one pass to a constant frame rate MP4: frames shown from 1 s of the source on are its bottom-right quarter, scaled up.
+func TestRender(t *testing.T) {
+	m := New()
+	path := synthWith(t, 640, 360, cfr(120, 30), 4*time.Second, 30, paintQuadrants)
+	r := Range{500 * time.Millisecond, 3 * time.Second}
+	view := func(t time.Duration) geom.Rect {
+		if t < time.Second {
+			return geom.Rect{W: 1, H: 1}
+		}
+		return geom.Rect{X: 0.5, Y: 0.5, W: 0.5, H: 0.5}
+	}
+	out := filepath.Join(t.TempDir(), "zoom.mp4")
+	var progress []float64
+	if err := m.Render(context.Background(), path, out, r, view, 30, func(p float64) { progress = append(progress, p) }); err != nil {
+		t.Fatal(err)
+	}
+	if len(progress) == 0 || progress[len(progress)-1] != 1 {
+		t.Fatalf("progress %v, want it to end at 1", progress)
+	}
+	for i := 1; i < len(progress); i++ {
+		if progress[i] <= progress[i-1] {
+			t.Fatalf("progress %v does not increase", progress)
+		}
+	}
+	info, err := m.Probe(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Width != 640 || info.Height != 360 || (info.Duration-2500*time.Millisecond).Abs() > 40*time.Millisecond || info.FPS < 29.5 || info.FPS > 30.5 {
+		t.Fatalf("rendered Probe = %+v, want 640x360, 2.5 s at 30 fps", info)
+	}
+	near := func(a, b byte) bool { return int(a)-int(b) <= 24 && int(b)-int(a) <= 24 }
+	n := 0
+	err = m.Frames(context.Background(), out, Range{}, 0, func(f Frame) error {
+		n++
+		tl, br := grayAt(f, f.W/4, f.H/4), grayAt(f, 3*f.W/4, 3*f.H/4)
+		switch {
+		case f.PTS < 400*time.Millisecond:
+			if !near(tl, quadrantGrays[0]) || !near(br, quadrantGrays[3]) {
+				return fmt.Errorf("frame at %v before the zoom shows %d and %d, want the whole frame", f.PTS, tl, br)
+			}
+		case f.PTS > 600*time.Millisecond:
+			if !near(tl, quadrantGrays[3]) || !near(br, quadrantGrays[3]) {
+				return fmt.Errorf("frame at %v in the zoom shows %d and %d, want the bottom-right quarter", f.PTS, tl, br)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n < 74 || n > 76 {
+		t.Fatalf("rendered %d frames, want 75", n)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(out)); len(entries) != 1 {
+		t.Fatalf("render left %d files beside its output, want only the output", len(entries))
+	}
+	if err := m.Render(context.Background(), path, out, r, view, 30, nil); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("Render onto an existing file = %v, want fs.ErrExist", err)
+	}
+
+	t.Run("cancelled", func(t *testing.T) {
+		dir := t.TempDir()
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		if err := m.Render(&cancelOnFirstCheck{Context: ctx, cancel: cancel}, path, filepath.Join(dir, "zoom.mp4"), Range{}, view, 30, nil); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Render cancelled in flight = %v, want context.Canceled", err)
+		}
+		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+			t.Fatalf("cancelled render left %d files", len(entries))
+		}
+	})
 }
 
 func TestMissingFile(t *testing.T) {

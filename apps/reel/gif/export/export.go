@@ -1,6 +1,6 @@
 // Package export turns part of a recording into an animated GIF.
 //
-// Recordings are variable frame rate, so Export resamples the decoded frames to a fixed rate by their timestamps and gives each output frame a delay computed from cumulative time in hundredths of a second, which keeps the total exact. All frames share one palette, quantized with median cut from frames sampled evenly over the range, plus a transparent entry. Pixels are mapped to it through an RGB666 lookup table without dithering, so still areas map to the same indices every frame. Each frame is compared with what the GIF already shows: an unchanged frame lengthens the previous one, and a changed one is written as the bounding box of its changes with unchanged pixels transparent.
+// Recordings are variable frame rate, so Export resamples the decoded frames to a fixed rate by their timestamps and gives each output frame a delay computed from cumulative time in hundredths of a second, which keeps the total exact. All frames share one palette, quantized with median cut from frames sampled evenly over the range, plus a transparent entry. Pixels are mapped to it through an RGB666 lookup table without dithering, so still areas map to the same indices every frame. Each frame is compared with what the GIF already shows: an unchanged frame lengthens the previous one, and a changed one is written as the bounding box of its changes with unchanged pixels transparent. With a View, each output frame shows the part of the recording the View gives at its time, scaled up to fill the GIF; the palette is still made from whole frames.
 package export
 
 import (
@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sync"
@@ -18,8 +19,10 @@ import (
 	"github.com/ericpauley/go-quantize/quantize"
 	"golang.org/x/image/draw"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/gif/enc"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/zoom"
 )
 
 // Defaults for the zero Options fields.
@@ -46,6 +49,8 @@ type Options struct {
 	Tolerance int
 	// Workers is how many frames are compressed at once; 0 means one per CPU.
 	Workers int
+	// View, when not nil, gives the part of the recording each output frame shows, at the frame's time in the file; nil shows whole frames.
+	View media.View
 }
 
 // WriteFile writes the part r of the recording at path to out as a GIF, through a temporary file in out's directory that replaces out only when the GIF is complete and on disk. The file is readable by everyone, like the recordings. progress, when not nil, gets increasing values from 0 to 1, one call at a time, and gets 1 only once out is in place.
@@ -130,9 +135,23 @@ func Export(ctx context.Context, m media.Media, path string, r media.Range, o Op
 		return err
 	}
 	x := newEncoder(e, pal, w2, h2, o.FPS, d, o.Tolerance)
+	x.view, x.start = o.View, r.Start
+	// A zoomed frame shows only part of the decoded one, so frames are decoded wide enough for the closest zoom to keep the GIF's resolution.
+	need := w2
+	if o.View != nil {
+		vw := 1.0
+		for i := range x.total {
+			v := o.View(r.Start + x.outTime(i))
+			vw = min(vw, v.W, v.H)
+		}
+		need = info.Width
+		if vw > 0 {
+			need = int(math.Ceil(float64(w2) / vw))
+		}
+	}
 	maxW := 0
-	if w2 < info.Width {
-		maxW = w2
+	if need < info.Width {
+		maxW = need
 	}
 	err = m.Frames(ctx, path, r, maxW, func(f media.Frame) error {
 		if err := x.frame(f); err != nil {
@@ -246,7 +265,11 @@ type encoder struct {
 
 	held   frame       // the newest decoded frame
 	dirty  bool        // held arrived after the last output frame was made
-	scaled *image.RGBA // held scaled to the canvas when the sizes differ; its pixels stay in BGRA order
+	scaled *image.RGBA // held scaled to the canvas when the sizes differ or a view crops it; its pixels stay in BGRA order
+
+	view     media.View    // the part of each frame to show, nil for whole frames
+	start    time.Duration // the range's start in the file, which view's times count from
+	lastView geom.Rect     // the view of the last output frame made
 
 	shown    []uint8 // palette index of every canvas pixel as the GIF shows it
 	shownBGR []uint8 // color of the source pixel each shown index came from
@@ -337,12 +360,32 @@ func (x *encoder) emit() error {
 		// The frame lasts less than half a hundredth of a second, so it never shows.
 		return nil
 	}
-	if !x.dirty {
+	var v geom.Rect
+	if x.view != nil {
+		// The camera moves while the recording stands still, so a frame changes when either does.
+		v = x.view(x.start + x.outTime(i))
+		if !x.dirty && v == x.lastView {
+			return x.extend(delay)
+		}
+	} else if !x.dirty {
 		return x.extend(delay)
 	}
 	x.dirty = false
+	x.lastView = v
 	pix := x.held.pix
-	if x.held.w != x.w || x.held.h != x.h {
+	if x.view != nil {
+		for i := 3; i < len(pix); i += 4 {
+			pix[i] = 0xff
+		}
+		if x.scaled == nil {
+			x.scaled = image.NewRGBA(image.Rect(0, 0, x.w, x.h))
+		}
+		src := &image.RGBA{Pix: pix, Stride: 4 * x.held.w, Rect: image.Rect(0, 0, x.held.w, x.held.h)}
+		parallel(len(x.boxes), func(bi int) {
+			zoom.CropBand(x.scaled, image.Rect(0, bi*band, x.w, (bi+1)*band), src, v)
+		})
+		pix = x.scaled.Pix
+	} else if x.held.w != x.w || x.held.h != x.h {
 		// Bilinear scaling treats the channels alike, so BGRA scales as if it were RGBA; only alpha must be opaque for the premultiplied arithmetic.
 		for i := 3; i < len(pix); i += 4 {
 			pix[i] = 0xff

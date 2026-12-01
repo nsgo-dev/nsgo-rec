@@ -7,13 +7,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
+	"sync"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/settings"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/zoom"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -84,10 +89,12 @@ type Export struct {
 	GIFFPS, GIFScale int
 	// Name is the user's title for the file, without extension; "" is the default name, "Recording YYYY-MM-DD at HH.MM.SS".
 	Name string
+	// Zooms are the zoom segments to apply, in the recording file's time and taken as they are; none means no zoom. When one of them shows within Range, an MP4 is re-encoded (Media.Render) instead of cut, and a GIF gets the camera as its view.
+	Zooms []zoom.Segment
 }
 
-// GIFEncoder writes the part r of the recording master to out as an animated GIF at fps frames per second and scale percent of its size, reading frames through m, and reports progress from 0 to 1. It stops with ctx's error when ctx is done. The gif package provides it; app.go wires it.
-type GIFEncoder func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error
+// GIFEncoder writes the part r of the recording master to out as an animated GIF at fps frames per second and scale percent of its size, showing at each frame the part of the recording view gives (the whole frame when view is nil), reading frames through m, and reports progress from 0 to 1. It stops with ctx's error when ctx is done. The gif package provides it; app.go wires it.
+type GIFEncoder func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error
 
 // Output places files: temporary ones, saved ones and the clipboard's. The output package implements it. The methods taking a scope run on that scope's graph goroutine and call done there.
 type Output interface {
@@ -149,6 +156,7 @@ type Controller struct {
 	stats      *core.Signal[recorder.Stats]
 	master     *core.Signal[string]
 	progress   *core.Signal[float64]
+	measured   *core.Signal[bool]
 	discarding *core.Signal[bool]
 	errMsg     *core.Signal[string]
 	prefs      *core.Signal[settings.Settings]
@@ -175,6 +183,15 @@ type Controller struct {
 	stopNotice   func() bool
 	stopRemove   func() bool
 	cancelExport context.CancelFunc
+	// pointer holds the pointer moves of the master's sidecar for the exports' camera.
+	pointer pointerCache
+}
+
+// pointerCache holds the pointer moves of one recording, read from its sidecar once; exports read it from their goroutines.
+type pointerCache struct {
+	mu     sync.Mutex
+	master string
+	moves  []zoom.Move
 }
 
 // discardedRecording is a recording DiscardRecording finished and is about to delete.
@@ -210,6 +227,7 @@ func NewController(cx *core.Scope, deps Deps) *Controller {
 		stats:      core.NewSignal(cx, recorder.Stats{}),
 		master:     core.NewSignal(cx, ""),
 		progress:   core.NewSignal(cx, 0.0),
+		measured:   core.NewSignal(cx, false),
 		discarding: core.NewSignal(cx, false),
 		errMsg:     core.NewSignal(cx, ""),
 		prefs:      core.NewSignalFunc(cx, settings.Load(cx), settings.Settings.Equal),
@@ -263,6 +281,9 @@ func (c *Controller) MasterTarget() recorder.Target { return c.masterTarget }
 
 // Progress returns how far an export is, from 0 to 1.
 func (c *Controller) Progress() float64 { return c.progress.Get() }
+
+// ProgressMeasured reports whether the running export has said how far it is: a GIF or a zoomed MP4 does, a trim does not, and Progress stays 0 through it.
+func (c *Controller) ProgressMeasured() bool { return c.measured.Get() }
 
 // Discarding reports whether the editor's recording was discarded and can still be brought back with Undo.
 func (c *Controller) Discarding() bool { return c.discarding.Get() }
@@ -865,6 +886,7 @@ func (c *Controller) abandonExport() {
 		c.cancelExport = nil
 	}
 	c.progress.Set(0)
+	c.measured.Set(false)
 }
 
 // remove deletes the file at path, reporting a failure.
@@ -891,6 +913,7 @@ func (x exportRun) done() {
 	if c.gen == x.gen && c.state.GetUntracked() == StateExporting {
 		c.state.Set(StateEditing)
 		c.progress.Set(0)
+		c.measured.Set(false)
 	}
 }
 
@@ -908,20 +931,22 @@ func (c *Controller) export(e Export, then func(x exportRun)) {
 	}
 	c.gen++
 	gen := c.gen
-	master := c.master.GetUntracked()
+	master, fps := c.master.GetUntracked(), c.masterFPS
 	ctx, cancel := context.WithCancel(c.ctx)
 	c.cancelExport = cancel
 	c.progress.Set(0)
+	c.measured.Set(false)
 	c.state.Set(StateExporting)
 	progress := func(p float64) {
 		c.cx.Post(func() {
 			if c.gen == gen {
 				c.progress.Set(p)
+				c.measured.Set(true)
 			}
 		})
 	}
 	go func() {
-		path, err := c.render(ctx, master, e, progress)
+		path, err := c.render(ctx, master, e, fps, progress)
 		made := time.Now()
 		if st, err := os.Stat(master); err == nil {
 			made = st.ModTime()
@@ -938,6 +963,7 @@ func (c *Controller) export(e Export, then func(x exportRun)) {
 			if err != nil {
 				c.state.Set(StateEditing)
 				c.progress.Set(0)
+				c.measured.Set(false)
 				c.ShowError(err)
 				return
 			}
@@ -947,22 +973,35 @@ func (c *Controller) export(e Export, then func(x exportRun)) {
 	}()
 }
 
-// render makes the file e asks for from master: master itself for a whole MP4, a trimmed MP4, or a GIF, in a temporary file.
-func (c *Controller) render(ctx context.Context, master string, e Export, progress func(float64)) (string, error) {
+// render makes the file e asks for from master, recorded at fps frames a second (0 when unknown): master itself for a whole MP4 without zoom, a trimmed MP4, an MP4 re-encoded with its zoom when one shows in the range, or a GIF, in a temporary file. It runs on any goroutine.
+func (c *Controller) render(ctx context.Context, master string, e Export, fps int, progress func(float64)) (string, error) {
+	view := c.view(master, e)
 	switch e.Format {
 	case settings.FormatMP4:
 		info, err := c.deps.Media.Probe(master)
 		if err != nil {
 			return "", err
 		}
-		if e.Range.Whole(info.Duration) {
+		if view == nil && e.Range.Whole(info.Duration) {
 			return master, nil
 		}
 		out, err := c.deps.Output.TempPath(settings.FormatMP4.Ext())
 		if err != nil {
 			return "", err
 		}
-		if err := c.deps.Media.Trim(ctx, master, out, e.Range); err != nil {
+		if view != nil {
+			// The recording's own rate, so the zoom moves as smoothly as the recording did; the nominal rate of a variable frame rate file is only its average, the fallback when the recording's is unknown.
+			if fps <= 0 {
+				fps = int(math.Round(info.FPS))
+			}
+			if fps <= 0 {
+				fps = settings.Defaults().FPS
+			}
+			err = c.deps.Media.Render(ctx, master, out, e.Range, view, fps, progress)
+		} else {
+			err = c.deps.Media.Trim(ctx, master, out, e.Range)
+		}
+		if err != nil {
 			c.deps.Output.Remove(out)
 			return "", err
 		}
@@ -975,13 +1014,42 @@ func (c *Controller) render(ctx context.Context, master string, e Export, progre
 		if err != nil {
 			return "", err
 		}
-		if err := c.deps.GIF(ctx, c.deps.Media, master, e.Range, e.GIFFPS, e.GIFScale, out, progress); err != nil {
+		if err := c.deps.GIF(ctx, c.deps.Media, master, e.Range, e.GIFFPS, e.GIFScale, view, out, progress); err != nil {
 			c.deps.Output.Remove(out)
 			return "", err
 		}
 		return out, nil
 	}
 	return "", fmt.Errorf("unknown format %q", e.Format)
+}
+
+// view returns the camera over e.Zooms, following the pointer moves of master's sidecar, or nil when no segment shows within e.Range, so that the export cuts or scales whole frames. Its settings are zoom.Default(), as the editor's preview's are. It runs on any goroutine.
+func (c *Controller) view(master string, e Export) media.View {
+	end := e.Range.End
+	if end <= 0 {
+		end = math.MaxInt64
+	}
+	if !slices.ContainsFunc(e.Zooms, func(s zoom.Segment) bool { return s.Start < end && e.Range.Start < s.End }) {
+		return nil
+	}
+	cam := zoom.NewCamera(e.Zooms, c.moves(master), zoom.Default())
+	if !cam.Active(e.Range.Start, end) {
+		return nil
+	}
+	return cam.At
+}
+
+// moves returns the pointer moves of master's sidecar, reading it only when master changed. A recording without a sidecar, or with one that cannot be read, has none, and the camera then stays on each segment's anchor rather than failing the export. It runs on any goroutine.
+func (c *Controller) moves(master string) []zoom.Move {
+	p := &c.pointer
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.master != master {
+		t, _ := input.Load(input.Path(master))
+		_, p.moves, _ = zoom.FromTrack(t)
+		p.master = master
+	}
+	return p.moves
 }
 
 // stop stops the timer *stop holds, if any, and forgets it.

@@ -17,3 +17,4 @@
 - The repository layout: the Reel app in `apps/reel`, built for macOS 15 and later on Apple silicon.
 - Reel starts as a menu bar app with no Dock icon.
 - Groundwork for Windows and Linux: the recorder reports what the platform can capture, and Reel is vetted and tested on macOS, Windows and Linux.
+- Groundwork for zoom (#3): exports apply zoom segments. An MP4 whose kept range a segment shows in is re-encoded in its own codec at the recording's frame rate, trimmed and zoomed in one pass, with a progress bar and Cancel; a GIF follows the zoom frame by frame at full detail. An MP4 without zoom in its range is still cut without re-encoding.

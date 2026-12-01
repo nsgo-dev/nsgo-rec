@@ -26,6 +26,10 @@ func (m *uiMedia) Trim(context.Context, string, string, media.Range) error {
 	return errors.ErrUnsupported
 }
 
+func (m *uiMedia) Render(context.Context, string, string, media.Range, media.View, int, func(float64)) error {
+	return errors.ErrUnsupported
+}
+
 // changes reports whether anything moves at time t.
 func (m *uiMedia) changes(t time.Duration) bool {
 	s := t.Seconds()

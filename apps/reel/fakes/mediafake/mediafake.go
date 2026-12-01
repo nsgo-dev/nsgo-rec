@@ -1,4 +1,4 @@
-// Package mediafake is a deterministic media.Media for tests: it reports a configured Info, copies files for Trim, and synthesizes variable frame rate BGRA frames whose pixels encode their index.
+// Package mediafake is a deterministic media.Media for tests: it reports a configured Info, copies files for Trim and Render, and synthesizes variable frame rate BGRA frames whose pixels encode their index.
 package mediafake
 
 import (
@@ -22,14 +22,23 @@ type Media struct {
 	// Err, when set, fails every method.
 	Err error
 
-	mu    sync.Mutex
-	trims []Trim
+	mu      sync.Mutex
+	trims   []Trim
+	renders []Render
 }
 
 // Trim is one call of Media.Trim.
 type Trim struct {
 	In, Out string
 	Range   media.Range
+}
+
+// Render is one call of Media.Render.
+type Render struct {
+	In, Out string
+	Range   media.Range
+	View    media.View
+	FPS     int
 }
 
 var _ media.Media = (*Media)(nil)
@@ -52,6 +61,34 @@ func (m *Media) Probe(path string) (media.Info, error) {
 
 // Trim copies in to out and records the call.
 func (m *Media) Trim(ctx context.Context, in, out string, r media.Range) error {
+	if err := m.copyFile(ctx, in, out); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.trims = append(m.trims, Trim{In: in, Out: out, Range: r})
+	m.mu.Unlock()
+	return nil
+}
+
+// Render copies in to out, reporting progress 0.5 and then 1, and records the call.
+func (m *Media) Render(ctx context.Context, in, out string, r media.Range, view media.View, fps int, progress func(float64)) error {
+	if progress != nil {
+		progress(0.5)
+	}
+	if err := m.copyFile(ctx, in, out); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.renders = append(m.renders, Render{In: in, Out: out, Range: r, View: view, FPS: fps})
+	m.mu.Unlock()
+	if progress != nil {
+		progress(1)
+	}
+	return nil
+}
+
+// copyFile copies in to out, which must not exist.
+func (m *Media) copyFile(ctx context.Context, in, out string) error {
 	if m.Err != nil {
 		return m.Err
 	}
@@ -65,13 +102,7 @@ func (m *Media) Trim(ctx context.Context, in, out string, r media.Range) error {
 	if _, err := os.Stat(out); err == nil {
 		return errors.New("mediafake: " + out + " exists")
 	}
-	if err := os.WriteFile(out, data, 0o644); err != nil {
-		return err
-	}
-	m.mu.Lock()
-	m.trims = append(m.trims, Trim{In: in, Out: out, Range: r})
-	m.mu.Unlock()
-	return nil
+	return os.WriteFile(out, data, 0o644)
 }
 
 // Trims returns the calls of Trim so far.
@@ -79,6 +110,13 @@ func (m *Media) Trims() []Trim {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]Trim(nil), m.trims...)
+}
+
+// Renders returns the calls of Render so far.
+func (m *Media) Renders() []Render {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]Render(nil), m.renders...)
 }
 
 // Times returns the presentation times of the file's frames.
