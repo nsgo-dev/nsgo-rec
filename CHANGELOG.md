@@ -3,7 +3,6 @@
 ## Unreleased
 
 - Renamed to Reel: the app is Reel (bundle id `dev.nsgo.reel`, so its settings and Screen Recording permission start fresh), it saves to `~/Movies/Reel`, the repository is nsgo-dev/nsgo-reel with the app in `apps/reel`, and the site is reel.nsgo.dev.
-
 - The website at reel.nsgo.dev, in English and Simplified Chinese: what Reel does today, what is coming (auto-zoom, Windows, Linux), the latest release for download with GitHub Releases as the fallback, and the FAQ. It is built from `apps/website` and published to GitHub Pages.
 - Record a region, a whole display or a window to MP4 (H.264 or HEVC, 30 or 60 fps, pointer and click highlights optional) with ScreenCaptureKit; Reel's own windows and panels stay out of the recording.
 - A click on the menu bar icon opens a quick panel under it: Start Recording with its shortcut, the mode (Screen, Window or Region, remembered), the last three recordings with their length and age, which a click shows in Finder and a button copies, the save folder, Settings and Quit. Its menu offers Record Region, Screen or Window and the last recording closed unsaved, and Stop, Restart, Discard and Cancel while recording.
