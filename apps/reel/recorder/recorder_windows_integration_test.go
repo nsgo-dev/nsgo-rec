@@ -4,6 +4,8 @@ package recorder
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 )
 
 // These tests capture the real screen through Windows Graphics Capture, so they need an interactive desktop session. The frames go to a counting encoder instead of FFmpeg, which keeps them about capture alone; the FFmpeg encoder has its own tests.
@@ -91,7 +94,9 @@ func record(t *testing.T, enc *countingEncoder, target Target, o Options, d time
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	time.Sleep(d)
+	time.Sleep(d / 2)
+	s.Mark()
+	time.Sleep(d - d/2)
 	if st := s.Stats(); st.Duration <= 0 {
 		t.Errorf("Stats while recording = %+v", st)
 	}
@@ -113,6 +118,32 @@ func record(t *testing.T, enc *countingEncoder, target Target, o Options, d time
 	if span := w.last - w.first; span < d*3/4 {
 		t.Errorf("frames span %v of a %v recording", span, d)
 	}
+	sidecar := input.Path(o.OutPath)
+	if !o.Input {
+		if _, err := os.Stat(sidecar); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("a recording without Options.Input has a sidecar: %v", err)
+		}
+		return w
+	}
+	tr, err := input.Load(sidecar)
+	if err != nil {
+		t.Fatalf("loading the sidecar: %v", err)
+	}
+	if tr.Align != input.AlignFirstFrame || tr.HostDuration < d*3/4 {
+		t.Errorf("sidecar aligned %q over %v of a %v recording", tr.Align, tr.HostDuration, d)
+	}
+	var marks int
+	for _, e := range tr.Events {
+		if e.Kind == input.Mark {
+			marks++
+			if e.T <= 0 || e.T >= tr.HostDuration {
+				t.Errorf("mark at %v of %v", e.T, tr.HostDuration)
+			}
+		}
+	}
+	if marks != 1 {
+		t.Errorf("sidecar has %d marks, want 1: %+v", marks, tr.Events)
+	}
 	return w
 }
 
@@ -129,7 +160,7 @@ func primaryMonitor(t *testing.T) foundMonitor {
 
 func TestRecordDisplay(t *testing.T) {
 	m := primaryMonitor(t)
-	w := record(t, &countingEncoder{}, Target{Kind: TargetDisplay, DisplayID: m.ID}, Options{ShowCursor: true}, 2*time.Second)
+	w := record(t, &countingEncoder{}, Target{Kind: TargetDisplay, DisplayID: m.ID}, Options{ShowCursor: true, Input: true}, 2*time.Second)
 	want := fullBox(int(m.Bounds.w()), int(m.Bounds.h()))
 	if w.cfg.W != want.W || w.cfg.H != want.H {
 		t.Errorf("movie size %dx%d, want %dx%d", w.cfg.W, w.cfg.H, want.W, want.H)
@@ -164,7 +195,7 @@ func TestRecordWindow(t *testing.T) {
 		}
 	}
 	t.Logf("recording window %#x %q of %q at %+v on %s", ws[0].ID, ws[0].Title, ws[0].App, ws[0].Frame, ws[0].DisplayID)
-	record(t, &countingEncoder{}, Target{Kind: TargetWindow, WindowID: ws[0].ID, DisplayID: ws[0].DisplayID}, Options{}, time.Second)
+	record(t, &countingEncoder{}, Target{Kind: TargetWindow, WindowID: ws[0].ID, DisplayID: ws[0].DisplayID}, Options{Input: true}, time.Second)
 }
 
 func TestCancelAbortsWriter(t *testing.T) {

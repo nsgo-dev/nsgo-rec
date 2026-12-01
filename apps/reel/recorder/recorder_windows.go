@@ -7,15 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 )
 
 const (
@@ -39,9 +42,9 @@ func New() Recorder {
 
 type winRecorder struct{}
 
-// Caps reports what WGC offers: a window list from EnumWindows, click rings drawn into frames, and this app's exclusion from every capture through WDA_EXCLUDEFROMCAPTURE, which NSGo sets on each window opened with ExcludeFromCapture. Recordings are constant frame rate, as the encoder is.
+// Caps reports what WGC offers: a window list from EnumWindows, click rings drawn into frames, and this app's exclusion from every capture through WDA_EXCLUDEFROMCAPTURE, which NSGo sets on each window opened with ExcludeFromCapture, with the pointer sidecar from a low-level mouse hook. Recordings are constant frame rate, as the encoder is.
 func (winRecorder) Caps() Caps {
-	return Caps{ListWindows: true, ShowClicks: true, ExcludesSelf: true}
+	return Caps{ListWindows: true, ShowClicks: true, ExcludesSelf: true, Input: input.Supported()}
 }
 
 func (winRecorder) Windows(ctx context.Context) ([]WindowInfo, error) {
@@ -108,9 +111,18 @@ func (winRecorder) Start(ctx context.Context, t Target, o Options) (Session, err
 	defer cancel()
 	s := &winSession{
 		path:     o.OutPath,
+		input:    o.Input,
 		requests: make(chan request, 1),
 		finished: make(chan struct{}),
 		done:     make(chan error, 1),
+	}
+	if o.Input {
+		// The monitor starts before the capture so that it misses no click at the start; what it sees before the first frame is dropped.
+		if mon, err := input.Start(); err != nil {
+			log.Printf("recorder: recording without the pointer: %v", err)
+		} else {
+			s.mon = mon
+		}
 	}
 	ready := make(chan error, 1)
 	go s.run(ctx, spec, o, enc, ready)
@@ -168,7 +180,11 @@ const (
 
 // winSession is a Session on one WGC capture, run by a loop on its own OS thread.
 type winSession struct {
-	path     string
+	path string
+	// input is Options.Input. mon watches the pointer when the session records input, nil otherwise; ending is set before the loop stops it, after which Mark does nothing.
+	input    bool
+	mon      input.Monitor
+	ending   atomic.Bool
 	requests chan request
 	reqOnce  sync.Once
 	// finished closes when the loop has ended and result is set.
@@ -203,11 +219,19 @@ func (s *winSession) Stop() (string, error) {
 func (s *winSession) Cancel() error {
 	s.ask(requestCancel)
 	<-s.finished
-	return removeOutput(s.path)
+	err := removeOutput(s.path)
+	if s.input {
+		err = errors.Join(err, removeOutput(input.Path(s.path)))
+	}
+	return err
 }
 
-// Mark does nothing: the Windows recorder writes no pointer sidecar while Caps.Input is false.
-func (s *winSession) Mark() {}
+// Mark records a zoom mark at the pointer now, when the session records input.
+func (s *winSession) Mark() {
+	if s.mon != nil && !s.ending.Load() {
+		s.mon.Mark()
+	}
+}
 
 // ask sends the first of Stop and Cancel to the loop; later ones only wait for it.
 func (s *winSession) ask(r request) {
@@ -249,6 +273,8 @@ type capture struct {
 	wasDown bool
 	// winrt says roInitialize succeeded, so end leaves the apartment.
 	winrt bool
+	// frames maps the pointer's pixels of the virtual desktop onto the movie's frame for the sidecar, when the session records input; a window target's samples are added as the window moves.
+	frames frameMap
 }
 
 // run is the capture loop: it starts the capture, reports on ready, then copies the newest frame each 1/FPS until a request or the system ends it. It never returns before finished is closed.
@@ -258,6 +284,7 @@ func (s *winSession) run(ctx context.Context, spec winSpec, o Options, enc Encod
 	c := &capture{s: s, spec: spec, o: o, button: primaryButton()}
 	err := c.begin(ctx, enc)
 	if err != nil {
+		c.endInput(false, 0)
 		c.end()
 		s.result = err
 		close(s.finished)
@@ -266,8 +293,10 @@ func (s *winSession) run(ctx context.Context, spec winSpec, o Options, enc Encod
 	}
 	ready <- nil
 	err = c.loop()
+	t1 := qpcNow()
 	switch {
 	case errors.Is(err, errCancelled):
+		c.endInput(false, t1)
 		err = c.writer.Abort()
 		c.end()
 		s.result = err
@@ -275,6 +304,7 @@ func (s *winSession) run(ctx context.Context, spec winSpec, o Options, enc Encod
 		s.finish(nil)
 	case err == nil || errors.Is(err, ErrStoppedBySystem):
 		closeErr := c.close()
+		c.endInput(closeErr == nil, t1)
 		c.end()
 		s.result = closeErr
 		close(s.finished)
@@ -284,6 +314,7 @@ func (s *winSession) run(ctx context.Context, spec winSpec, o Options, enc Encod
 			s.finish(err)
 		}
 	default:
+		c.endInput(false, t1)
 		c.writer.Abort()
 		c.end()
 		s.result = err
@@ -353,7 +384,62 @@ func (c *capture) begin(ctx context.Context, enc Encoder) error {
 		c.writer = nil
 		return err
 	}
+	if c.s.mon != nil {
+		c.frames = c.frameMap(size)
+	}
 	return nil
+}
+
+// frameMap says where the movie's frame, out pixels in size, lies on the virtual desktop in the pixels the pointer monitor reports: the display or the region on it, or the window as it lies now.
+func (c *capture) frameMap(out box) frameMap {
+	switch c.spec.kind {
+	case TargetWindow:
+		m := frameMap{Output: geom.Size{W: float64(out.W), H: float64(out.H)}}
+		if r, ok := windowBounds(c.spec.hwnd); ok {
+			m.Windows = []windowSample{{Host: qpcNow(), Frame: pxGeom(r)}}
+		}
+		return m
+	case TargetRegion:
+		b := c.spec.bounds
+		return frameMap{Source: geom.Rect{X: float64(b.Left) + float64(c.region.X), Y: float64(b.Top) + float64(c.region.Y), W: float64(c.region.W), H: float64(c.region.H)}}
+	}
+	b := c.spec.bounds
+	return frameMap{Source: geom.Rect{X: float64(b.Left), Y: float64(b.Top), W: float64(out.W), H: float64(out.H)}}
+}
+
+// pxGeom converts a rectangle in pixels to a geom.Rect of the same numbers.
+func pxGeom(r pxRect) geom.Rect {
+	return geom.Rect{X: float64(r.Left), Y: float64(r.Top), W: float64(r.w()), H: float64(r.h())}
+}
+
+// sampleWindow records a window target's frame when it moved or changed size, so the pointer maps onto the window wherever it is.
+func (c *capture) sampleWindow() {
+	r, ok := windowBounds(c.spec.hwnd)
+	if !ok {
+		return
+	}
+	f := pxGeom(r)
+	if n := len(c.frames.Windows); n > 0 && c.frames.Windows[n-1].Frame == f {
+		return
+	}
+	c.frames.Windows = append(c.frames.Windows, windowSample{Host: qpcNow(), Frame: f})
+}
+
+// endInput stops the pointer monitor of a session that records input and, when save is set, writes the sidecar of the movie from its first frame to t1; a failure to write it is logged, as the recording itself is complete.
+func (c *capture) endInput(save bool, t1 time.Duration) {
+	s := c.s
+	if s.mon == nil {
+		return
+	}
+	s.ending.Store(true)
+	raw := s.mon.Stop()
+	if !save || !c.started {
+		return
+	}
+	tr := track(raw, c.first, t1, c.o.FPS, c.frames, input.AlignFirstFrame)
+	if err := input.Save(input.Path(s.path), tr); err != nil {
+		log.Printf("recorder: saving the pointer track: %v", err)
+	}
 }
 
 // loop runs until Stop (nil), Cancel (errCancelled), the target going away (ErrStoppedBySystem) or a failure.
@@ -372,6 +458,9 @@ func (c *capture) loop() error {
 		c.updateStats()
 		if err := c.alive(); err != nil {
 			return err
+		}
+		if c.s.mon != nil && c.spec.kind == TargetWindow {
+			c.sampleWindow()
 		}
 		if c.o.ShowClicks {
 			c.pollClicks()
