@@ -21,6 +21,11 @@ dev:
   # true, the default, rebuilds and restarts on save; false runs once and exits with the app.
   hot_reload: true
 
+apple:
+  info:
+    # ScreenCaptureKit's SCRecordingOutput, which Rec records with, needs macOS 15. macOS has no usage description for Screen Recording: the app is listed in Privacy & Security and the user turns it on there.
+    LSMinimumSystemVersion: "15.0"
+
 build:
   output: dist
   # true opens the output directory after building.
