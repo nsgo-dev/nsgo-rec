@@ -315,7 +315,7 @@ func TestSinkDropsWhenBehind(t *testing.T) {
 	push(2, 1)
 	<-enc.started // frame 1 is being written and frame 2 is held
 	push(3, 2)    // takes the last free buffer
-	push(4, 3)    // finds none and is dropped
+	push(4, 3)    // finds none and replaces frame 3, which still waits
 	if d := s.Stats().DroppedFrames; d != 1 {
 		t.Errorf("dropped %d, want 1", d)
 	}
@@ -324,7 +324,7 @@ func TestSinkDropsWhenBehind(t *testing.T) {
 		}
 	}()
 	close(enc.gate)
-	clock = clock.Add(250 * time.Millisecond)
+	clock = clock.Add(350 * time.Millisecond)
 	st, err := s.Close()
 	close(enc.started)
 	if err != nil {
@@ -334,8 +334,8 @@ func TestSinkDropsWhenBehind(t *testing.T) {
 	for _, w := range enc.writes {
 		got = append(got, w[0])
 	}
-	// Frame 3 covers the tick of the dropped frame 4.
-	if want := []byte{1, 2, 3}; !slices.Equal(got, want) {
+	// Frame 2 covers the tick of the dropped frame 3, and the newest frame, 4, ends the file.
+	if want := []byte{1, 2, 2, 4}; !slices.Equal(got, want) {
 		t.Errorf("frames %v, want %v", got, want)
 	}
 	if st.DroppedFrames != 1 {

@@ -1,6 +1,6 @@
 // Package ffsink encodes captured screen frames to an MP4 file through NSGo Media's FFmpeg libraries, for the recorders of Windows and Linux, whose capture APIs hand over raw pixels.
 //
-// Captures deliver frames only when the screen changes, each with its own timestamp, while mediafile writes a constant frame rate. A Sink paces them: frame i of the file shows what was on screen at i/FPS after the first frame, so an idle screen repeats the last frame and frames that arrive within one tick replace each other. Push converts the pixels on the caller's goroutine and hands them to an encoder goroutine; when the encoder falls behind, Push drops the new frame and counts it in Stats.DroppedFrames, and the frame before it covers its time, so the file's timing stays right.
+// Captures deliver frames only when the screen changes, each with its own timestamp, while mediafile writes a constant frame rate. A Sink paces them: frame i of the file shows what was on screen at i/FPS after the first frame, so an idle screen repeats the last frame and frames that arrive within one tick replace each other. Push converts the pixels on the caller's goroutine and hands them to an encoder goroutine; when the encoder falls behind, the new frame replaces the oldest one still waiting, which is counted in Stats.DroppedFrames and whose time the frame before it covers. The newest frame is never the one dropped: these captures deliver a frame only when the screen changes, so a dropped last change would leave the file showing a stale screen until the next one.
 //
 // The pure parts (pacing, pixel conversion, letterboxing, the HEVC fallback) build and test on every platform; only the FFmpeg encoder, in ffsink_ffmpeg.go, is Windows and Linux only, and elsewhere Open and Codecs report errors.ErrUnsupported.
 package ffsink
@@ -68,7 +68,7 @@ type Stats struct {
 	Frames int64
 	// Repeated is how many of those repeated the frame before because the screen did not change within a tick.
 	Repeated int64
-	// DroppedFrames counts frames Push received but did not encode because the encoder was still busy with earlier ones.
+	// DroppedFrames counts frames Push received but did not encode because the encoder was still busy and a newer frame replaced them while they waited.
 	DroppedFrames int64
 	// Duration is the length of what was written, Frames over FPS.
 	Duration time.Duration
@@ -86,7 +86,7 @@ type encoder interface {
 // openEncoder starts an MP4 encoder at path; ffsink_ffmpeg.go and ffsink_other.go provide it, and tests replace it. It wraps errNoEncoder when no encoder of codec opened.
 var openEncoder = openPlatformEncoder
 
-// queueLen is how many converted frames may wait for the encoder; Push drops frames beyond it.
+// queueLen is how many converted frames may wait for the encoder; beyond it a new frame replaces the oldest waiting one.
 const queueLen = 2
 
 // now is the wall clock, which tests replace.
@@ -109,7 +109,7 @@ type Sink struct {
 	wall0   time.Time     // when the first frame was pushed
 	scratch *image.RGBA   // a frame of another size, before it is scaled
 
-	// queue has room for every buffer, so Push never blocks on it; free holds the buffers not in use, and an empty free is what makes Push drop.
+	// queue has room for every buffer, so Push never blocks on it; free holds the buffers not in use. The encoder goroutine holds at most two buffers, so of the queueLen+1 there is always one in free or in queue, and when free is empty Push takes back the oldest queued frame's buffer.
 	queue chan job
 	free  chan *image.RGBA
 	done  chan struct{}
@@ -220,8 +220,13 @@ func (s *Sink) Push(px []byte, w, h, stride int, format PixFmt, t time.Duration)
 	select {
 	case dst = <-s.free:
 	default:
-		s.dropped.Add(1)
-		return nil
+		// The encoder is behind: drop the oldest frame still waiting, not this one. One of the two channels always holds a buffer, so this select does not wait.
+		select {
+		case dst = <-s.free:
+		case j := <-s.queue:
+			dst = j.img
+			s.dropped.Add(1)
+		}
 	}
 	s.scratch = convert(dst, s.scratch, px, w, h, stride, format)
 	s.queue <- job{img: dst, tick: tickOf(t-s.t0, s.fps)}
