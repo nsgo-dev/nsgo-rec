@@ -26,8 +26,8 @@ const (
 // level is the gray level of the lower-right part of source frame i; the upper-left quarter is always red, so a zoom into it shows only red.
 func level(i int) byte { return byte(40 + 2*i) }
 
-// writeSource records a three-second source through ffsink, as the recorders of Windows and Linux do.
-func writeSource(t *testing.T, dir string) string {
+// writeSource records a three-second source through ffsink, as the recorders of Windows and Linux do, and returns its path and the number of frames written, which is one more than 90 when stopping on the wall clock lands in the next tick.
+func writeSource(t *testing.T, dir string) (string, int) {
 	t.Helper()
 	path := filepath.Join(dir, "src.mp4")
 	s, err := ffsink.Open(ffsink.Config{Path: path, W: srcW, H: srcH, FPS: srcFPS})
@@ -61,14 +61,14 @@ func writeSource(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 	t.Logf("source: %+v", st)
-	return path
+	return path, int(st.Frames)
 }
 
 func near(got, want byte) bool { return int(got) >= int(want)-12 && int(got) <= int(want)+12 }
 
 func TestFFmpegMedia(t *testing.T) {
 	dir := t.TempDir()
-	src := writeSource(t, dir)
+	src, frames := writeSource(t, dir)
 	m := New()
 	ctx := context.Background()
 
@@ -79,7 +79,7 @@ func TestFFmpegMedia(t *testing.T) {
 	if info.Width != srcW || info.Height != srcH || info.FPS < 29.9 || info.FPS > 30.1 {
 		t.Errorf("Probe = %+v", info)
 	}
-	if d := info.Duration - srcSeconds*time.Second; d < -time.Second/srcFPS || d > time.Second/srcFPS {
+	if d := info.Duration - time.Duration(frames)*time.Second/srcFPS; d < -time.Second/srcFPS || d > time.Second/srcFPS {
 		t.Errorf("duration %v", info.Duration)
 	}
 
@@ -101,8 +101,8 @@ func TestFFmpegMedia(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A frame or so may straddle the encoder's priming; nearly all must come through.
-		if n < srcFPS*srcSeconds-2 || n > srcFPS*srcSeconds {
-			t.Errorf("%d frames, want %d", n, srcFPS*srcSeconds)
+		if n < frames-2 || n > frames {
+			t.Errorf("%d frames, want %d", n, frames)
 		}
 	})
 
