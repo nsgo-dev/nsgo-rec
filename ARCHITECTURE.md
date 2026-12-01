@@ -9,6 +9,35 @@
 
 Documentation stays at the repository root; each app owns its own module, so apps added later do not share a dependency graph.
 
+## Packages of `apps/rec`
+
+| Package | What it holds |
+| --- | --- |
+| `.` (`app.go`) | `main` and `App(deps)`: the menu bar app with no Dock icon that runs until the user quits, a `ui.Controller` over the platform's `recorder.New()` and `media.New()`, an `output.Output` in the app's cache (made at start, which deletes the files earlier runs left there more than 24 hours ago, `output.StaleAge`) and the `gif/export` encoder, the wiring of the views into `Controller.Views`, and the alert that shows errors. Tests pass fakes in `deps`. |
+| `ui` | `state.go`: the `Controller`, the state machine from selection to saved file (idle, selecting, countdown, starting, recording, stopping, editing, exporting), its signals and actions, and the `Deps`, `Views`, `Output` and `GIFEncoder` it works with. The views (tray, hot key, overlay, editor, settings, permission) live beside it, each in its own file. |
+| `geom` | Rectangles in points, global and display-local coordinates, and even pixel sizes for the encoder. |
+| `recorder` | The capture interfaces (`Recorder`, `Session`, `Target`, `Options`); `recorder_darwin.go` implements them with ScreenCaptureKit's `SCRecordingOutput`, other platforms get `errors.ErrUnsupported`. |
+| `media` | `Probe`, `Trim` (passthrough, frame-exact through the edit list) and `Frames` (decoded BGRA with sample timestamps, as recordings are variable frame rate); AVFoundation on macOS. |
+| `gif/export`, `gif/enc` | Pure Go GIF export. `gif/export` reads frames through `media.Media`, resamples them by timestamp, builds one palette and writes only what changed; `export.WriteFile` does the work of a `ui.GIFEncoder`. `gif/enc` is the streaming writer, a fork of Go's `image/gif` that compresses frames in parallel. |
+| `output` | Temporary and saved file names, the save directory, the clipboard; implements `ui.Output`. |
+| `settings` | The preferences, stored as JSON under the storage key `settings.v1`; missing fields keep their defaults. |
+| `internal/objcx` | macOS only: frameworks, classes, Foundation and CoreMedia values, one-time class registration and dispatch queues, on top of purego and NSGo's `apple` package. |
+| `fakes/*` | Deterministic `recorder`, `media` and `ui.Output` implementations for tests only. |
+
+The UI depends only on interfaces: `app.go` passes the platform's implementations in `ui.Deps`, and tests pass `fakes`. Platform code sits in `_darwin.go` files with an `_other.go` counterpart returning `errors.ErrUnsupported`, so the module vets for every GOOS.
+
+Tests that need the real screen and AVFoundation are tagged `darwin && integration` (`recorder/*_integration_test.go`, `media/media_darwin_integration_test.go`); `recorder/pipeline_integration_test.go` runs the whole path from a region recording through a trim to a GIF. `app_test.go` drives the whole app headless over `fakes` and the real GIF exporter.
+
+## Views
+
+`ui.Controller` holds the state; views read it through its getters (`State`, `CountdownLeft`, `Stats`, `Master`, `Progress`, ...), which subscribe the computation reading them, and act through its methods (`StartSelect`, `Select`, `Stop`, `Save`, ...). Views never call each other. `app.go` builds the Controller, then fills `Controller.Views` with the functions that open and close each view (`OpenOverlay`, `OpenEditor`, `OpenPermission`, `OpenSettings`, ...), so every view file compiles and tests on its own.
+
+## Threads
+
+- The Controller and the views run on NSGo's graph goroutine. Work that blocks (starting and stopping a recording, trimming, encoding, saving) runs on goroutines that hand results back with `core.Scope.Post`, which any goroutine may call.
+- ScreenCaptureKit and AVFoundation call back on their own dispatch queues, never the main thread; those callbacks only signal Go channels or `Post`. Objective-C calls made off the main thread are wrapped in `apple.WithAutoreleasePool`, and blocks come from `apple.NewBlock`, never purego's `objc.NewBlock`.
+- `Scope.Post` does not run on the main thread on macOS either: the few AppKit calls the app makes itself go through `apple.OnMain`.
+
 ## Targets
 
-`apps/rec/nsgo.yaml` builds `macos_arm64` only. Windows and Linux are planned; screen capture and encoding sit behind interfaces so their backends can be added per platform with build tags.
+`apps/rec/nsgo.yaml` builds `macos_arm64` only, for macOS 15 and later (`apple.info.LSMinimumSystemVersion`), as `SCRecordingOutput` needs it. Windows and Linux are planned; capture and encoding sit behind interfaces so their backends can be added per platform with build tags.
