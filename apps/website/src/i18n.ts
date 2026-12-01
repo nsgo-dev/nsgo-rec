@@ -152,7 +152,7 @@ const en: Dict = {
     title: 'Three steps',
     select: { title: 'Select', body: 'A region, a window or the whole screen, locked to 16:9, 9:16, 1:1 or 4:3 if you like', free: 'Free', record: 'Record' },
     countdown: { title: 'Count down', body: 'A 3 or 5 second countdown; restart or discard from the floating bar', startNow: 'Start now', space: 'Space', cancel: 'Cancel' },
-    save: { title: 'Trim and save', body: 'Cut the start and end, then save an MP4 or a GIF', name: 'Region Recording 18:40', save: 'Save', toast: 'Saved to ~/Movies/Rec' },
+    save: { title: 'Trim and save', body: 'Cut the start and end, then save an MP4 or a GIF', name: 'Region Recording 18:40', save: 'Save', toast: 'Saved to Rec' },
   },
   scenes: {
     eyebrow: 'Use cases',
@@ -190,7 +190,7 @@ const en: Dict = {
       ['Is it free?', 'Yes. Rec is open source under the Apache-2.0 license and built with NSGo; the code is on GitHub.'],
     ],
   },
-  cta: { title: 'Next time, just record it', sub: 'Free and open source. One shortcut to start.', button: 'Download Rec', saved: 'Saved to ~/Movies/Rec', gif: '15 fps · 50%' },
+  cta: { title: 'Next time, just record it', sub: 'Free and open source. One shortcut to start.', button: 'Download Rec', saved: 'Saved to Rec', gif: '15 fps · 50%' },
   footer: {
     tagline: 'A lightweight screen recorder for macOS, built with NSGo.',
     product: 'Product',
@@ -266,7 +266,7 @@ const zh: Dict = {
     title: '三步搞定',
     select: { title: '框选', body: '区域、窗口或整个屏幕，可锁定 16:9、9:16、1:1 或 4:3', free: '自由', record: '录制' },
     countdown: { title: '倒数开录', body: '3 或 5 秒倒数；悬浮条上随时重录或丢弃', startNow: '立即开始', space: '空格', cancel: '取消' },
-    save: { title: '裁剪保存', body: '裁掉首尾，存成 MP4 或 GIF', name: '区域录制 18:40', save: '保存', toast: '已保存到 ~/Movies/Rec' },
+    save: { title: '裁剪保存', body: '裁掉首尾，存成 MP4 或 GIF', name: '区域录制 18:40', save: '保存', toast: '已保存到 Rec' },
   },
   scenes: {
     eyebrow: '场景',
@@ -304,7 +304,7 @@ const zh: Dict = {
       ['收费吗？', '免费。Rec 以 Apache-2.0 协议开源，基于 NSGo 构建，代码在 GitHub。'],
     ],
   },
-  cta: { title: '下一次，直接录给对方看', sub: '免费开源，一个快捷键就开录', button: '免费下载 Rec', saved: '已保存到 ~/Movies/Rec', gif: '15 fps · 50%' },
+  cta: { title: '下一次，直接录给对方看', sub: '免费开源，一个快捷键就开录', button: '免费下载 Rec', saved: '已保存到 Rec', gif: '15 fps · 50%' },
   footer: {
     tagline: '轻量的 macOS 录屏工具，基于 NSGo 构建。',
     product: '产品',
