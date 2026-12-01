@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -26,6 +27,7 @@ var (
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
 
 	procRoInitialize           = combase.NewProc("RoInitialize")
+	procCoIncrementMTAUsage    = combase.NewProc("CoIncrementMTAUsage")
 	procRoUninitialize         = combase.NewProc("RoUninitialize")
 	procRoGetActivationFactory = combase.NewProc("RoGetActivationFactory")
 	procWindowsCreateString    = combase.NewProc("WindowsCreateString")
@@ -152,11 +154,23 @@ func activationFactory(name string, iid *guid) (*comObject, error) {
 	return f, nil
 }
 
+// keepMTA holds the multithreaded apartment for the life of the process. Without it, the last capture thread's RoUninitialize tears the apartment down while the free-threaded frame pool's worker threads may still be finishing, and the process can end without a trace.
+var keepMTA = sync.OnceValue(func() error {
+	var cookie uintptr
+	if hr, _, _ := procCoIncrementMTAUsage.Call(uintptr(unsafe.Pointer(&cookie))); failed(hr) {
+		return hresultError("holding the multithreaded apartment", hr)
+	}
+	return nil
+})
+
 // roInitialize enters the WinRT multithreaded apartment on the calling thread, which must stay locked to its goroutine until roUninitialize.
 func roInitialize() error {
 	const multiThreaded = 1
 	if err := procRoInitialize.Find(); err != nil {
 		return fmt.Errorf("recorder: WinRT is unavailable: %w: %w", err, errors.ErrUnsupported)
+	}
+	if err := keepMTA(); err != nil {
+		return err
 	}
 	if hr, _, _ := procRoInitialize.Call(multiThreaded); failed(hr) {
 		return hresultError("initializing WinRT", hr)
