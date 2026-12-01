@@ -364,6 +364,10 @@ func (x *encoder) emit() error {
 	if x.view != nil {
 		// The camera moves while the recording stands still, so a frame changes when either does.
 		v = x.view(x.start + x.outTime(i))
+		if v.Empty() {
+			// An empty view shows the whole frame, as Media.Render shows it.
+			v = geom.Rect{W: 1, H: 1}
+		}
 		if !x.dirty && v == x.lastView {
 			return x.extend(delay)
 		}

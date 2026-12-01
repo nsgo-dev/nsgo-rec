@@ -190,9 +190,14 @@ func (avMedia) Render(ctx context.Context, in, out string, r Range, view View, f
 	if view == nil {
 		view = func(time.Duration) geom.Rect { return geom.Rect{W: 1, H: 1} }
 	}
-	return writeNew(ctx, out, func(tmp string) error {
+	err := writeNew(ctx, out, func(tmp string) error {
 		return export(ctx, in, tmp, r, &rendering{view: view, fps: fps}, progress)
 	})
+	// 1 is kept for when out is in place, as the GIF writer does.
+	if err == nil && progress != nil {
+		progress(1)
+	}
+	return err
 }
 
 // writeNew has write make a file at a temporary path beside out, then moves it to out, which must not exist; the temporary file never outlives the call.
@@ -247,7 +252,7 @@ type rendering struct {
 	fps  int
 }
 
-// export copies the part r of in to tmp with an AVAssetExportSession and waits for it, cancelling it when ctx is done. Without z it is a passthrough copy, frame-exact through the edit list the session writes; with z it re-encodes through a video composition that applies z's viewport, at z's frame rate, and reports the session's progress to progress, when not nil, ten times a second and 1 once tmp is complete.
+// export copies the part r of in to tmp with an AVAssetExportSession and waits for it, cancelling it when ctx is done. Without z it is a passthrough copy, frame-exact through the edit list the session writes; with z it re-encodes through a video composition that applies z's viewport, at z's frame rate, and reports the session's progress to progress, when not nil, ten times a second, below 1.
 func export(ctx context.Context, in, tmp string, r Range, z *rendering, progress func(float64)) error {
 	var session objc.ID
 	var err error
@@ -336,9 +341,6 @@ wait:
 			}
 		}
 	})
-	if err == nil && z != nil && progress != nil {
-		progress(1)
-	}
 	return err
 }
 
