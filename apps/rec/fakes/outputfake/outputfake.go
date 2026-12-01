@@ -32,6 +32,7 @@ type Output struct {
 	saved   []string
 	copied  []string
 	removed []string
+	names   []string
 }
 
 // New returns an Output rooted at dir, such as a test's t.TempDir().
@@ -50,8 +51,9 @@ func (o *Output) TempPath(ext string) (string, error) {
 	return filepath.Join(dir, fmt.Sprintf("tmp-%d%s", n, ext)), nil
 }
 
-// Save moves src to Dir/saved/Recording N.ext, or into s.SaveDir when set, and reports RefreshedToken.
-func (o *Output) Save(cx *core.Scope, src string, made time.Time, s settings.Settings, done func(path, token string, err error)) {
+// Save moves src to Dir/saved/Recording N.ext, or name.ext when name is set, or into s.SaveDir when set, and reports RefreshedToken.
+func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s settings.Settings, done func(path, token string, err error)) {
+	o.named(name)
 	if o.Err != nil {
 		done("", o.RefreshedToken, o.Err)
 		return
@@ -63,13 +65,17 @@ func (o *Output) Save(cx *core.Scope, src string, made time.Time, s settings.Set
 	o.mu.Lock()
 	o.n++
 	dst := filepath.Join(dir, fmt.Sprintf("Recording %d%s", o.n, filepath.Ext(src)))
+	if name != "" {
+		dst = filepath.Join(dir, name+filepath.Ext(src))
+	}
 	o.mu.Unlock()
 	path, err := o.move(src, dst)
 	done(path, o.RefreshedToken, err)
 }
 
 // SaveAs moves src to SaveAsPath, or reports a cancel when it is "".
-func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, done func(string, error)) {
+func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, name string, done func(string, error)) {
+	o.named(name)
 	if o.HoldSaveAs {
 		o.mu.Lock()
 		o.held = func() { o.saveAs(src, done) }
@@ -125,7 +131,8 @@ func (o *Output) move(src, dst string) (string, error) {
 }
 
 // Copy records path as copied to the clipboard; the file must exist.
-func (o *Output) Copy(cx *core.Scope, path string, made time.Time, done func(error)) {
+func (o *Output) Copy(cx *core.Scope, path string, made time.Time, name string, done func(error)) {
+	o.named(name)
 	if o.Err != nil {
 		done(o.Err)
 		return
@@ -149,6 +156,20 @@ func (o *Output) Remove(path string) error {
 	o.removed = append(o.removed, path)
 	o.mu.Unlock()
 	return nil
+}
+
+// named records the name a Save, SaveAs or Copy was given.
+func (o *Output) named(name string) {
+	o.mu.Lock()
+	o.names = append(o.names, name)
+	o.mu.Unlock()
+}
+
+// Names returns the names Save, SaveAs and Copy were given so far, in order, "" for the default.
+func (o *Output) Names() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return append([]string(nil), o.names...)
 }
 
 // Saved returns the paths saved so far.

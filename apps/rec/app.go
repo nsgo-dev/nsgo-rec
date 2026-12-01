@@ -46,12 +46,16 @@ func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 	overlay := ui.NewOverlay(app, c)
 	editor := ui.NewEditorWindow(app, c)
 	hotKey := ui.RegisterHotKey(app, c)
+	// The HUD opens its panels itself as the Controller's state changes; nothing else calls it.
+	hud := ui.NewHUD(app, c)
+	_ = hud
 	c.Views = ui.Views{
 		OpenOverlay:    overlay.Open,
 		CloseOverlay:   overlay.Close,
 		OpenEditor:     editor.Open,
 		CloseEditor:    editor.Close,
-		OpenPermission: func() { ui.OpenPermission(app) },
+		OpenPermission: func() { ui.OpenPermission(app, c) },
+		OpenOnboarding: func(step int) { ui.OpenOnboarding(app, c, step) },
 		OpenSettings:   ui.NewSettingsWindow(app, c, hotKey.State, hotKey.Pause).Open,
 		ShowError:      func(msg string) { showError(app, c, msg) },
 	}
@@ -59,6 +63,7 @@ func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 	if outErr != nil {
 		c.ShowError(fmt.Errorf("Rec cannot keep recordings: %w", outErr))
 	}
+	c.Start()
 	return c
 }
 

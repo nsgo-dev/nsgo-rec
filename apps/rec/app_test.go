@@ -56,6 +56,8 @@ func startApp(t *testing.T, s settings.Settings) *harness {
 	t.Helper()
 	skipOnTarget(t)
 	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 5*time.Second, 30), out: outputfake.New(t.TempDir())}
+	// The user has been through onboarding, so that only the views a test opens show.
+	s.OnboardingDone = true
 	data, err := settings.Encode(s)
 	if err != nil {
 		t.Fatal(err)
@@ -75,10 +77,17 @@ func (h *harness) waitState(want ui.State) {
 // click clicks the menu bar icon with button.
 func (h *harness) click(button core.MouseButton) { h.app.ClickTrayIndex(0, button) }
 
-// selectDisplay starts selecting from the tray icon, picks the whole display with Space, confirms it with Return and lets the countdown run out.
-func (h *harness) selectDisplay() {
+// startFromTray opens the quick panel with a click on the menu bar icon and presses its record button, which selects a target of the stored mode, a region by default.
+func (h *harness) startFromTray() {
 	h.t.Helper()
 	h.click(core.MouseButtonLeft)
+	h.app.Surface("id:panel").Press("id:panel-record")
+}
+
+// selectDisplay starts selecting from the tray icon's panel, picks the whole display with Space, confirms it with Return and lets the countdown run out.
+func (h *harness) selectDisplay() {
+	h.t.Helper()
+	h.startFromTray()
 	h.waitState(ui.StateSelecting)
 	p := h.app.Surface("id:overlay-1")
 	p.Key("space")
@@ -86,10 +95,10 @@ func (h *harness) selectDisplay() {
 	h.app.Advance(3 * time.Second)
 }
 
-// record selects a region by dragging on the display's overlay after a click on the tray icon, records it through the default countdown, stops it with another click and returns the editor.
+// record selects a region by dragging on the display's overlay after starting from the tray icon's panel, records it through the default countdown, stops it with another click and returns the editor.
 func (h *harness) record() *nsgotest.Surface {
 	h.t.Helper()
-	h.click(core.MouseButtonLeft)
+	h.startFromTray()
 	h.waitState(ui.StateSelecting)
 	p := h.app.Surface("id:overlay-1")
 	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 640, Y: 360})
@@ -109,7 +118,7 @@ func (h *harness) record() *nsgotest.Surface {
 		h.t.Fatalf("session %v after the tray click, want stopped", st)
 	}
 	s := h.app.Surface("id:editor")
-	s.WaitFor("text:0:00.0 – 0:05.0", wait)
+	s.WaitFor("text:00:00 – 00:05", wait)
 	return s
 }
 
@@ -119,7 +128,7 @@ func TestRecordTrimAndSaveMP4(t *testing.T) {
 	w := float64(ed.Find("id:timeline").Bounds().Size.Width)
 	ed.Pan("id:trim-start", core.Point{X: core.Points(w * 0.2)})
 	ed.Pan("id:trim-end", core.Point{X: core.Points(-w * 0.2)})
-	ed.WaitFor("text:0:01.0 – 0:04.0", wait)
+	ed.WaitFor("text:00:01 – 00:04", wait)
 	ed.Press("id:save")
 	h.waitState(ui.StateIdle)
 
@@ -134,9 +143,10 @@ func TestRecordTrimAndSaveMP4(t *testing.T) {
 	if recent := h.c.Settings().Recent; !slices.Equal(recent, saved) {
 		t.Errorf("recent = %q, want the saved file", recent)
 	}
-	if n := len(h.app.Surfaces()); n != 1 {
-		t.Errorf("%d surfaces after saving, want the tray icon alone", n)
-	}
+	// Saving closes the editor and shows the "Saved to" toast panel, which goes away on its own and leaves the tray icon alone.
+	h.app.Surface("id:toast-panel").WaitFor("text:Saved to "+filepath.Base(filepath.Dir(saved[0])), wait)
+	h.app.Advance(3 * time.Second)
+	h.app.WaitUntil(wait, func() bool { return len(h.app.Surfaces()) == 1 })
 }
 
 func TestRecordAndSaveGIF(t *testing.T) {
@@ -176,8 +186,8 @@ func TestRecordAndSaveGIF(t *testing.T) {
 func TestPermissionDeniedOpensTheGuide(t *testing.T) {
 	h := startApp(t, settings.Defaults())
 	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionDenied
-	h.click(core.MouseButtonLeft)
-	w := h.app.Surface("title:Screen Recording")
+	h.startFromTray()
+	w := h.app.Surface("title:Welcome to Rec")
 	if !w.Exists("text:Open System Settings") {
 		t.Fatalf("permission window shows %q", w.Texts())
 	}
@@ -194,7 +204,7 @@ func TestPermissionErrorFromTheRecorderOpensTheGuide(t *testing.T) {
 	h.rec.StartErr = recorder.ErrPermission
 	h.selectDisplay()
 	h.waitState(ui.StateIdle)
-	h.app.Surface("title:Screen Recording")
+	h.app.Surface("title:Welcome to Rec")
 	if alerts := h.app.Alerts(); len(alerts) != 0 {
 		t.Errorf("a permission error also showed alerts %+v", alerts)
 	}

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
-	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
@@ -46,51 +45,40 @@ func (u *recUI) trayView() *nsgotest.Surface {
 
 func TestTrayIdleMenu(t *testing.T) {
 	s := noCountdown()
-	s.Format = settings.FormatGIF
 	dir := t.TempDir()
-	b, a := filepath.Join(dir, "b.gif"), filepath.Join(dir, "a.mp4")
-	for _, p := range []string{a, b} {
-		if err := os.WriteFile(p, nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
+	a := filepath.Join(dir, "a.mp4")
+	if err := os.WriteFile(a, nil, 0o644); err != nil {
+		t.Fatal(err)
 	}
-	s.Recent = []string{b, a}
+	s.Recent = []string{a}
 	u := startRecUI(t, s)
 	u.app.ClickTrayIndex(0, core.MouseButtonRight)
-	menu := u.app.PopupMenu
-	want := []string{"Record Region", "Record Screen", "Record Window", "-", "Recent Recordings", "Format", "-", "Settings…", "Quit Rec"}
-	if got := menuLabels(menu); !slices.Equal(got, want) {
+	// The format and the recent recordings moved to the settings and the quick panel.
+	want := []string{"Record Region", "Record Screen", "Record Window", "-", "Settings…", "Quit Rec"}
+	if got := menuLabels(u.app.PopupMenu); !slices.Equal(got, want) {
 		t.Fatalf("menu = %q, want %q", got, want)
 	}
-	recent, _ := findItem(menu, "Recent Recordings")
-	if got := menuLabels(recent.Items); !slices.Equal(got, []string{"b.gif", "a.mp4", "-", "Clear Menu"}) {
-		t.Fatalf("recent = %q", got)
-	}
-	format, _ := findItem(menu, "Format")
-	mp4, _ := findItem(format.Items, "MP4")
-	gif, _ := findItem(format.Items, "GIF")
-	if !mp4.Radio || mp4.Checked || !gif.Radio || !gif.Checked {
-		t.Fatalf("format items: %+v", format.Items)
-	}
-	u.app.ChoosePopup("Format", "MP4")
-	if f := u.c.Settings().Format; f != settings.FormatMP4 {
-		t.Fatalf("format = %q after choosing MP4", f)
-	}
-	u.app.ClickTrayIndex(0, core.MouseButtonRight)
-	u.app.ChoosePopup("Recent Recordings", "b.gif")
-	if !slices.Equal(u.app.RevealedFiles, []string{b}) {
-		t.Fatalf("revealed %q", u.app.RevealedFiles)
-	}
-	u.app.ClickTrayIndex(0, core.MouseButtonRight)
-	u.app.ChoosePopup("Recent Recordings", "Clear Menu")
-	if r := u.c.Settings().Recent; len(r) != 0 {
-		t.Fatalf("recent after clearing = %q", r)
-	}
-	u.app.ClickTrayIndex(0, core.MouseButtonRight)
-	if recent, _ := findItem(u.app.PopupMenu, "Recent Recordings"); !recent.Disabled || len(recent.Items) != 0 {
-		t.Fatalf("empty recent item: %+v", recent)
-	}
 	u.app.ClosePopup()
+}
+
+func TestTrayPrimaryClickOpensQuickPanel(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	if len(u.surfaces(nsgotest.SurfacePanel)) != 0 {
+		t.Fatal("a panel shows before the click")
+	}
+	u.app.ClickTrayIndex(0, core.MouseButtonLeft, bounds(1300, 0, 22, 24))
+	if s := u.state(); s != StateIdle {
+		t.Fatalf("a click when idle: %v, want idle with the panel", s)
+	}
+	panel := u.app.Surface("id:panel")
+	if !panel.Exists("id:panel-record") {
+		t.Fatal("the panel has no record button")
+	}
+	// A second click closes it.
+	u.app.ClickTrayIndex(0, core.MouseButtonLeft, bounds(1300, 0, 22, 24))
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
+		t.Fatalf("%d panels after the second click", n)
+	}
 }
 
 func TestTrayMenuRecordsAScreen(t *testing.T) {
@@ -118,8 +106,9 @@ func TestTrayWhileRecording(t *testing.T) {
 		t.Fatal("idle icon shows a recording")
 	}
 	u.app.ClickTrayIndex(0, core.MouseButtonLeft)
+	u.app.Surface("id:panel").Press("id:panel-record")
 	if s := u.state(); s != StateSelecting {
-		t.Fatalf("a click when idle: %v, want selecting", s)
+		t.Fatalf("the panel's record button: %v, want selecting", s)
 	}
 	u.panel("1").Key("space")
 	u.panel("1").Key("enter")
@@ -131,7 +120,7 @@ func TestTrayWhileRecording(t *testing.T) {
 	u.app.Advance(pollInterval)
 	// The elapsed time is the icon's title; a secondary click shows the recording's menu.
 	u.app.ClickTrayTitle("01:05", core.MouseButtonRight)
-	if got := menuLabels(u.app.PopupMenu); !slices.Equal(got, []string{"Stop", "Restart", "Cancel"}) {
+	if got := menuLabels(u.app.PopupMenu); !slices.Equal(got, []string{"Stop", "Restart", "Discard", "Cancel"}) {
 		t.Fatalf("menu while recording = %q", got)
 	}
 	u.app.ClosePopup()
@@ -146,7 +135,7 @@ func TestTrayReopensARecordingClosedUnsaved(t *testing.T) {
 	u := startRecUI(t, noCountdown())
 	var opened []string
 	u.app.Post(func() { u.c.Views.OpenEditor = func(p string) { opened = append(opened, p) } })
-	u.app.ClickTrayIndex(0, core.MouseButtonLeft)
+	u.selectKind(recorder.TargetRegion)
 	u.panel("1").Key("space")
 	u.panel("1").Key("enter")
 	u.recorded()
@@ -179,6 +168,11 @@ func TestTrayWithoutBackendsDoesNotRecord(t *testing.T) {
 	app.ClickTrayIndex(0, core.MouseButtonLeft)
 	if s := c.state.GetUntracked(); s != StateIdle {
 		t.Fatalf("state = %v, want idle", s)
+	}
+	for _, s := range app.Surfaces() {
+		if s.Config().Kind == nsgotest.SurfacePanel {
+			t.Fatal("the quick panel opens without backends")
+		}
 	}
 	app.ClickTrayIndex(0, core.MouseButtonRight)
 	for _, label := range []string{"Record Region", "Record Screen", "Record Window"} {
@@ -235,7 +229,7 @@ func TestClock(t *testing.T) {
 
 func TestHotKeyRegistersTheSettingsKey(t *testing.T) {
 	u := startRecUI(t, noCountdown())
-	if k, s := core.Untracked(u.c.cx, u.hk.Key), core.Untracked(u.c.cx, u.hk.State); k != "mod+shift+6" || s != core.HotKeyRegistered {
+	if k, s := core.Untracked(u.c.cx, u.hk.Key), core.Untracked(u.c.cx, u.hk.State); k != "alt+shift+r" || s != core.HotKeyRegistered {
 		t.Fatalf("hot key %q %v", k, s)
 	}
 	s := u.c.Settings()
@@ -256,42 +250,12 @@ func TestHotKeyRegistersTheSettingsKey(t *testing.T) {
 }
 
 func TestATakenHotKeyShowsNoAlert(t *testing.T) {
-	u := startRecUI(t, noCountdown(), nsgotest.HotKeyTaken("mod+shift+6"))
+	u := startRecUI(t, noCountdown(), nsgotest.HotKeyTaken("alt+shift+r"))
 	if s := core.Untracked(u.c.cx, u.hk.State); s != core.HotKeyTaken {
 		t.Fatalf("state = %v, want taken", s)
 	}
 	// The settings window marks the shortcut; nothing interrupts the user at launch.
 	if e := core.Untracked(u.c.cx, u.c.Error); e != "" {
 		t.Fatalf("error = %q, want none", e)
-	}
-}
-
-func TestPermissionGuideThenRestart(t *testing.T) {
-	u := startRecUI(t, noCountdown())
-	u.app.Permissions[core.PermissionScreenRecording] = core.PermissionDenied
-	u.do(func() { u.c.StartSelect(recorder.TargetRegion) })
-	if s := u.state(); s != StateIdle {
-		t.Fatalf("state = %v without permission, want idle", s)
-	}
-	w := u.app.Surface("title:Screen Recording")
-	w.Press("Open System Settings")
-	if u.app.Guide != core.PermissionScreenRecording {
-		t.Fatalf("guide = %q", u.app.Guide)
-	}
-	u.app.GrantPermission(core.PermissionScreenRecording)
-	w.Press("Restart to Enable")
-	if u.app.Restarts != 1 {
-		t.Fatalf("restarts = %d", u.app.Restarts)
-	}
-	// Opening it again brings back the same window.
-	u.do(func() { u.c.Views.OpenPermission() })
-	n := 0
-	for _, s := range u.surfaces(nsgotest.SurfaceWindow) {
-		if s.Config().Title == "Screen Recording" {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("%d permission windows", n)
 	}
 }
