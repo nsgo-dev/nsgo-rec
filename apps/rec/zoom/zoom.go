@@ -129,9 +129,6 @@ func Plan(clicks []Click, marks []Mark, d time.Duration, s Settings) []Segment {
 		end := max(c.T+s.Hold, start+s.In+s.MinFull) + s.Out
 		auto = append(auto, Segment{Start: start, End: end, Scale: s.Scale, Anchor: c.P, Follow: true, Auto: true})
 	}
-	for i := range auto {
-		auto[i] = clip(auto[i], d)
-	}
 
 	var ms []Mark
 	for _, m := range marks {
@@ -154,10 +151,7 @@ func Plan(clicks []Click, marks []Mark, d time.Duration, s Settings) []Segment {
 		}
 		manual = append(manual, Segment{Start: start, End: end, Scale: s.Scale, Anchor: m.P, Follow: true})
 	}
-	for i := range manual {
-		manual[i] = clip(manual[i], d)
-	}
-	return Merge(manual, auto)
+	return Merge(clipAll(manual, d), clipAll(auto, d))
 }
 
 // Merge returns cur with its Auto segments replaced by those of planned that overlap none of cur's other segments, sorted by Start. Segments of planned that are not Auto are ignored: cur already holds them, or the user removed them. The editor calls it when auto-zoom is turned on, so that segments the user made or edited stay.
@@ -183,11 +177,17 @@ func Merge(cur, planned []Segment) []Segment {
 	return out
 }
 
-// clip returns s limited to [0, d].
-func clip(s Segment, d time.Duration) Segment {
-	s.Start = max(s.Start, 0)
-	s.End = min(s.End, d)
-	return s
+// clipAll limits each segment to [0, d] and drops those left empty, as a mark segment ending before t=0 is when MarkSpan is shorter than LeadIn.
+func clipAll(segs []Segment, d time.Duration) []Segment {
+	out := segs[:0]
+	for _, s := range segs {
+		s.Start = max(s.Start, 0)
+		s.End = min(s.End, d)
+		if s.Start < s.End {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // inFrame reports whether p lies in the frame, edges included.

@@ -133,6 +133,12 @@ func TestPlanMarks(t *testing.T) {
 	if got := Plan(nil, []Mark{{T: d, P: center}, {T: -s, P: center}}, d, st); got != nil {
 		t.Fatalf("marks outside the recording = %+v, want nil", got)
 	}
+	// A mark segment that ends before t=0 once clipped is dropped, not kept empty.
+	short := st
+	short.MarkSpan = 200 * ms
+	if got := Plan(nil, []Mark{{T: 300 * ms, P: center}}, d, short); got != nil {
+		t.Fatalf("mark segment ending before 0 = %+v, want nil", got)
+	}
 }
 
 func TestMerge(t *testing.T) {
@@ -274,6 +280,31 @@ func TestZoomOutFreezes(t *testing.T) {
 	}
 	if got := short.level(1300 * ms); got != 1 {
 		t.Fatalf("level where the shrunk ramps meet = %v, want 1", got)
+	}
+}
+
+func TestFollowStartsWhenFull(t *testing.T) {
+	// The pointer heads for the click from the far corner during the zoom-in and is on it when the full phase starts at 600ms.
+	seg := Segment{Start: 0, End: 4 * s, Scale: 2, Anchor: center, Follow: true}
+	moves := []Move{
+		{T: 0, P: geom.Point{X: 0.95, Y: 0.95}},
+		{T: 300 * ms, P: geom.Point{X: 0.7, Y: 0.7}},
+		{T: 590 * ms, P: center},
+	}
+	cam := NewCamera([]Segment{seg}, moves, Default())
+	still := NewCamera([]Segment{seg}, nil, Default())
+	for x := time.Duration(0); x < 4*s; x += ms {
+		if got, want := cam.At(x), still.At(x); got != want {
+			t.Fatalf("camera followed the pointer while zooming in, at %v: %+v, want %+v", x, got, want)
+		}
+	}
+	// A position reached during the zoom-in is followed from the first fully zoomed moment.
+	cam = NewCamera([]Segment{seg}, []Move{{T: 100 * ms, P: geom.Point{X: 0.9, Y: 0.5}}}, Default())
+	if got, want := cam.At(600*ms), still.At(600*ms); got != want {
+		t.Fatalf("camera moved before the full phase: %+v, want %+v", got, want)
+	}
+	if c := cam.At(2 * s).Center(); !(c.X > 0.7) {
+		t.Fatalf("center x 1.4s into the full phase = %v, want past 0.7 on its way to 0.75", c.X)
 	}
 }
 

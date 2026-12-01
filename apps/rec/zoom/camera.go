@@ -96,18 +96,22 @@ func newTrack(seg Segment, moves []Move, s Settings) track {
 		return to + (d+tmp)*a, (v - omega*tmp) * a
 	}
 
-	// Moves before the segment do not count: the camera starts on Anchor.
+	// Moves before the segment do not count: the camera starts on Anchor. The target follows the pointer only while fully zoomed, over [full, freeze): during the zoom-in the pointer is still on its way to the click, and during the zoom-out the camera settles where it is.
 	mi, _ := slices.BinarySearchFunc(moves, seg.Start, func(m Move, t time.Duration) int { return cmp.Compare(m.T, t) })
+	full := seg.Start + time.Duration(tr.in)
 	freeze := seg.End - time.Duration(tr.out)
+	var ptr geom.Point
+	seen := false
 	n := int((seg.End-seg.Start+sampleStep-1)/sampleStep) + 1
 	tr.centers = make([]geom.Point, 0, n)
 	for i := 0; len(tr.centers) < n; i++ {
 		t := seg.Start + time.Duration(i)*simStep
 		for ; mi < len(moves) && moves[mi].T <= t; mi++ {
-			if !seg.Follow || t >= freeze {
-				continue
-			}
-			p := moves[mi].P
+			ptr, seen = moves[mi].P, true
+		}
+		// Applying the latest position again changes nothing once the target has caught up with it, so the position the pointer reached during the zoom-in counts from the first fully zoomed step.
+		if seg.Follow && seen && t >= full && t < freeze {
+			p := ptr
 			if p.X > target.X+dead {
 				target.X = p.X - dead
 			} else if p.X < target.X-dead {
