@@ -2,3 +2,6 @@
 dist/
 .DS_Store
 node_modules/
+
+# M0 spike recordings, logs and binaries
+apps/rec/spike/out/
