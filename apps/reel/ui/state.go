@@ -183,6 +183,8 @@ type Controller struct {
 	stopNotice   func() bool
 	stopRemove   func() bool
 	cancelExport context.CancelFunc
+	// cancelStart cancels the Recorder.Start in progress, which closes a system picker it opened (Caps.PickDisplay, Caps.PickWindow); nil when none runs.
+	cancelStart context.CancelFunc
 	// pointer holds the pointer moves of the master's sidecar for the exports' camera.
 	pointer pointerCache
 }
@@ -554,7 +556,10 @@ func (c *Controller) StartRecording() {
 	c.state.Set(StateStarting)
 	t, opts := c.target.GetUntracked(), c.prefs.GetUntracked().Options(out)
 	c.recFPS = opts.FPS
-	rec, ctx := c.deps.Recorder, c.ctx
+	// The start gets its own context, which Cancel cancels: a system picker Start opened goes away with the start instead of waiting for the user's choice. It bounds only the start, so ending it once Start returns leaves the session running.
+	ctx, cancel := context.WithCancel(c.ctx)
+	c.cancelStart = cancel
+	rec := c.deps.Recorder
 	go func() {
 		sess, err := rec.Start(ctx, t, opts)
 		c.cx.Post(func() { c.started(gen, sess, err) })
@@ -563,6 +568,9 @@ func (c *Controller) StartRecording() {
 
 // started takes the result of Recorder.Start on the graph goroutine.
 func (c *Controller) started(gen int, sess recorder.Session, err error) {
+	if gen == c.gen {
+		c.endStart()
+	}
 	if gen != c.gen || c.state.GetUntracked() != StateStarting {
 		if sess != nil {
 			go sess.Cancel()
@@ -710,12 +718,21 @@ func (c *Controller) Cancel() {
 	case StateSelecting, StateCountdown, StateStarting:
 		c.gen++
 		c.stop(&c.stopTimer)
+		c.endStart()
 		c.toIdle()
 	case StateRecording:
 		c.cancelSession(c.dropSession())
 		c.toIdle()
 	case StateExporting:
 		c.CancelExport()
+	}
+}
+
+// endStart cancels the context of the Recorder.Start in progress, if any: it gives up a start still running and releases the context of one that returned.
+func (c *Controller) endStart() {
+	if c.cancelStart != nil {
+		c.cancelStart()
+		c.cancelStart = nil
 	}
 }
 
@@ -737,14 +754,23 @@ func (c *Controller) cancelSession(sess recorder.Session) {
 	}()
 }
 
-// fail goes back to idle and reports err; a refused permission opens the permission window instead, and a system picker the user dismissed says nothing.
+// errCaptureRefused is what a refused capture shows where no app permission gates screen capture (core.PermissionNotGated), as when a Wayland desktop's portal refuses it: the permission window, which guides the user to a setting that is not there, does not open.
+var errCaptureRefused = errors.New("The system did not allow Reel to record the screen.")
+
+// fail goes back to idle and reports err; a refused permission opens the permission window instead where the system gates screen capture by one, and a system picker the user dismissed says nothing.
 func (c *Controller) fail(err error) {
 	c.toIdle()
 	if errors.Is(err, recorder.ErrPickerCancelled) {
 		return
 	}
 	if errors.Is(err, recorder.ErrPermission) {
-		call(c.Views.OpenPermission)
+		c.cx.PermissionStatus(core.PermissionScreenRecording, func(s core.PermissionStatus) {
+			if s == core.PermissionNotGated {
+				c.ShowError(errCaptureRefused)
+				return
+			}
+			call(c.Views.OpenPermission)
+		})
 		return
 	}
 	c.ShowError(err)

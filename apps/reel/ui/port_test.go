@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/recorderfake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
@@ -103,6 +105,55 @@ func TestDismissedPickerIsSilent(t *testing.T) {
 	}
 }
 
+// pickerRecorder is a fake recorder whose Start stands for a system picker left open: it reports that it opened and waits for its context to end.
+type pickerRecorder struct {
+	*recorderfake.Recorder
+	opened chan struct{}
+	closed chan error
+}
+
+func (r *pickerRecorder) Start(ctx context.Context, _ recorder.Target, _ recorder.Options) (recorder.Session, error) {
+	r.opened <- struct{}{}
+	<-ctx.Done()
+	r.closed <- ctx.Err()
+	return nil, fmt.Errorf("portal: %w", recorder.ErrPickerCancelled)
+}
+
+func TestCancelClosesAnOpenPicker(t *testing.T) {
+	caps := recorderfake.CapsWayland
+	pr := &pickerRecorder{opened: make(chan struct{}, 1), closed: make(chan error, 1)}
+	u := startRecUIWith(t, noCountdown(), func(r *recorderfake.Recorder) recorder.Recorder {
+		r.Capabilities = &caps
+		pr.Recorder = r
+		return pr
+	})
+	var shown []string
+	u.c.Views.ShowError = func(msg string) { shown = append(shown, msg) }
+	u.do(func() { u.c.StartSelect(recorder.TargetDisplay) })
+	select {
+	case <-pr.opened:
+	case <-time.After(wait):
+		t.Fatal("Start was not called")
+	}
+	u.waitState(StateStarting)
+	u.do(u.c.Cancel)
+	if got := u.state(); got != StateIdle {
+		t.Fatalf("state = %v after Cancel, want idle", got)
+	}
+	select {
+	case err := <-pr.closed:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("the picker's context ended with %v, want context.Canceled", err)
+		}
+	case <-time.After(wait):
+		t.Fatal("Cancel left the system picker open")
+	}
+	u.app.Settle()
+	if len(shown) != 0 || u.state() != StateIdle {
+		t.Fatalf("the abandoned start said %q and left the state %v", shown, u.state())
+	}
+}
+
 // stillWindow returns the region picker's window.
 func (u *recUI) stillWindow() *nsgotest.Surface {
 	u.t.Helper()
@@ -173,6 +224,23 @@ func TestStillRefusedEndsTheSelection(t *testing.T) {
 				t.Fatal("the region picker opened without a still")
 			}
 		})
+	}
+}
+
+func TestRefusedCaptureWithoutGateShowsError(t *testing.T) {
+	u := startCaps(t, recorderfake.CapsWayland, noCountdown())
+	u.app.Permissions[core.PermissionScreenRecording] = core.PermissionNotGated
+	permission := false
+	u.c.Views.OpenPermission = func() { permission = true }
+	u.rec.Err = fmt.Errorf("portal: %w", recorder.ErrPermission)
+	u.do(func() { u.c.StartSelect(recorder.TargetDisplay) })
+	u.waitState(StateIdle)
+	u.app.WaitUntil(wait, func() bool { return u.c.Error() != "" })
+	if permission {
+		t.Fatal("the permission window opened where no app permission gates screen capture")
+	}
+	if got, want := u.c.Error(), errCaptureRefused.Error(); got != want {
+		t.Fatalf("error = %q, want %q", got, want)
 	}
 }
 

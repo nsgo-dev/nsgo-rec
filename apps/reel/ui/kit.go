@@ -1,9 +1,10 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
-	"strings"
 )
 
 // The kit: the design's shared controls, built on the tokens in theme.go. Every interactive control has a role and a label for assistive technology, a hit area of 44 points where the design allows, and a 2-point accent focus ring.
