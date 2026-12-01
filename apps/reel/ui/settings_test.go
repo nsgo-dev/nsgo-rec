@@ -174,3 +174,27 @@ func TestSettingsShot(t *testing.T) {
 	}, desktopMac)
 	app.Surface("id:settings").Screenshot("settings/default")
 }
+
+func TestSettingsZoom(t *testing.T) {
+	h := newEditorHarness(t, settings.Defaults())
+	s := h.openSettings()
+	if got, want := s.Find("id:zoom-mark-key").Props.Label, "Shortcut "+shortcutIn(t, core.OSMacOS, "alt+shift+z"); got != want {
+		t.Errorf("zoom-marker shortcut field = %q, want %q", got, want)
+	}
+	s.Press("id:auto-zoom-default")
+	s.Press("id:zoom-scale-default-200")
+	s.Press("id:zoom-mark-key")
+	s.Key("mod+alt+m")
+	var got settings.Settings
+	h.app.Post(func() { got = settings.Load(h.c.cx) })
+	h.app.Settle()
+	if got.AutoZoom || got.ZoomScale != 200 || got.ZoomMarkKey != "mod+alt+m" || got.HotKey != settings.Defaults().HotKey {
+		t.Fatalf("stored zoom settings = auto %v scale %d marker %q shortcut %q", got.AutoZoom, got.ZoomScale, got.ZoomMarkKey, got.HotKey)
+	}
+	s.Press("id:zoom-mark-key-clear")
+	h.app.Post(func() { got = settings.Load(h.c.cx) })
+	h.app.Settle()
+	if got.ZoomMarkKey != "" || got.HotKey == "" {
+		t.Fatalf("clearing the marker left %q and the shortcut %q", got.ZoomMarkKey, got.HotKey)
+	}
+}

@@ -7,9 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
@@ -134,6 +136,12 @@ type editState struct {
 	// copying is the export of a Copy going on, and copyFrom the clipboard file before it.
 	copying  *Export
 	copyFrom string
+	// toastAction labels the toast's button, "" for none, and onToast runs when it is pressed.
+	toastAction string
+	onToast     func()
+
+	// z is the recording's zoom (editor_zoom.go).
+	z zoomState
 }
 
 // editor is the editor's content for the recording at path: a header with the title, the preview, the timeline with its trim handles, the format, then Discard, Save As, Copy and Save.
@@ -162,7 +170,9 @@ func editor(cx *core.Scope, c *Controller, path string) core.Node {
 		toast:  core.NewSignal(cx, ""),
 		ready:  core.NewSignalFunc(cx, exported{}, sameExported),
 		link:   core.NewSignal(cx, ""),
+		z:      newZoomState(cx, prefs),
 	}
+	e.startZoom(cx)
 	e.load(cx)
 	e.keys(cx)
 	e.watchCopy(cx)
@@ -181,7 +191,8 @@ func editor(cx *core.Scope, c *Controller, path string) core.Node {
 			e.header(cx),
 			core.View{Style: core.Style{FlexGrow: 1, Padding: core.Symmetric(20, 24), Gap: 16}, Children: []core.Node{
 				e.preview(),
-				e.timeline(),
+				e.timeline(cx),
+				e.zoomBar(),
 				e.options(),
 				core.View{Style: core.Style{FlexGrow: 1}},
 				e.footer(cx),
@@ -204,7 +215,7 @@ func editorTheme(base *core.Theme) *core.Theme {
 	return &t
 }
 
-// load reads the recording's properties and size on a goroutine, and for a window's recording the app the window belongs to, then sets the trim to the whole recording and the default title. The drag link follows (rename) on the graph goroutine, which no longer runs once the editor has closed, so that a closed editor leaves no link behind.
+// load reads the recording's properties, size and pointer sidecar on a goroutine, and for a window's recording the app the window belongs to, then plans the zoom, and sets the trim to the whole recording and the default title. The drag link follows (rename) on the graph goroutine, which no longer runs once the editor has closed, so that a closed editor leaves no link behind.
 func (e *editState) load(cx *core.Scope) {
 	m, path, rec := e.c.deps.Media, e.path, e.c.deps.Recorder
 	target := e.c.MasterTarget()
@@ -220,11 +231,14 @@ func (e *editState) load(cx *core.Scope) {
 		if err == nil && kind == recorder.TargetWindow && rec != nil {
 			app = windowApp(ctx, rec, target.WindowID)
 		}
+		// A recording without a sidecar, or with one that cannot be read, zooms only where the user adds a segment.
+		track, terr := input.Load(input.Path(path))
 		cx.Post(func() {
 			if err != nil {
 				e.c.ShowError(err)
 				return
 			}
+			e.loadZoom(track, terr == nil, info.Duration)
 			e.made = st.ModTime()
 			if !e.titled {
 				e.title.Set(defaultTitle(kind, app, e.made))
@@ -305,7 +319,7 @@ func dragLink(path, name string, made time.Time) string {
 	return link
 }
 
-// export is what Save, Save As and Copy make now: the chosen format of the trimmed range, named by the title.
+// export is what Save, Save As and Copy make now: the chosen format of the trimmed range with the zoom segments that show in it, named by the title.
 func (e *editState) export() Export {
 	x := e.render()
 	x.Name = fileTitle(e.title.Get())
@@ -314,7 +328,8 @@ func (e *editState) export() Export {
 
 // render is export without the name: what the file holds, which a rename does not change.
 func (e *editState) render() Export {
-	return Export{Format: e.format.Get(), Range: e.rng.Get(), GIFFPS: e.gifFPS.Get(), GIFScale: e.scale.Get()}
+	r := e.rng.Get()
+	return Export{Format: e.format.Get(), Range: r, GIFFPS: e.gifFPS.Get(), GIFScale: e.scale.Get(), Zooms: e.exportZooms(r, false)}
 }
 
 func (e *editState) save() { e.c.Save(e.exportNow()) }
@@ -338,7 +353,9 @@ func (e *editState) copy() {
 
 // exportNow is export read without subscribing the computation running it, for key handlers and presses.
 func (e *editState) exportNow() Export {
-	return Export{Format: e.format.GetUntracked(), Range: e.rng.GetUntracked(), GIFFPS: e.gifFPS.GetUntracked(), GIFScale: e.scale.GetUntracked(), Name: fileTitle(e.title.GetUntracked())}
+	r := e.rng.GetUntracked()
+	return Export{Format: e.format.GetUntracked(), Range: r, GIFFPS: e.gifFPS.GetUntracked(), GIFScale: e.scale.GetUntracked(), Name: fileTitle(e.title.GetUntracked()),
+		Zooms: e.exportZooms(r, true)}
 }
 
 // watchCopy notes the clipboard's file once a Copy this editor started ends: a new file there is the export's.
@@ -367,22 +384,13 @@ func (e *editState) watchCopied(cx *core.Scope) {
 		if !ok || n.Text != copiedNotice {
 			return
 		}
-		e.toastGen++
-		gen := e.toastGen
-		e.toast.Set(editorCopied)
-		// The editor's scope owns the timer: the dismissal below runs this effect again, which would stop a timer the run owned.
-		cx.Run(func() {
-			cx.AfterFunc(noticeTime, func() {
-				if e.toastGen == gen {
-					e.toast.Set("")
-				}
-			})
-		})
+		// The editor's scope owns the toast's timer: the dismissal below runs this effect again, which would stop a timer the run owned.
+		e.showToast(editorCopied, "", nil, noticeTime)
 		e.c.DismissNotice()
 	})
 }
 
-// keys binds the editor's shortcuts: Return and Command-S save, Command-Shift-S saves as, Command-C copies, Escape discards or cancels an export, Command-Z undoes a discard, and Space plays and pauses.
+// keys binds the editor's shortcuts: Return and Command-S save, Command-Shift-S saves as, Command-C copies, Escape cancels an export, else unselects a zoom segment, else discards, Command-Z undoes a zoom segment's removal or a discard, and Space plays and pauses. Z selects the zoom segment under the playhead or adds one there, Delete removes the selected one and 1, 2 and 3 set its level. Letters, digits and Delete are a focused text field's own keys, so typing in the title does none of these.
 func (e *editState) keys(cx *core.Scope) {
 	cx.OnKey("enter", e.save)
 	cx.OnKey("mod+s", e.save)
@@ -393,20 +401,40 @@ func (e *editState) keys(cx *core.Scope) {
 			e.c.CancelExport()
 			return
 		}
+		// Escape lets go of what the user is working on before it throws the recording away.
+		if e.z.sel.GetUntracked() >= 0 {
+			e.z.sel.Set(-1)
+			return
+		}
 		e.c.Discard()
 	})
-	cx.OnKey("mod+z", e.c.Undo)
+	cx.OnKey("mod+z", func() {
+		if !e.c.Discarding() && e.undoDeleteZoom() {
+			return
+		}
+		e.c.Undo()
+	})
 	cx.OnKey("space", func() { e.paused.Set(!e.paused.GetUntracked()) })
+	cx.OnKey("z", e.zoomAtPlayhead)
+	cx.OnKey("delete", e.deleteZoom)
+	cx.OnKey("backspace", e.deleteZoom)
+	for i, f := range zoomChoices {
+		cx.OnKey(strconv.Itoa(i+1), func() {
+			if e.z.sel.GetUntracked() >= 0 && e.editable() {
+				e.setZoomScale(f)
+			}
+		})
+	}
 }
 
-// prepare makes the export's file ahead of time once the export has stayed the same for prepareDelay while the editor waits for the user, so that a drag can carry a trimmed MP4 or a GIF out: it renders into the cache, then moves the file into the drag directory's ReadyDir under the name Save gives it. A change of the export cancels the render and deletes the file made for the previous one; a change of the title only renames that file (rename). The whole recording as MP4 needs no file; the drag link is it.
+// prepare makes the export's file ahead of time once the export has stayed the same for prepareDelay (zoomPrepareDelay while it zooms) while the editor waits for the user, so that a drag can carry a trimmed or zoomed MP4 or a GIF out: it renders into the cache, then moves the file into the drag directory's ReadyDir under the name Save gives it. A change of the export cancels the render and deletes the file made for the previous one; a change of the title only renames that file (rename). The whole recording as MP4 without zoom needs no file; the drag link is it.
 func (e *editState) prepare(cx *core.Scope) {
 	cx.Effect(func() {
 		x, total := e.render(), e.info.Get().Duration
 		if r := e.ready.GetUntracked(); r.path != "" && !sameRender(r.export, x) {
 			e.dropReady()
 		}
-		if total <= 0 || e.c.State() != StateEditing || e.c.Discarding() || x.Format == settings.FormatMP4 && x.Range.Whole(total) {
+		if total <= 0 || e.c.State() != StateEditing || e.c.Discarding() || wholeMP4(x, total) {
 			return
 		}
 		if e.ready.GetUntracked().path != "" {
@@ -414,7 +442,11 @@ func (e *editState) prepare(cx *core.Scope) {
 		}
 		// The timer and ctx belong to this run of the effect: a new run, or the editor closing, stops the timer and cancels the render.
 		ctx := cx.Context()
-		cx.AfterFunc(prepareDelay, func() {
+		delay := prepareDelay
+		if len(x.Zooms) > 0 {
+			delay = zoomPrepareDelay
+		}
+		cx.AfterFunc(delay, func() {
 			c, master, made, fps := e.c, e.path, e.made, e.c.masterFPS
 			go func() {
 				tmp, err := c.render(ctx, master, x, fps, func(float64) {})
@@ -518,25 +550,32 @@ func previewError(os core.OS, err error) error {
 // videoShade is the dark glass behind the play button and the time badge.
 var videoShade = core.RGBA(0x0A2832, 0.72)
 
-// preview plays the trimmed range over and over; a press pauses and plays it, and a drag carries the export's file out once there is one.
+// preview plays the trimmed range over and over, zoomed as the export will be; a press pauses and plays it, and a drag carries the export's file out once there is one.
+//
+// The zoom is a transform of the video, set from the camera at each position the video reports, every ProgressInterval while it plays: NSGo has no animation driven by a video's clock that could move it between reports.
 func (e *editState) preview() core.Node {
 	return core.View{
 		TestID: "preview", Label: "Preview",
 		Style: core.Style{Height: core.Pt(300), FlexShrink: core.Shrink(1), MinHeight: core.Pt(120), CornerRadius: radiusL, Overflow: core.Hidden,
 			Background: track, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
-		OnPress: func(core.PressEvent) { e.paused.Set(!e.paused.GetUntracked()) },
-		Desktop: core.DesktopViewProps{DragFiles: e.dragFiles},
+		OnPress:  func(core.PressEvent) { e.paused.Set(!e.paused.GetUntracked()) },
+		OnLayout: func(b core.Bounds) { e.z.box.Set(b.Size) },
+		Desktop:  core.DesktopViewProps{DragFiles: e.dragFiles},
 		Children: []core.Node{
-			core.Video{
-				Source: e.path, Muted: true, ResizeMode: core.Contain,
-				Style:            fill(),
-				PausedFunc:       e.paused.Get,
-				Ref:              e.ref,
-				ProgressInterval: 30 * time.Millisecond,
-				OnProgress:       e.progress,
-				OnEnd:            func() { e.ref.Seek(e.rng.GetUntracked().Start) },
-				OnError:          func(err error) { e.c.ShowError(previewError(core.Untracked(e.cx, e.cx.Env().OS), err)) },
-			},
+			core.View{TestID: "preview-frame", StyleFunc: e.previewFrame, Children: []core.Node{
+				core.View{TestID: "preview-zoom", StyleFunc: e.previewZoom, Children: []core.Node{
+					core.Video{
+						Source: e.path, Muted: true, ResizeMode: core.Contain,
+						Style:            fill(),
+						PausedFunc:       e.paused.Get,
+						Ref:              e.ref,
+						ProgressInterval: 30 * time.Millisecond,
+						OnProgress:       e.progress,
+						OnEnd:            func() { e.ref.Seek(e.rng.GetUntracked().Start) },
+						OnError:          func(err error) { e.c.ShowError(previewError(core.Untracked(e.cx, e.cx.Env().OS), err)) },
+					},
+				}},
+			}},
 			e.playButton(),
 			core.View{PointerEvents: core.PointerEventsNone,
 				Style: core.Style{Position: core.Absolute, Left: core.Pt(12), Bottom: core.Pt(12), Padding: core.Symmetric(3, 8), CornerRadius: radiusXS, Background: videoShade},
@@ -589,10 +628,10 @@ func (e *editState) progress(pos, _ time.Duration) {
 	}
 }
 
-// dragFiles is what a drag on the preview carries out: the recording itself under a readable name while the export is the whole MP4, else the file made ahead or the clipboard's copy of the same export under the same name, else nothing, until prepare has made it.
+// dragFiles is what a drag on the preview carries out: the recording itself under a readable name while the export is the whole MP4 without zoom, else the file made ahead or the clipboard's copy of the same export under the same name, else nothing, until prepare has made it.
 func (e *editState) dragFiles() []string {
 	x := e.export()
-	if x.Format == settings.FormatMP4 && x.Range.Whole(e.info.Get().Duration) {
+	if wholeMP4(x, e.info.Get().Duration) {
 		if l := e.link.Get(); l != "" {
 			return []string{l}
 		}
@@ -612,6 +651,11 @@ func (e *editState) madeFile(x Export, same func(a, b Export) bool) (exported, b
 		}
 	}
 	return exported{}, false
+}
+
+// wholeMP4 reports whether x is the recording of duration total as it is: an MP4 of the whole range without zoom, which is the recording's file itself.
+func wholeMP4(x Export, total time.Duration) bool {
+	return x.Format == settings.FormatMP4 && x.Range.Whole(total) && len(x.Zooms) == 0
 }
 
 // sameExport reports whether a and b make the same file under the same name.
@@ -640,8 +684,8 @@ const timelineCells = 12
 // trimMask whitens the parts of the track the trim leaves out.
 var trimMask = core.RGBA(0xFFFFFF, 0.78)
 
-// timeline is the recording's length as a track, the trimmed range framed between two handles, with the playhead; a press on it seeks within the range. Under it, how to use it and the range's times.
-func (e *editState) timeline() core.Node {
+// timeline is the recording's length as a track, the trimmed range framed between two handles, with the playhead; a press on it seeks within the range. Under it, the zoom lane, then how to use them and the range's times.
+func (e *editState) timeline(cx *core.Scope) core.Node {
 	frac := func(d time.Duration) float32 {
 		total := e.info.Get().Duration
 		if total <= 0 {
@@ -696,6 +740,7 @@ func (e *editState) timeline() core.Node {
 				e.handle("trim-end", "Trim end", false, frac),
 			},
 		},
+		e.zoomLane(cx, frac),
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Color: muted, FontSize: 12}, Children: []core.Node{
 			core.Text{Content: editorTrimHint, Style: core.Style{FlexShrink: core.Shrink(1)}},
 			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(12)}},
@@ -867,13 +912,13 @@ func (e *editState) options() core.Node {
 	}}
 }
 
-// sizeText is the export's size: the file's once made ahead or copied, else for an MP4 an estimate from the recording's size in proportion to the range, and nothing for a GIF.
+// sizeText is the export's size: the file's once made ahead or copied, else for an MP4 without zoom an estimate from the recording's size in proportion to the range, and nothing for a GIF or a zoomed MP4, which is encoded anew.
 func (e *editState) sizeText() string {
 	x := e.render()
 	if f, ok := e.madeFile(x, sameRender); ok {
 		return bytesText(f.size)
 	}
-	if x.Format == settings.FormatGIF {
+	if x.Format == settings.FormatGIF || len(x.Zooms) > 0 {
 		return ""
 	}
 	total, size := e.info.Get().Duration, e.size.Get()
@@ -979,11 +1024,28 @@ func (e *editState) discarded() core.Node {
 	)
 }
 
+// showToast shows text in the in-window toast for d, with a button labelled action that runs onAction unless action is "". The editor's scope owns the timer, so that the owner of the handler calling it going does not stop it.
+func (e *editState) showToast(text, action string, onAction func(), d time.Duration) {
+	e.toastGen++
+	gen := e.toastGen
+	e.toastAction, e.onToast = action, onAction
+	e.toast.Set(text)
+	e.cx.Run(func() {
+		e.cx.AfterFunc(d, func() {
+			if e.toastGen == gen {
+				e.toast.Set("")
+			}
+		})
+	})
+}
+
 // toastView is the in-window toast, centred 20 points above the window's bottom while it has text.
 func (e *editState) toastView() core.Node {
 	return core.Show{When: func() bool { return e.toast.Get() != "" }, Then: func(*core.Scope) core.Node {
 		return core.View{PointerEvents: core.PointerEventsBoxNone,
-			Style:    core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(20), AlignItems: core.AlignCenter},
-			Children: []core.Node{Toast(e.toast.GetUntracked(), "", nil)}}
+			Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(20), AlignItems: core.AlignCenter},
+			Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+				return Toast(e.toast.Get(), e.toastAction, e.onToast)
+			})}}
 	}}
 }

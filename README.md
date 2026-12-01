@@ -15,6 +15,7 @@ It sits between the macOS screenshot toolbar, which only saves `.mov` and hides 
 - Pick a region with an aspect ratio (free, 16:9, 9:16, 1:1 or 4:3), move and resize it, or click the window to record; a hint bar says what to do and offers Cancel.
 - While recording, a floating bar shows the time and stops, restarts or discards the recording (with Undo); collapse it to a capsule or drag it to the top of the screen.
 - A processing panel opens when you stop: name the recording, trim the start and end, then save as MP4 or as a GIF at 10, 15 or 24 fps and 100, 75, 50 or 25% of the size. Save puts the file in `~/Movies/Reel` (or the folder you choose) and shows it in Finder, numbering a taken name " 2", " 3"; you can also Save As, copy the file, or drag it out.
+- Zoom: the panel zooms in where you clicked while recording (Auto-zoom on clicks, on by default), and a zoom track under the timeline shows each zoom, which you can select, resize by its edges, set to 1.25×, 1.5× or 2×, remove, or add at the playhead. Press ⌥⇧Z while recording to mark a zoom on the pointer; the floating bar flashes a zoom icon to confirm it. The preview plays the zoom and the saved MP4 or GIF follows it. Clicks and marks are recorded on macOS; on Windows and Linux they come with those ports, and zooms can be added by hand.
 - Remembers the last region and the last mode.
 
 ## Requirements
@@ -29,6 +30,7 @@ Windows and Linux builds are being ported and are not released yet. The interfac
 | Where | Key | What it does |
 | --- | --- | --- |
 | Anywhere | ⌥⇧R (change it in Settings; Alt+Shift+R on Windows and Linux) | Start selecting a region; stop the recording |
+| Recording | ⌥⇧Z (change it in Settings; Alt+Shift+Z on Windows and Linux) | Mark a zoom on the pointer |
 | Selection | Drag | Select a region; drag inside it to move it, drag a corner to resize it; hold Shift to keep its shape |
 | Selection | Click a window / Space | Select that window / the whole display |
 | Selection | Arrow keys, Shift-arrow keys | Move the region by 1 or 10 points |
@@ -37,6 +39,9 @@ Windows and Linux builds are being ported and are not released yet. The interfac
 | Processing panel | Return or ⌘S, ⇧⌘S | Save, Save As |
 | Processing panel | ⌘C | Copy the file |
 | Processing panel | Space | Play or pause the preview |
+| Processing panel | Z | Select the zoom at the playhead, or add one there |
+| Processing panel | 1 / 2 / 3, Delete | Set the selected zoom to 1.25×, 1.5× or 2×; remove it (⌘Z brings it back) |
+| Processing panel | Esc | Unselect the zoom selected |
 | Processing panel | Esc, then ⌘Z | Discard, then bring the recording back within 6 seconds |
 
 ## Build and run
