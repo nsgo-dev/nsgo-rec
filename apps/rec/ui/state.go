@@ -315,6 +315,13 @@ func (c *Controller) countdown() {
 	c.stopTimer = c.cx.AfterFunc(time.Second, tick)
 }
 
+// context returns the app's context for work c starts on other goroutines. Scope.Context is the context of the owner running, such as a panel's handler whose panel closes as recording starts, so it is read under c.cx.
+func (c *Controller) context() context.Context {
+	var ctx context.Context
+	c.cx.Run(func() { ctx = c.cx.Context() })
+	return ctx
+}
+
 // StartRecording starts recording the selected target now, skipping what is left of the countdown.
 func (c *Controller) StartRecording() {
 	switch c.state.GetUntracked() {
@@ -333,7 +340,7 @@ func (c *Controller) StartRecording() {
 	gen := c.gen
 	c.state.Set(StateStarting)
 	t, opts := c.target.GetUntracked(), c.prefs.GetUntracked().Options(out)
-	rec, ctx := c.deps.Recorder, c.cx.Context()
+	rec, ctx := c.deps.Recorder, c.context()
 	go func() {
 		sess, err := rec.Start(ctx, t, opts)
 		c.cx.Post(func() { c.started(gen, sess, err) })
@@ -622,7 +629,7 @@ func (c *Controller) export(e Export, then func(path string, done func())) {
 	c.gen++
 	gen := c.gen
 	master := c.master.GetUntracked()
-	ctx, cancel := context.WithCancel(c.cx.Context())
+	ctx, cancel := context.WithCancel(c.context())
 	c.cancelExport = cancel
 	c.progress.Set(0)
 	c.state.Set(StateExporting)
