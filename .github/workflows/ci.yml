@@ -46,7 +46,7 @@ jobs:
         run: |
           go test -tags integration -v ./input/
           go test -c -tags integration -o recorder-integration.exe ./recorder/
-          ./recorder-integration.exe -test.v -test.count=3
+          ./recorder-integration.exe '-test.v' '-test.count=3'
           "recorder integration exited with $LASTEXITCODE"
           exit $LASTEXITCODE
 
