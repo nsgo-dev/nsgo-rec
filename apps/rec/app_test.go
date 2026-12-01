@@ -143,9 +143,10 @@ func TestRecordTrimAndSaveMP4(t *testing.T) {
 	if recent := h.c.Settings().Recent; !slices.Equal(recent, saved) {
 		t.Errorf("recent = %q, want the saved file", recent)
 	}
-	if n := len(h.app.Surfaces()); n != 1 {
-		t.Errorf("%d surfaces after saving, want the tray icon alone", n)
-	}
+	// Saving closes the editor and shows the "Saved to" toast panel, which goes away on its own and leaves the tray icon alone.
+	h.app.Surface("id:toast-panel").WaitFor("text:Saved to "+filepath.Base(filepath.Dir(saved[0])), wait)
+	h.app.Advance(3 * time.Second)
+	h.app.WaitUntil(wait, func() bool { return len(h.app.Surfaces()) == 1 })
 }
 
 func TestRecordAndSaveGIF(t *testing.T) {
