@@ -128,6 +128,12 @@ func (r *readback) pending() (int, bool) {
 	return i, r.slots[i].full
 }
 
+// newest returns the slot copied latest when it holds a frame not pushed yet.
+func (r *readback) newest() (int, bool) {
+	i := r.next ^ 1
+	return i, r.slots[i].full
+}
+
 // with maps slot i and calls f with its pixels, which f must not write or keep, then unmaps it.
 func (r *readback) with(i int, f func(px []byte, w, h, stride int)) error {
 	s := &r.slots[i]

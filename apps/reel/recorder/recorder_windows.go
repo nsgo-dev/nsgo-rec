@@ -378,7 +378,12 @@ func (c *capture) loop() error {
 			return err
 		}
 		if f == nil {
-			// Still content: the encoder repeats the last frame, unless rings are fading over it.
+			// Still content. The frame copied last tick is pushed now, its copy long finished, so the movie shows it from its own time instead of when the next frame arrives, and so a frame repeated below with rings never comes before it. After that the encoder repeats the last frame, unless rings are fading over it.
+			if i, ok := c.rb.newest(); ok {
+				if err := c.push(i, c.rb.slots[i].t); err != nil {
+					return err
+				}
+			}
 			if len(c.clicks.rings) > 0 && c.rb.last >= 0 {
 				if err := c.push(c.rb.last, qpcNow()); err != nil {
 					return err
@@ -453,8 +458,9 @@ func (c *capture) frame(f *wgcFrame, tex *comObject, texW, texH int) error {
 	return nil
 }
 
-// push hands slot i to the writer as the frame at t.
+// push hands slot i to the writer as the frame at t, or at the latest time pushed when t is earlier: a frame composed just before a tick that repeated the last one can arrive after it, and a writer's times must not go back.
 func (c *capture) push(i int, t time.Duration) error {
+	t = max(t, c.lastT)
 	err := c.rb.with(i, func(px []byte, w, h, stride int) {
 		if c.o.ShowClicks {
 			n := stride*(h-1) + w*4
