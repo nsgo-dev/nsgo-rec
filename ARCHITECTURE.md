@@ -13,7 +13,7 @@ Documentation stays at the repository root; each app owns its own module, so app
 
 | Package | What it holds |
 | --- | --- |
-| `.` (`app.go`) | `main` and `App(deps)`: the menu bar app with no Dock icon that runs until the user quits, a `ui.Controller` over the platform's `recorder.New()` and `media.New()`, an `output.Output` in the app's cache (made at start, which removes what earlier runs left there) and the `gif/export` encoder, the wiring of the views into `Controller.Views`, and the alert that shows errors. Tests pass fakes in `deps`. |
+| `.` (`app.go`) | `main` and `App(deps)`: the menu bar app with no Dock icon that runs until the user quits, a `ui.Controller` over the platform's `recorder.New()` and `media.New()`, an `output.Output` in the app's cache (made at start, which deletes the files earlier runs left there more than 24 hours ago, `output.StaleAge`) and the `gif/export` encoder, the wiring of the views into `Controller.Views`, and the alert that shows errors. Tests pass fakes in `deps`. |
 | `ui` | `state.go`: the `Controller`, the state machine from selection to saved file (idle, selecting, countdown, starting, recording, stopping, editing, exporting), its signals and actions, and the `Deps`, `Views`, `Output` and `GIFEncoder` it works with. The views (tray, hot key, overlay, editor, settings, permission) live beside it, each in its own file. |
 | `geom` | Rectangles in points, global and display-local coordinates, and even pixel sizes for the encoder. |
 | `recorder` | The capture interfaces (`Recorder`, `Session`, `Target`, `Options`); `recorder_darwin.go` implements them with ScreenCaptureKit's `SCRecordingOutput`, other platforms get `errors.ErrUnsupported`. |
