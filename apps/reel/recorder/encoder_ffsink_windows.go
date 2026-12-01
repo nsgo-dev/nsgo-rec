@@ -1,0 +1,72 @@
+//go:build windows
+
+package recorder
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/ffsink"
+)
+
+// The Windows recorder writes its MP4 through ffsink, FFmpeg by way of nsgo-media. ffsink does not import this package, so the recorder registers it here itself and the app needs no extra import; tests register their own Encoder over it.
+func init() { RegisterEncoder(ffsinkEncoder{}) }
+
+// ffsinkEncoder is the Encoder on ffsink.
+type ffsinkEncoder struct{}
+
+// Codecs lists what ffsink.Codecs found: the first call probes the encoders and blocks while it does.
+func (ffsinkEncoder) Codecs() []Codec {
+	var out []Codec
+	for _, c := range ffsink.Codecs() {
+		out = append(out, Codec(c))
+	}
+	return out
+}
+
+func (ffsinkEncoder) Open(cfg EncoderConfig) (FrameWriter, error) {
+	s, err := ffsink.Open(ffsink.Config{Path: cfg.Path, Codec: ffsink.Codec(cfg.Codec), W: cfg.W, H: cfg.H, FPS: cfg.FPS})
+	if err != nil {
+		return nil, fmt.Errorf("recorder: %w", err)
+	}
+	return &ffsinkWriter{s: s}, nil
+}
+
+// ffsinkWriter is a FrameWriter on one ffsink.Sink. It keeps the first error Push met, after which the file is lost: later frames are dropped and Close aborts and returns it.
+type ffsinkWriter struct {
+	s   *ffsink.Sink
+	err error
+}
+
+func (w *ffsinkWriter) Push(f Frame) {
+	if w.err != nil {
+		return
+	}
+	var format ffsink.PixFmt
+	switch f.Format {
+	case PixelBGRA:
+		format = ffsink.BGRA
+	case PixelBGRX:
+		format = ffsink.BGRX
+	case PixelRGBA:
+		format = ffsink.RGBA
+	default:
+		w.err = fmt.Errorf("recorder: the encoder takes no %v frames", f.Format)
+		return
+	}
+	w.err = w.s.Push(f.Pix, f.W, f.H, f.Stride, format, f.T)
+}
+
+func (w *ffsinkWriter) Bytes() int64 { return w.s.Bytes() }
+
+func (w *ffsinkWriter) Close() error {
+	if w.err != nil {
+		return errors.Join(w.err, w.s.Abort())
+	}
+	if _, err := w.s.Close(); err != nil {
+		return fmt.Errorf("recorder: %w", err)
+	}
+	return nil
+}
+
+func (w *ffsinkWriter) Abort() error { return w.s.Abort() }
