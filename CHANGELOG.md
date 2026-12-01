@@ -18,3 +18,4 @@
 - Reel starts as a menu bar app with no Dock icon.
 - Groundwork for Windows and Linux: the recorder reports what the platform can capture, and Reel is vetted and tested on macOS, Windows and Linux.
 - Groundwork for zoom (#3): exports apply zoom segments. An MP4 whose kept range a segment shows in is re-encoded in its own codec at the recording's frame rate, trimmed and zoomed in one pass, with a progress bar and Cancel; a GIF follows the zoom frame by frame at full detail. An MP4 without zoom in its range is still cut without re-encoding.
+- Groundwork for auto-zoom on macOS: each recording keeps where the pointer moved and clicked, aligned to the movie and following a recorded window as it moves, in a small file beside it that discarding the recording deletes, and ⌥⇧Z marks a zoom on the pointer while recording (the shortcut is held only during a recording). The editor does not use them yet.

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -246,6 +247,61 @@ func TestHotKeyRegistersTheSettingsKey(t *testing.T) {
 	u.do(func() { u.c.SetSettings(s) })
 	if s := core.Untracked(u.c.cx, u.hk.State); s != core.HotKeyUnsupported {
 		t.Fatalf("an empty key is %v", s)
+	}
+}
+
+func TestZoomMarkerRegistersOnlyWhileRecording(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.rec.Input = &input.Track{}
+	mark := func() (string, core.HotKeyState) {
+		return core.Untracked(u.c.cx, u.hk.MarkKey), core.Untracked(u.c.cx, u.hk.MarkState)
+	}
+	if k, s := mark(); k != "" || s != core.HotKeyUnsupported {
+		t.Fatalf("zoom marker before recording: %q %v", k, s)
+	}
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("2")
+	p.Key("space")
+	p.Key("enter")
+	u.recorded()
+	if !u.rec.Last().Options.Input {
+		t.Error("a recorder with Caps.Input records without Options.Input")
+	}
+	if k, s := mark(); k != "alt+shift+z" || s != core.HotKeyRegistered {
+		t.Fatalf("zoom marker while recording: %q %v", k, s)
+	}
+	// nsgotest has no step that presses a registered global shortcut, so the test runs its callback (https://github.com/nsgo-dev/nsgo/issues/2855).
+	u.do(u.c.MarkZoom)
+	u.do(u.c.MarkZoom)
+	if n := u.rec.Last().Marks(); n != 2 {
+		t.Fatalf("%d marks, want 2", n)
+	}
+	sess := u.rec.Last()
+	u.do(u.c.Stop)
+	u.app.WaitUntil(wait, func() bool { return u.state() != StateStopping })
+	if k, s := mark(); k != "" || s != core.HotKeyUnsupported {
+		t.Fatalf("zoom marker after recording: %q %v", k, s)
+	}
+	u.do(u.c.MarkZoom)
+	if n := sess.Marks(); n != 2 {
+		t.Fatalf("a mark after Stop reached the session: %d marks", n)
+	}
+}
+
+func TestZoomMarkerSkipsTheMainShortcut(t *testing.T) {
+	s := noCountdown()
+	s.ZoomMarkKey = s.HotKey
+	u := startRecUI(t, s)
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("2")
+	p.Key("space")
+	p.Key("enter")
+	u.recorded()
+	if k := core.Untracked(u.c.cx, u.hk.MarkKey); k != "" {
+		t.Fatalf("zoom marker registered on the main shortcut %q", k)
+	}
+	if !core.Untracked(u.c.cx, func() bool { return u.hk.State() == core.HotKeyRegistered }) {
+		t.Fatal("the main shortcut lost its registration")
 	}
 }
 
