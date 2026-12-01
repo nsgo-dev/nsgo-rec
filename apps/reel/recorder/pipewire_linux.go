@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+	"golang.org/x/sys/unix"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/spa"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/x11"
@@ -53,7 +54,7 @@ var (
 	pw     *pwLib
 	pwErr  error
 
-	// pwStreams maps the user data a stream's callbacks receive to the stream, so that the C side holds no Go pointer.
+	// pwStreams maps the user data a stream's callbacks receive to the stream, so that no Go pointer is passed as callback data. libpipewire does keep the addresses of pwStream.hook and pwLib.events, which stay valid because both live on the heap (the stream is held by this map until its loop has ended, the library forever) and Go's collector never moves heap objects.
 	pwStreams sync.Map
 	pwNextID  atomic.Uintptr
 )
@@ -113,10 +114,12 @@ type pwStream struct {
 	pix       pixFormat
 	crop      image.Rectangle
 	streaming bool
-	offer     func(w, h int, f pixFormat, fill func(dst []byte))
-	failed    chan error
-	stopped   chan struct{}
-	quitOnce  sync.Once
+	// quitting is set before Reel ends the stream itself, so that the state change to unconnected that pw_stream_disconnect reports is not taken for the system ending the cast.
+	quitting atomic.Bool
+	offer    func(w, h int, f pixFormat, fill func(dst []byte))
+	failed   chan error
+	stopped  chan struct{}
+	quitOnce sync.Once
 }
 
 func (s *pwStream) fail(err error) {
@@ -147,7 +150,7 @@ func pwStateChanged(data, old, state, errp uintptr) {
 	case pwStateStreaming:
 		s.streaming = true
 	case pwStateUnconnected:
-		if s.streaming {
+		if s.streaming && !s.quitting.Load() {
 			s.fail(fmt.Errorf("recorder: the screen cast ended: %w", ErrStoppedBySystem))
 		}
 	}
@@ -270,6 +273,12 @@ func startPortalCapture(cs *castSession, t Target, fps int, offer func(w, h int,
 		case <-c.stop:
 			return
 		}
+		// An error that arrives after Stop began comes from Reel tearing the stream down, and Done must not report it.
+		select {
+		case <-c.stop:
+			return
+		default:
+		}
 		c.done <- err
 	}()
 	return c, nil
@@ -279,6 +288,7 @@ func startPortalCapture(cs *castSession, t Target, fps int, offer func(w, h int,
 func startPipeWire(fd int, node uint32, logicalW int, t Target, fps int, offer func(w, h int, f pixFormat, fill func(dst []byte))) (*pwStream, error) {
 	l, err := loadPipeWire()
 	if err != nil {
+		unix.Close(fd)
 		return nil, err
 	}
 	s := &pwStream{
@@ -299,6 +309,7 @@ func startPipeWire(fd int, node uint32, logicalW int, t Target, fps int, offer f
 // stop quits the stream's loop and returns once its callbacks have ended.
 func (s *pwStream) stop() {
 	s.quitOnce.Do(func() {
+		s.quitting.Store(true)
 		s.l.mainLoopQuit(s.loop)
 		<-s.stopped
 		pwStreams.Delete(s.id)
@@ -310,14 +321,17 @@ func (s *pwStream) run(fd int, node, fps uint32, ready chan<- error) {
 	defer runtime.UnlockOSThread()
 	defer close(s.stopped)
 	l := s.l
+	// Until pw_context_connect_fd has taken the descriptor over, it is still Reel's to close.
 	s.loop = l.mainLoopNew(0)
 	if s.loop == 0 {
+		unix.Close(fd)
 		ready <- errors.New("recorder: pw_main_loop_new failed")
 		return
 	}
 	defer l.mainLoopDestroy(s.loop)
 	ctx := l.contextNew(l.mainLoopGetLoop(s.loop), 0, 0)
 	if ctx == 0 {
+		unix.Close(fd)
 		ready <- errors.New("recorder: pw_context_new failed")
 		return
 	}

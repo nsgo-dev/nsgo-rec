@@ -247,6 +247,13 @@ func TestPipeWireStream(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("no frame within 10 s")
 			}
+			// Reel ending the stream itself is not the system ending the cast.
+			s.stop()
+			select {
+			case err := <-s.failed:
+				t.Fatalf("stop reported %v", err)
+			default:
+			}
 		})
 	}
 }

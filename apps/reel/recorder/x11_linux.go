@@ -270,6 +270,10 @@ func (src *x11Source) grab(s *session, cursor bool) error {
 		if d.L.GetWindowAttributes(d.D, src.window, &a) == 0 || d.Err() != 0 {
 			return fmt.Errorf("recorder: the window was closed: %w", ErrStoppedBySystem)
 		}
+		if a.MapState != x11.IsViewable {
+			// A minimized window, or one on another workspace, is unmapped and has no pixmap to name; the sink repeats the last frame until it is shown again.
+			return nil
+		}
 		var rx, ry int32
 		var child uint64
 		d.L.TranslateCoordinates(d.D, src.window, d.Root, 0, 0, &rx, &ry, &child)
