@@ -56,7 +56,7 @@ type SavedRegion struct {
 
 // Settings are the user's preferences.
 type Settings struct {
-	// HotKey starts a selection and stops a recording, in NSGo's key syntax ("mod+shift+6"); "" registers none.
+	// HotKey starts a selection and stops a recording, in NSGo's key syntax ("alt+shift+r"); "" registers none. The default is the same on every platform: Option-Shift-R on macOS, Alt+Shift+R on Windows and Linux.
 	HotKey string `json:"hotKey"`
 	// Countdown is the seconds counted down before recording starts: 0, 3 or 5.
 	Countdown int `json:"countdown"`
@@ -75,7 +75,7 @@ type Settings struct {
 	ShowClicks bool `json:"showClicks"`
 	// Codec is the recording's video codec.
 	Codec recorder.Codec `json:"codec"`
-	// SaveDir is the folder Save writes to, "" for ~/Movies/Reel. SaveDirToken is the persisted access to it that a directory picker returned, for a sandboxed build.
+	// SaveDir is the folder Save writes to, "" for Reel in the user's videos directory: ~/Movies/Reel on macOS, ~/Videos/Reel on Windows and Linux (output.DefaultDir). SaveDirToken is the persisted access to it that a directory picker returned, for a sandboxed build; "" on platforms without folder grants.
 	SaveDir      string `json:"saveDir"`
 	SaveDirToken string `json:"saveDirToken"`
 	// LastRegion is the last region recorded, nil before the first.
