@@ -19,6 +19,8 @@ type Raw struct {
 type Monitor interface {
 	// Now returns the time on the clock Raw.Host uses.
 	Now() time.Duration
-	// Stop ends the watch and returns every event seen since Start, in order. Calling it again returns the same events.
+	// Mark records a zoom mark, a Raw of Kind Mark, at the pointer's position and the time now. A position the system cannot read is NaN on both axes, which the recorder places outside the frame. It does not block, and does nothing after Stop.
+	Mark()
+	// Stop ends the watch and returns every event seen since Start, marks included, sorted by Host. Calling it again returns the same events.
 	Stop() []Raw
 }

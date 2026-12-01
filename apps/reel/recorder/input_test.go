@@ -16,8 +16,8 @@ import (
 )
 
 func TestCapsInput(t *testing.T) {
-	if recorder.New().Caps().Input {
-		t.Error("the platform recorder reports pointer capture before it has any")
+	if got, want := recorder.New().Caps().Input, input.Supported(); got != want {
+		t.Errorf("the platform recorder reports Caps.Input %v, while input.Supported is %v", got, want)
 	}
 	r := &recorderfake.Recorder{}
 	if r.Caps().Input {
