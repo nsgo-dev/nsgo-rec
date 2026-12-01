@@ -33,6 +33,11 @@ func New() Recorder { return macRecorder{} }
 
 type macRecorder struct{}
 
+// Caps reports what SCK offers on macOS 15 and later: a window list, click rings drawn by showMouseClicks, the app's exclusion from every capture, and variable frame rate output. There is no system picker and no Still.
+func (macRecorder) Caps() Caps {
+	return Caps{ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true}
+}
+
 func (macRecorder) Windows(ctx context.Context) ([]WindowInfo, error) {
 	if err := load(); err != nil {
 		return nil, err

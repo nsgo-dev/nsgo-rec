@@ -9,6 +9,7 @@ import (
 	"image/gif"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -424,8 +425,13 @@ func TestWriteFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mode := st.Mode().Perm(); mode != 0o644 {
-		t.Fatalf("GIF mode %v, want 0644", mode)
+	// Windows has no Unix permission bits: every writable file reports 0666.
+	want := os.FileMode(0o644)
+	if runtime.GOOS == "windows" {
+		want = 0o666
+	}
+	if mode := st.Mode().Perm(); mode != want {
+		t.Fatalf("GIF mode %v, want %v", mode, want)
 	}
 	if _, err := gif.DecodeAll(f); err != nil {
 		t.Fatal(err)

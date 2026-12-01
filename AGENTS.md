@@ -13,7 +13,7 @@ Rec is a lightweight screen recorder built with NSGo: pick a region, a window or
 
 ## Verification
 
-From `apps/rec`, run `go vet ./...`, `GOOS=linux go vet ./...` (platform code must stay behind build tags) and `go tool nsgo test ./...`. The headless tests drive the tray, overlay panels and editor on nsgotest's fake displays, which a `-target` run does not model, so they skip there. A green headless run does not prove native behavior: on a Mac whose terminal has Screen Recording permission, run `go test -tags integration ./recorder/ ./media/ ./internal/objcx/` for the real capture, trim and GIF path, and review UI changes in a real window.
+From `apps/rec`, run `go vet ./...`, `GOOS=windows go vet ./...` and `GOOS=linux go vet ./...` (platform code must stay behind build tags) and `go tool nsgo test ./...`. CI runs the same vet and tests on macOS, Windows and Linux, so a test that only holds on one platform needs its own build tag or skip. The headless tests drive the tray, overlay panels and editor on nsgotest's fake displays, which a `-target` run does not model, so they skip there. A green headless run does not prove native behavior: on a Mac whose terminal has Screen Recording permission, run `go test -tags integration ./recorder/ ./media/ ./internal/objcx/` for the real capture, trim and GIF path, and review UI changes in a real window.
 
 ## Documentation
 

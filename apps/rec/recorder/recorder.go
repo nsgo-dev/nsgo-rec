@@ -1,6 +1,6 @@
 // Package recorder captures the screen to an MP4 file: a region of a display, a whole display, or one window.
 //
-// The interfaces here are platform-neutral; each platform provides New in a file built for it (recorder_darwin.go uses ScreenCaptureKit's SCRecordingOutput on macOS 15 and later), and other platforms get a Recorder whose methods return errors.ErrUnsupported. The UI depends only on these interfaces, so tests use fakes/recorderfake.
+// The interfaces here are platform-neutral; each platform provides New in a file built for it (recorder_darwin.go uses ScreenCaptureKit's SCRecordingOutput on macOS 15 and later), and a platform without a recorder yet gets one whose methods return errors.ErrUnsupported and whose Caps are all false. What a platform can do differs (Wayland has no window list, Windows and X11 draw clicks themselves), so the UI asks Recorder.Caps instead of checking GOOS. The UI depends only on these interfaces, so tests use fakes/recorderfake.
 //
 // Every method may block and may be called from any goroutine; none of them may be called on the main thread's run loop. Callbacks from the system arrive on its own queues and reach the UI through core.Scope.Post.
 package recorder
@@ -8,6 +8,7 @@ package recorder
 import (
 	"context"
 	"errors"
+	"image"
 	"time"
 
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/geom"
@@ -18,6 +19,9 @@ var ErrPermission = errors.New("recorder: screen recording is not permitted")
 
 // ErrStoppedBySystem is what Session.Done delivers, wrapped, when the user or the system ended the recording outside the app, as from the menu bar's screen recording indicator. The file is complete: the UI keeps it by calling Stop, which returns its path.
 var ErrStoppedBySystem = errors.New("recorder: the recording was stopped outside the app")
+
+// ErrPickerCancelled is returned, wrapped, by Start when the target is chosen by a system picker (Caps.PickDisplay or Caps.PickWindow, the ScreenCast portal on Wayland) and the user dismissed it. The UI returns to idle without a message or the permission window.
+var ErrPickerCancelled = errors.New("recorder: the user cancelled the system's capture picker")
 
 // TargetKind is what a recording captures.
 type TargetKind int
@@ -47,9 +51,9 @@ func (k TargetKind) String() string {
 // Target is what to record.
 type Target struct {
 	Kind TargetKind
-	// DisplayID is the display's core.DisplayInfo.ID (the CGDirectDisplayID in decimal on macOS). Region and Display targets need it; a Window target names the display the window is on, for its scale.
+	// DisplayID is the display's core.DisplayInfo.ID, passed through unchanged: the CGDirectDisplayID in decimal on macOS, the GDI device name such as \\.\DISPLAY1 on Windows, the connector name such as DP-1 on Linux. Region and Display targets need it; a Window target names the display the window is on, for its scale.
 	DisplayID string
-	// WindowID is the platform's window number (SCWindow.windowID, the CGWindowID, on macOS), for a Window target.
+	// WindowID is the platform's window handle, for a Window target: the CGWindowID (SCWindow.windowID) on macOS, the HWND on Windows, whose significant bits fit in 32 even in a 64-bit process, and the XID on X11. A target chosen by a system picker (Caps.PickWindow) leaves it zero.
 	WindowID uint32
 	// Rect is the region in points local to the display, origin at its top-left corner, for a Region target; geom.Rect.ToLocal converts a global selection. Snap it with geom.Rect.Snap(Scale) first so that it covers whole pixels. Display and Window targets leave it zero.
 	Rect geom.Rect
@@ -69,7 +73,7 @@ const (
 
 // Options say how to record.
 type Options struct {
-	// FPS caps the frame rate (30 or 60). Recordings are variable frame rate: only frames that changed are written.
+	// FPS caps the frame rate (30 or 60). A VFR recorder (Caps.VFR) writes only frames that changed; any other writes exactly FPS frames a second.
 	FPS int
 	// Codec is the video codec; one Recorder.Codecs does not list fails Start.
 	Codec Codec
@@ -85,7 +89,7 @@ type Options struct {
 
 // WindowInfo describes a window a Window target can record.
 type WindowInfo struct {
-	// ID is the platform's window number, Target.WindowID.
+	// ID is the platform's window handle, Target.WindowID.
 	ID uint32
 	// App is the owning application's name; Title is the window's, which may be empty.
 	App, Title string
@@ -103,13 +107,39 @@ type Stats struct {
 	Bytes int64
 }
 
+// Caps says what a Recorder can do on this system, so the UI can choose its flow by capability rather than by GOOS. The zero Caps is a recorder that can do nothing.
+type Caps struct {
+	// ListWindows reports that Windows lists the windows a Window target can name; it is false on Wayland, where no app may enumerate windows.
+	ListWindows bool
+	// PickWindow reports that a Window target is chosen by a system picker that Start opens (the ScreenCast portal on Wayland); Target.WindowID is then ignored.
+	PickWindow bool
+	// PickDisplay reports that a Display target is chosen by a system picker that Start opens; Target.DisplayID is then only a hint.
+	PickDisplay bool
+	// Still reports that the Recorder implements StillGrabber, so a region can be selected on a frozen frame of the display where windows cannot be placed over it.
+	Still bool
+	// ShowClicks reports that Options.ShowClicks draws click rings; when false the option is ignored.
+	ShowClicks bool
+	// ExcludesSelf reports that this app's own windows never appear in a recording; when false the UI hides them, or keeps them outside the target, while recording.
+	ExcludesSelf bool
+	// VFR reports that recordings are variable frame rate, writing only frames that changed; when false they are constant frame rate at Options.FPS.
+	VFR bool
+}
+
+// StillGrabber is implemented by a Recorder whose Caps.Still is true. The UI decides by Caps.Still and only then asserts StillGrabber, because a fake or a wrapper that embeds one may have the method without the capability.
+type StillGrabber interface {
+	// Still captures one frame of the display named by displayID, a core.DisplayInfo.ID, at its full pixel size. It may show the same system prompt or picker Start does and fails like Start, with ErrPermission or ErrPickerCancelled wrapped.
+	Still(ctx context.Context, displayID string) (*image.RGBA, error)
+}
+
 // Recorder starts recordings.
 type Recorder interface {
+	// Caps reports what this Recorder can do on this system; it does not block and its answer does not change while the app runs.
+	Caps() Caps
 	// Windows lists the on-screen windows that can be recorded, front to back, leaving out this app's own windows and the system's chrome (menu bar, Dock, desktop).
 	Windows(ctx context.Context) ([]WindowInfo, error)
 	// Codecs lists the codecs Options.Codec may name, CodecH264 first.
 	Codecs(ctx context.Context) ([]Codec, error)
-	// Start starts recording t to o.OutPath and returns once frames are being written. This app's own windows (overlays, borders, the editor) never appear in the recording. ctx bounds only the start.
+	// Start starts recording t to o.OutPath and returns once frames are being written. Where Caps.PickDisplay or Caps.PickWindow is set, it first opens the system picker for that kind of target and fails with ErrPickerCancelled when the user dismisses it. Where Caps.ExcludesSelf is set, this app's own windows (overlays, borders, the editor) never appear in the recording. ctx bounds only the start, picker included.
 	Start(ctx context.Context, t Target, o Options) (Session, error)
 }
 
