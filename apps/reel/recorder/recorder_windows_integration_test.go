@@ -93,6 +93,7 @@ func record(t *testing.T, enc *countingEncoder, target Target, o Options, d time
 		t.Fatalf("Start: %v", err)
 	}
 	time.Sleep(d)
+	t.Log("stopping")
 	if st := s.Stats(); st.Duration <= 0 {
 		t.Errorf("Stats while recording = %+v", st)
 	}
@@ -164,6 +165,7 @@ func TestRecordWindow(t *testing.T) {
 			t.Errorf("window %+v has no frame or display", info)
 		}
 	}
+	t.Logf("recording window %#x %q of %q at %+v on %s", ws[0].ID, ws[0].Title, ws[0].App, ws[0].Frame, ws[0].DisplayID)
 	record(t, &countingEncoder{}, Target{Kind: TargetWindow, WindowID: ws[0].ID, DisplayID: ws[0].DisplayID}, Options{}, time.Second)
 }
 

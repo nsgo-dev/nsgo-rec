@@ -43,7 +43,7 @@ jobs:
       - name: Capture integration
         if: runner.os == 'Windows'
         continue-on-error: true
-        run: go test -tags integration -v ./recorder/ ./input/
+        run: go test -tags integration -v -p 1 ./input/ ./recorder/
 
   cross-vet:
     runs-on: macos-latest

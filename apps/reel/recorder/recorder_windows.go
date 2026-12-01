@@ -236,9 +236,9 @@ type capture struct {
 	writer FrameWriter
 	// region is a Region target's box in the monitor's texture.
 	region box
-	// first is the first pushed frame's time, lastT the latest's.
+	// first is the first frame's time, lastT the latest pushed one's.
 	first, lastT time.Duration
-	pushed       bool
+	started      bool
 	// clicks are the rings drawn when Options.ShowClicks is set; scratch holds a frame they are drawn on, as staging memory is read-only.
 	clicks  clickRings
 	scratch []byte
@@ -366,6 +366,7 @@ func (c *capture) loop() error {
 			return nil
 		case <-tick.C:
 		}
+		c.updateStats()
 		if err := c.alive(); err != nil {
 			return err
 		}
@@ -443,6 +444,9 @@ func (c *capture) frame(f *wgcFrame, tex *comObject, texW, texH int) error {
 	if err := c.rb.copy(tex, b, f.t); err != nil {
 		return err
 	}
+	if !c.started {
+		c.first, c.started = f.t, true
+	}
 	if i, ok := c.rb.pending(); ok {
 		return c.push(i, c.rb.slots[i].t)
 	}
@@ -469,14 +473,19 @@ func (c *capture) push(i int, t time.Duration) error {
 	}
 	c.rb.slots[i].full = false
 	c.rb.last = i
-	if !c.pushed {
-		c.first, c.pushed = t, true
-	}
 	c.lastT = max(c.lastT, t)
-	c.s.mu.Lock()
-	c.s.stats = Stats{Duration: c.lastT - c.first, Bytes: c.writer.Bytes()}
-	c.s.mu.Unlock()
 	return nil
+}
+
+// updateStats publishes the time since the first frame, which runs on while the content is still and no frame arrives, and the bytes written.
+func (c *capture) updateStats() {
+	st := Stats{Bytes: c.writer.Bytes()}
+	if c.started {
+		st.Duration = max(qpcNow()-c.first, 0)
+	}
+	c.s.mu.Lock()
+	c.s.stats = st
+	c.s.mu.Unlock()
 }
 
 // pollClicks adds a ring where the primary button went down since the last tick, in pixels of the recorded frame.
