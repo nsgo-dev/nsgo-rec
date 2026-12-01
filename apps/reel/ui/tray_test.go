@@ -286,6 +286,20 @@ func TestZoomMarkerRegistersOnlyWhileRecording(t *testing.T) {
 	if n := sess.Marks(); n != 2 {
 		t.Fatalf("a mark after Stop reached the session: %d marks", n)
 	}
+	// The marks reach the sidecar Stop wrote beside the movie, which is what the editor reads.
+	tr, err := input.Load(input.Path(sess.Options.OutPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	marks := 0
+	for _, e := range tr.Events {
+		if e.Kind == input.Mark {
+			marks++
+		}
+	}
+	if marks != 2 {
+		t.Fatalf("the sidecar holds %d marks, want 2: %+v", marks, tr.Events)
+	}
 }
 
 func TestZoomMarkerSkipsTheMainShortcut(t *testing.T) {
