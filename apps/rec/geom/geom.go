@@ -10,7 +10,10 @@ import (
 )
 
 // Point is a position in points.
-type Point struct{ X, Y float64 }
+type Point struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
 
 // Size is a width and a height in points.
 type Size struct{ W, H float64 }

@@ -85,6 +85,8 @@ type Options struct {
 	SystemAudio, Microphone bool
 	// OutPath is the MP4 file to write. Its directory must exist; the file must not.
 	OutPath string
+	// Input records the pointer's moves and clicks, where Caps.Input reports that the Recorder can, to the sidecar at input.Path(OutPath), which Stop completes and Cancel deletes. Failing to record them is logged and never fails the recording.
+	Input bool
 }
 
 // WindowInfo describes a window a Window target can record.
@@ -123,6 +125,8 @@ type Caps struct {
 	ExcludesSelf bool
 	// VFR reports that recordings are variable frame rate, writing only frames that changed; when false they are constant frame rate at Options.FPS.
 	VFR bool
+	// Input reports that a recording started with Options.Input writes the pointer sidecar; it is false where the platform cannot observe the global pointer, as under Wayland, and on every platform until its monitor exists.
+	Input bool
 }
 
 // StillGrabber is implemented by a Recorder whose Caps.Still is true. The UI decides by Caps.Still and only then asserts StillGrabber, because a fake or a wrapper that embeds one may have the method without the capability.

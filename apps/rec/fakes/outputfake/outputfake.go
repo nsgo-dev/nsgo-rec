@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/input"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -147,10 +149,15 @@ func (o *Output) Copy(cx *core.Scope, path string, made time.Time, name string, 
 	done(nil)
 }
 
-// Remove deletes path and records it.
+// Remove deletes path and, for an MP4, its pointer sidecar, as output.Output.Remove does, and records path.
 func (o *Output) Remove(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
+	}
+	if strings.EqualFold(filepath.Ext(path), ".mp4") {
+		if err := os.Remove(input.Path(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	o.mu.Lock()
 	o.removed = append(o.removed, path)
