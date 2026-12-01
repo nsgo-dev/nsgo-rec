@@ -314,3 +314,89 @@ func (q Queue) Release() {
 		dispatchRelease(q.q)
 	}
 }
+
+// ---- Clocks, the pointer and window bounds ----
+
+// Uptime returns NSProcessInfo's systemUptime, the time since the system started not counting sleep: the clock NSEvent.timestamp is on. Foundation must be loaded.
+func Uptime() time.Duration {
+	var up float64
+	apple.WithAutoreleasePool(func() {
+		up = objc.Send[float64](Class("NSProcessInfo").Send(Sel("processInfo")), Sel("systemUptime"))
+	})
+	return time.Duration(math.Round(up * float64(time.Second)))
+}
+
+var (
+	cgOnce           sync.Once
+	cgErr            error
+	cgEventCreate    func(source uintptr) uintptr
+	cgEventLocation  func(event uintptr) CGPoint
+	cgWindowList     func(option, window uint32) uintptr
+	cgRectFromDict   func(dict uintptr, rect *CGRect) bool
+	cfRelease        func(obj uintptr)
+	cgWindowBoundKey objc.ID
+)
+
+func loadCG() {
+	cg, err := Framework("CoreGraphics")
+	if err != nil {
+		cgErr = err
+		return
+	}
+	cf, err := Framework("CoreFoundation")
+	if err != nil {
+		cgErr = err
+		return
+	}
+	if cgWindowBoundKey, err = Symbol(cg, "kCGWindowBounds"); err != nil {
+		cgErr = err
+		return
+	}
+	purego.RegisterLibFunc(&cgEventCreate, cg, "CGEventCreate")
+	purego.RegisterLibFunc(&cgEventLocation, cg, "CGEventGetLocation")
+	purego.RegisterLibFunc(&cgWindowList, cg, "CGWindowListCopyWindowInfo")
+	purego.RegisterLibFunc(&cgRectFromDict, cg, "CGRectMakeWithDictionaryRepresentation")
+	purego.RegisterLibFunc(&cfRelease, cf, "CFRelease")
+}
+
+// LoadCoreGraphics loads the CoreGraphics functions EventLocation, CursorLocation and WindowBounds call, once; they must not be called before it succeeds.
+func LoadCoreGraphics() error {
+	cgOnce.Do(loadCG)
+	return cgErr
+}
+
+// EventLocation returns the location of the CGEventRef event in global points, origin at the top-left corner of the main display, as NSGo's desktop coordinates are.
+func EventLocation(event uintptr) CGPoint { return cgEventLocation(event) }
+
+// CursorLocation returns where the pointer is now, in the coordinates EventLocation uses, and false when the system gives no event to read it from. Any thread may call it.
+func CursorLocation() (CGPoint, bool) {
+	ev := cgEventCreate(0)
+	if ev == 0 {
+		return CGPoint{}, false
+	}
+	defer cfRelease(ev)
+	return cgEventLocation(ev), true
+}
+
+// kCGWindowListOptionIncludingWindow lists only the window named.
+const kCGWindowListOptionIncludingWindow = 1 << 3
+
+// WindowBounds returns the frame of the window id, a CGWindowID, in the coordinates EventLocation uses, and false when the window no longer exists. It does not need the Screen Recording permission.
+func WindowBounds(id uint32) (CGRect, bool) {
+	list := cgWindowList(kCGWindowListOptionIncludingWindow, id)
+	if list == 0 {
+		return CGRect{}, false
+	}
+	defer cfRelease(list)
+	var r CGRect
+	ok := false
+	apple.WithAutoreleasePool(func() {
+		for _, info := range Items(objc.ID(list)) {
+			if bounds := info.Send(Sel("objectForKey:"), cgWindowBoundKey); bounds != 0 && cgRectFromDict(uintptr(bounds), &r) {
+				ok = true
+				return
+			}
+		}
+	})
+	return r, ok
+}

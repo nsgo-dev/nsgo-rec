@@ -132,3 +132,23 @@ func TestQueueRunsInOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestUptime(t *testing.T) {
+	foundation(t)
+	a := Uptime()
+	b := Uptime()
+	if a <= 0 || b < a {
+		t.Fatalf("Uptime read %v then %v", a, b)
+	}
+}
+
+func TestCoreGraphics(t *testing.T) {
+	if err := LoadCoreGraphics(); err != nil {
+		t.Fatal(err)
+	}
+	// Without a window server session there is no pointer to read, so only the call is checked.
+	CursorLocation()
+	if r, ok := WindowBounds(0xFFFFFFFF); ok {
+		t.Fatalf("a missing window has bounds %+v", r)
+	}
+}

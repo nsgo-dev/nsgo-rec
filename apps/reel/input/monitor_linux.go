@@ -1,10 +1,13 @@
 package input
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 	"unsafe"
@@ -86,14 +89,49 @@ type xMonitor struct {
 	stopped chan struct{}
 	once    sync.Once
 	events  []Raw
+
+	// mu guards what Mark shares with the X thread: the pointer's last known position, which Mark stamps because Xlib may only be used from that thread, and the marks themselves.
+	mu    sync.Mutex
+	last  geom.Point
+	seen  bool
+	marks []Raw
+	done  bool
 }
 
 func (m *xMonitor) Now() time.Duration { return time.Since(clock) }
 
+func (m *xMonitor) Mark() {
+	r := Raw{Host: m.Now(), Kind: Mark, P: geom.Point{X: math.NaN(), Y: math.NaN()}}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.done {
+		return
+	}
+	if m.seen {
+		r.P = m.last
+	}
+	m.marks = append(m.marks, r)
+}
+
 func (m *xMonitor) Stop() []Raw {
 	m.once.Do(func() { close(m.stop) })
 	<-m.stopped
-	return m.events
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.done {
+		m.done = true
+		// Marks are stamped when Mark runs and events when the X thread read them, so the two can arrive out of order.
+		m.events = append(m.events, m.marks...)
+		slices.SortStableFunc(m.events, func(a, b Raw) int { return cmp.Compare(a.Host, b.Host) })
+	}
+	return slices.Clone(m.events)
+}
+
+// point records where the pointer is for Mark.
+func (m *xMonitor) point(p geom.Point) {
+	m.mu.Lock()
+	m.last, m.seen = p, true
+	m.mu.Unlock()
 }
 
 func (m *xMonitor) run(ready chan<- error) {
@@ -122,6 +160,14 @@ func (m *xMonitor) run(ready chan<- error) {
 		return
 	}
 	runtime.KeepAlive(&bits)
+	{
+		var root, child uint64
+		var rx, ry, wx, wy int32
+		var buttons uint32
+		if d.L.QueryPointer(d.D, d.Root, &root, &child, &rx, &ry, &wx, &wy, &buttons) != 0 {
+			m.point(geom.Point{X: float64(rx), Y: float64(ry)})
+		}
+	}
 	ready <- nil
 
 	var t tracker
@@ -147,7 +193,9 @@ func (m *xMonitor) run(ready chan<- error) {
 			var rx, ry, wx, wy int32
 			var buttons uint32
 			d.L.QueryPointer(d.D, d.Root, &root, &child, &rx, &ry, &wx, &wy, &buttons)
-			t.add(m.Now(), kind, detail, geom.Point{X: float64(rx), Y: float64(ry)})
+			p := geom.Point{X: float64(rx), Y: float64(ry)}
+			m.point(p)
+			t.add(m.Now(), kind, detail, p)
 		}
 		unix.Poll(fds, 20)
 	}

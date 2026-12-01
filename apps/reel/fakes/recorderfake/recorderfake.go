@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 )
@@ -181,6 +182,7 @@ type Session struct {
 	done    chan error
 	ended   bool
 	input   *input.Track
+	marks   int
 }
 
 var _ recorder.Session = (*Session)(nil)
@@ -273,6 +275,26 @@ func (s *Session) Cancel() error {
 		}
 	}
 	return nil
+}
+
+// Mark counts a zoom mark and, when the session records input, adds one to its sidecar at the time Stats reports, on the frame's center.
+func (s *Session) Mark() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state != Running {
+		return
+	}
+	s.marks++
+	if s.input != nil {
+		s.input.Events = append(s.input.Events, input.Event{T: s.stats.Duration, Kind: input.Mark, P: geom.Point{X: 0.5, Y: 0.5}})
+	}
+}
+
+// Marks returns how many times Mark was called while the session ran.
+func (s *Session) Marks() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.marks
 }
 
 // Done delivers how the session ended.

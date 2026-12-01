@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo/apple"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/objcx"
 )
 
@@ -202,5 +203,49 @@ func TestStartRefusesExistingFile(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(out); string(b) != "keep" {
 		t.Error("the existing file changed")
+	}
+}
+
+// TestPointerSidecar records the main display with Options.Input and a zoom mark, and checks the sidecar Stop writes and Cancel deletes. The global monitor is installed on the main thread, which a plain go test does not run, so only the mark is certain to be in the track; clicks need the app or an -target run.
+func TestPointerSidecar(t *testing.T) {
+	d := mainDisplay(t)
+	tg := Target{Kind: TargetDisplay, DisplayID: strconv.FormatUint(uint64(d.id), 10), Scale: 1}
+	start := func(name string) (Session, string) {
+		out := filepath.Join(t.TempDir(), name)
+		s, err := New().Start(context.Background(), tg, Options{FPS: 30, Codec: CodecH264, OutPath: out, Input: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s, out
+	}
+
+	s, out := start("marked.mp4")
+	time.Sleep(500 * time.Millisecond)
+	s.Mark()
+	time.Sleep(500 * time.Millisecond)
+	if _, err := s.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := input.Load(input.Path(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.Align != input.AlignStartCallback || tr.HostDuration < 900*time.Millisecond || tr.HostDuration > 3*time.Second {
+		t.Errorf("track align %q, host duration %v", tr.Align, tr.HostDuration)
+	}
+	marks := tr.Marks()
+	if len(marks) != 1 || marks[0].T < 300*time.Millisecond || marks[0].T > tr.HostDuration {
+		t.Errorf("marks = %+v, want one about 0.5 s in", marks)
+	}
+
+	s, out = start("cancelled.mp4")
+	time.Sleep(300 * time.Millisecond)
+	if err := s.Cancel(); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{out, input.Path(out)} {
+		if _, err := os.Stat(p); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("Cancel left %s: %v", p, err)
+		}
 	}
 }

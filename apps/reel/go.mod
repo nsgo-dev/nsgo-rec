@@ -7,6 +7,7 @@ require (
 	github.com/ericpauley/go-quantize v0.0.0-20200331213906-ae555eb2afa4
 	github.com/godbus/dbus/v5 v5.1.0
 	github.com/nsgo-dev/nsgo v0.4.1-0.20261201044534-8d1308396a8a
+	github.com/nsgo-dev/nsgo-media v0.1.1-0.20261201121602-b7e0dfc6f626
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0
 )

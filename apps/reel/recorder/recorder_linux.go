@@ -200,6 +200,9 @@ func (s *session) Stop() (string, error) {
 	return s.path, nil
 }
 
+// Mark does nothing: the Linux recorders write no pointer sidecar while Caps.Input is false.
+func (s *session) Mark() {}
+
 func (s *session) Cancel() error {
 	if !s.end() {
 		return nil
