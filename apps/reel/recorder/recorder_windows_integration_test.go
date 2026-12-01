@@ -81,8 +81,7 @@ func (w *countingWriter) Abort() error { w.aborted = true; return nil }
 
 func record(t *testing.T, enc *countingEncoder, target Target, o Options, d time.Duration) *countingWriter {
 	t.Helper()
-	RegisterEncoder(enc)
-	t.Cleanup(func() { RegisterEncoder(nil) })
+	useEncoder(t, enc)
 	o.OutPath = filepath.Join(t.TempDir(), "rec.mp4")
 	if o.FPS == 0 {
 		o.FPS = 30
@@ -171,8 +170,7 @@ func TestRecordWindow(t *testing.T) {
 func TestCancelAbortsWriter(t *testing.T) {
 	m := primaryMonitor(t)
 	enc := &countingEncoder{}
-	RegisterEncoder(enc)
-	t.Cleanup(func() { RegisterEncoder(nil) })
+	useEncoder(t, enc)
 	s, err := New().Start(context.Background(), Target{Kind: TargetDisplay, DisplayID: m.ID}, Options{FPS: 30, Codec: CodecH264, OutPath: filepath.Join(t.TempDir(), "rec.mp4")})
 	if err != nil {
 		t.Fatalf("Start: %v", err)

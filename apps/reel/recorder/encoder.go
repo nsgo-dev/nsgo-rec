@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// This file is the contract between a recorder that captures raw frames itself (Windows Graphics Capture, PipeWire, X11) and the encoder that writes them to an MP4. The encoder lives in a package that imports this one for Codec, so it cannot be imported back: it registers itself with RegisterEncoder instead, and the platform recorders look it up when they start. macOS records through SCRecordingOutput and never uses it.
+// This file is the contract between a recorder that captures raw frames itself (Windows Graphics Capture, PipeWire, X11) and the encoder that writes them to an MP4. The encoder is registered with RegisterEncoder, which lets tests put one of their own in its place, and the platform recorders look it up when they start; on Windows, encoder_ffsink_windows.go registers internal/ffsink. macOS records through SCRecordingOutput and never uses it.
 
 // PixelFormat is the byte order of a raw frame's four bytes per pixel.
 type PixelFormat int
@@ -89,7 +89,7 @@ var encoders struct {
 	e  Encoder
 }
 
-// RegisterEncoder makes e the Encoder that recorders capturing raw frames write with; the last one registered wins. The encoder package calls it from init, so a program that records on Windows or Linux imports that package.
+// RegisterEncoder makes e the Encoder that recorders capturing raw frames write with; the last one registered wins.
 func RegisterEncoder(e Encoder) {
 	encoders.mu.Lock()
 	encoders.e = e

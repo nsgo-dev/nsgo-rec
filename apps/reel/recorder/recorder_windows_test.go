@@ -11,9 +11,30 @@ import (
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 )
 
+// useEncoder registers e for the rest of the test and the one registered before it afterwards.
+func useEncoder(t *testing.T, e Encoder) {
+	t.Helper()
+	encoders.mu.Lock()
+	prev := encoders.e
+	encoders.e = e
+	encoders.mu.Unlock()
+	t.Cleanup(func() { RegisterEncoder(prev) })
+}
+
+// The Windows recorder writes through ffsink without the app importing anything for it.
+func TestFFsinkEncoderRegistered(t *testing.T) {
+	enc, err := registeredEncoder()
+	if err != nil {
+		t.Fatalf("registeredEncoder: %v", err)
+	}
+	if _, ok := enc.(ffsinkEncoder); !ok {
+		t.Fatalf("registered encoder is %T, want ffsinkEncoder", enc)
+	}
+}
+
 // Without a registered encoder the Windows recorder still lists windows but cannot list codecs or start, and says why.
 func TestWindowsWithoutEncoder(t *testing.T) {
-	RegisterEncoder(nil)
+	useEncoder(t, nil)
 	r := New()
 	ctx := context.Background()
 	if _, err := r.Windows(ctx); err != nil {
