@@ -1,6 +1,6 @@
 name: CI
 
-# Vets apps/rec and runs its headless NSGo tests on macOS for every push to main and every pull request.
+# Vets apps/rec and runs its headless NSGo tests on macOS, Windows and Linux for every push to main and every pull request, and cross-vets the Windows and Linux builds from macOS.
 
 on:
   push:
@@ -16,8 +16,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  rec:
-    runs-on: macos-latest
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest
+          - windows-latest
+          - ubuntu-latest
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: apps/rec
@@ -30,4 +38,20 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Test
-        run: go tool nsgo test .
+        run: go tool nsgo test ./...
+
+  cross-vet:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: apps/rec
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/rec/go.mod
+          cache-dependency-path: apps/rec/go.sum
+      - name: Vet for Windows
+        run: GOOS=windows go vet ./...
+      - name: Vet for Linux
+        run: GOOS=linux go vet ./...

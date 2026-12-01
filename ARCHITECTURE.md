@@ -5,7 +5,7 @@
 | Path | What it holds |
 | --- | --- |
 | `apps/rec` | The Rec app: a Go module (`github.com/nsgo-dev/nsgo-rec/apps/rec`) with its `nsgo.yaml`. The NSGo command line is a `tool` of this module, run as `go tool nsgo`. |
-| `.github/workflows` | CI: vet and the headless NSGo tests on macOS for every push and pull request. |
+| `.github/workflows` | CI: vet and the headless NSGo tests on macOS, Windows and Linux, and a Windows and Linux cross-vet from macOS, for every push and pull request. |
 
 Documentation stays at the repository root; each app owns its own module, so apps added later do not share a dependency graph.
 
@@ -16,7 +16,7 @@ Documentation stays at the repository root; each app owns its own module, so app
 | `.` (`app.go`) | `main` and `App(deps)`: the menu bar app with no Dock icon that runs until the user quits, a `ui.Controller` over the platform's `recorder.New()` and `media.New()`, an `output.Output` in the app's cache (made at start, which deletes the files earlier runs left there more than 24 hours ago, `output.StaleAge`) and the `gif/export` encoder, the wiring of the views into `Controller.Views`, and the alert that shows errors. Tests pass fakes in `deps`. |
 | `ui` | `state.go`: the `Controller`, the state machine from selection to saved file (idle, selecting, countdown, starting, recording, stopping, editing, exporting), its signals, notices and actions, and the `Deps`, `Views`, `Output` and `GIFEncoder` it works with. The design lives in `theme.go` (colors, radii, shadows, motion and fonts), `kit.go` (the shared controls: buttons, switches, segmented controls, toasts, the floating surface, the recording dot) and `brand.go` (the mark and the menu bar icon from `brand/*.svg`). The views live beside them, each in its own file: `tray.go` (the menu bar icon and its menu), `panel.go` (the quick panel under the icon), `hotkey.go`, `overlay.go` (selection, countdown and recording frame), `hud.go` (the floating recording bar, its capsule and the toast panel), `editor.go` (the processing panel), `settings.go`, `onboarding.go` (the three-step first run) and `permission.go` (its Screen Recording step). |
 | `geom` | Rectangles in points, global and display-local coordinates, and even pixel sizes for the encoder. |
-| `recorder` | The capture interfaces (`Recorder`, `Session`, `Target`, `Options`); `recorder_darwin.go` implements them with ScreenCaptureKit's `SCRecordingOutput`, other platforms get `errors.ErrUnsupported`. |
+| `recorder` | The capture interfaces (`Recorder`, `Session`, `Target`, `Options`), the `Caps` each recorder reports so the UI picks its flow by capability rather than by GOOS, the optional `StillGrabber` for selecting a region on a frozen frame, and `ErrPickerCancelled` for a dismissed system picker; `recorder_darwin.go` implements them with ScreenCaptureKit's `SCRecordingOutput`, while Windows, Linux and the rest get `errors.ErrUnsupported` and empty `Caps`. |
 | `media` | `Probe`, `Trim` (passthrough, frame-exact through the edit list) and `Frames` (decoded BGRA with sample timestamps, as recordings are variable frame rate); AVFoundation on macOS. |
 | `gif/export`, `gif/enc` | Pure Go GIF export. `gif/export` reads frames through `media.Media`, resamples them by timestamp, builds one palette and writes only what changed; `export.WriteFile` does the work of a `ui.GIFEncoder`. `gif/enc` is the streaming writer, a fork of Go's `image/gif` that compresses frames in parallel. |
 | `output` | Temporary and saved file names (the user's title, or the recording's time, numbered " 2", " 3" when taken), the save directory, the clipboard; implements `ui.Output`. |
@@ -24,7 +24,7 @@ Documentation stays at the repository root; each app owns its own module, so app
 | `internal/objcx` | macOS only: frameworks, classes, Foundation and CoreMedia values, one-time class registration and dispatch queues, on top of purego and NSGo's `apple` package. |
 | `fakes/*` | Deterministic `recorder`, `media` and `ui.Output` implementations for tests only. |
 
-The UI depends only on interfaces: `app.go` passes the platform's implementations in `ui.Deps`, and tests pass `fakes`. Platform code sits in `_darwin.go` files with an `_other.go` counterpart returning `errors.ErrUnsupported`, so the module vets for every GOOS.
+The UI depends only on interfaces: `app.go` passes the platform's implementations in `ui.Deps`, and tests pass `fakes`. Platform code sits in `_darwin.go` files; the other platforms share an `_unsupported.go` implementation returning `errors.ErrUnsupported`, whose `New` comes from `_stub_windows.go` and `_stub_linux.go` (`media_stub.go` for both in `media`) until each platform's backend replaces them, and from `_other.go` everywhere else, so the module vets and tests on every GOOS.
 
 Tests that need the real screen and AVFoundation are tagged `darwin && integration` (`recorder/*_integration_test.go`, `media/media_darwin_integration_test.go`); `recorder/pipeline_integration_test.go` runs the whole path from a region recording through a trim to a GIF. `app_test.go` drives the whole app headless over `fakes` and the real GIF exporter.
 

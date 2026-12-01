@@ -14,3 +14,4 @@
 - A new app icon and a menu bar icon drawn from Rec's mark, its dot red while recording.
 - The repository layout: the Rec app in `apps/rec`, built for macOS 15 and later on Apple silicon.
 - Rec starts as a menu bar app with no Dock icon.
+- Groundwork for Windows and Linux: the recorder reports what the platform can capture, and Rec is vetted and tested on macOS, Windows and Linux.

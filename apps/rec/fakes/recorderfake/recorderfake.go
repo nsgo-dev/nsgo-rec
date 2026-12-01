@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"os"
 	"sync"
 
@@ -14,6 +15,18 @@ import (
 // Content is what a fake session writes to its OutPath on Stop.
 var Content = []byte("recorderfake mp4\n")
 
+// The Caps presets are what each platform's recorder reports, so UI tests can drive every flow from one machine.
+var (
+	// CapsMac is macOS's ScreenCaptureKit recorder, and what a Recorder with nil Capabilities reports.
+	CapsMac = recorder.Caps{ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true}
+	// CapsWindows is the Windows.Graphics.Capture recorder: windows are listed, rings are drawn into the frames, Rec's windows are excluded from capture, and the encoder writes constant frame rate.
+	CapsWindows = recorder.Caps{ListWindows: true, ShowClicks: true, ExcludesSelf: true}
+	// CapsX11 is the X11 recorder used where no ScreenCast portal exists: windows are listed and rings drawn, but Rec's own windows are captured.
+	CapsX11 = recorder.Caps{ListWindows: true, ShowClicks: true}
+	// CapsWayland is the ScreenCast portal recorder: the portal picks displays and windows, a region is selected on a Still, and nothing else is available.
+	CapsWayland = recorder.Caps{PickWindow: true, PickDisplay: true, Still: true}
+)
+
 // Recorder is a fake recorder.Recorder. Its fields may be set before use; its methods are safe from any goroutine.
 type Recorder struct {
 	mu sync.Mutex
@@ -21,7 +34,11 @@ type Recorder struct {
 	WindowList []recorder.WindowInfo
 	// CodecList is what Codecs returns; nil means H.264 and HEVC.
 	CodecList []recorder.Codec
-	// Err, when set, fails Windows, Codecs and Start.
+	// Capabilities is what Caps returns; nil means CapsMac.
+	Capabilities *recorder.Caps
+	// StillImage is what Still returns when Caps().Still is true.
+	StillImage *image.RGBA
+	// Err, when set, fails Windows, Codecs, Still and Start.
 	Err error
 	// StartErr, when set, fails the next Start only.
 	StartErr error
@@ -29,7 +46,41 @@ type Recorder struct {
 	Started []*Session
 }
 
-var _ recorder.Recorder = (*Recorder)(nil)
+var (
+	_ recorder.Recorder     = (*Recorder)(nil)
+	_ recorder.StillGrabber = (*Recorder)(nil)
+)
+
+// Caps returns Capabilities, or CapsMac when it is nil.
+func (r *Recorder) Caps() recorder.Caps {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Capabilities == nil {
+		return CapsMac
+	}
+	return *r.Capabilities
+}
+
+// Still returns a copy of StillImage, or errors.ErrUnsupported when Caps().Still is false, as a real recorder without StillGrabber would leave the UI no way to call it.
+func (r *Recorder) Still(ctx context.Context, displayID string) (*image.RGBA, error) {
+	if !r.Caps().Still {
+		return nil, errors.ErrUnsupported
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	if r.StillImage == nil {
+		return nil, fmt.Errorf("recorderfake: no StillImage for display %q", displayID)
+	}
+	img := *r.StillImage
+	img.Pix = append([]uint8(nil), r.StillImage.Pix...)
+	return &img, nil
+}
 
 // Windows returns WindowList.
 func (r *Recorder) Windows(ctx context.Context) ([]recorder.WindowInfo, error) {

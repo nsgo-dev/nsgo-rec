@@ -1,6 +1,6 @@
 // Package media reads and cuts the MP4 files the recorder writes: their properties, a trimmed copy, and their decoded frames for the GIF encoder.
 //
-// The interface is platform-neutral; each platform provides New in a file built for it (media_darwin.go uses AVFoundation), and other platforms get a Media whose methods return errors.ErrUnsupported. Every method may block and may be called from any goroutine.
+// The interface is platform-neutral; each platform provides New in a file built for it (media_darwin.go uses AVFoundation), and a platform without a backend yet, Windows and Linux among them, gets a Media whose methods return errors.ErrUnsupported. Every method may block and may be called from any goroutine.
 package media
 
 import (
