@@ -368,14 +368,13 @@ func permissionStatus(perm *screenPermission) core.Node {
 			}}
 		}
 	}
-	check := func() core.Node {
-		return core.View{Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), CornerRadius: 8, Background: okDot, Color: card, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
-			Children: []core.Node{core.Icon{SVG: lucide.Check(), Style: core.Style{Width: core.Pt(10), Height: core.Pt(10)}}}}
+	dot := func() core.Node {
+		return core.View{Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), CornerRadius: 8, Background: okDot}}
 	}
 	nothing := func() core.Node { return core.View{} }
 	in := func(p permPhase) func() bool { return func() bool { return perm.phase.Get() == p } }
 	return core.View{Style: core.Style{Height: core.Pt(22), JustifyContent: core.JustifyCenter}, Children: []core.Node{
-		core.Show{When: perm.granted, Then: line(onbGranted, ok, check), Else: func(*core.Scope) core.Node {
+		core.Show{When: perm.granted, Then: line(onbGranted, ok, dot), Else: func(*core.Scope) core.Node {
 			return core.Show{When: in(permWaiting), Then: line(onbWaiting, muted, onbSpinner), Else: func(*core.Scope) core.Node {
 				return core.Show{When: in(permRestart), Then: line(onbNeedsRestart, muted, nothing)}
 			}}
@@ -427,6 +426,7 @@ func onbSettingsMock(perm *screenPermission) core.Node {
 	always := func() bool { return true }
 	waiting := func() bool { return !perm.granted() && perm.phase.Get() != permAsk }
 	edge := core.RGB(0xE5E7EB)
+	rule := func() core.Node { return core.View{Style: core.Style{Height: core.Pt(1), Background: edge}} }
 	return core.View{ImportantForAccessibility: core.ImportantNoHideDescendants,
 		Style: core.Style{Width: core.Pt(300), FlexShrink: core.NoShrink, CornerRadius: 16, Overflow: core.Hidden, Background: core.RGB(0xF7F8FA),
 			BorderWidth: 1, BorderColor: edge, Shadows: shadow(16, 40, shadowColor(0.12))},
@@ -437,7 +437,9 @@ func onbSettingsMock(perm *screenPermission) core.Node {
 					core.Text{Content: onbMockTitle, Style: core.Style{FlexGrow: 1, TextAlign: core.TextAlignCenter, Margin: core.Edges{Right: 39}, FontSize: 11, FontWeight: core.FontWeightBold, Color: ink}}}},
 			core.View{Style: core.Style{Margin: core.All(10), CornerRadius: 10, Overflow: core.Hidden, Background: card, BorderWidth: 1, BorderColor: core.RGB(0xEEF0F3)}, Children: []core.Node{
 				row(letter("M", core.RGB(0x6366F1)), "Meeting app", never, never),
+				rule(),
 				row(BrandMark(22, ink, rec), "Rec", waiting, perm.granted),
+				rule(),
 				row(letter("B", core.RGB(0x0EA5E9)), "Browser", never, always),
 			}},
 		}}

@@ -199,7 +199,8 @@ func editorTheme(base *core.Theme) *core.Theme {
 // load reads the recording's properties and size on a goroutine, and for a window's recording the app the window belongs to, then sets the trim to the whole recording and the default title. The drag link follows (rename) on the graph goroutine, which no longer runs once the editor has closed, so that a closed editor leaves no link behind.
 func (e *editState) load(cx *core.Scope) {
 	m, path, rec := e.c.deps.Media, e.path, e.c.deps.Recorder
-	kind, target := e.c.kind.GetUntracked(), e.c.target.GetUntracked()
+	target := e.c.MasterTarget()
+	kind := target.Kind
 	ctx := cx.Context()
 	go func() {
 		info, err := m.Probe(path)
@@ -534,7 +535,7 @@ func fill() core.Style {
 // playButton shows whether the preview plays: Play while paused, a faint Pause while playing. The preview takes the press.
 func (e *editState) playButton() core.Node {
 	icon := func(svg *core.SVG) core.Node {
-		return core.Icon{SVG: svg, Style: core.Style{Width: core.Pt(26), Height: core.Pt(26)}}
+		return core.Icon{SVG: svg, Style: core.Style{Width: core.Pt(24), Height: core.Pt(24)}}
 	}
 	return core.View{PointerEvents: core.PointerEventsNone,
 		StyleFunc: func() core.Style {
@@ -546,16 +547,16 @@ func (e *editState) playButton() core.Node {
 			return s
 		},
 		Children: []core.Node{core.Show{When: e.paused.Get,
-			Then: func(*core.Scope) core.Node { return icon(lucide.Play()) },
-			Else: func(*core.Scope) core.Node { return icon(lucide.Pause()) }}},
+			Then: func(*core.Scope) core.Node { return icon(playGlyph()) },
+			Else: func(*core.Scope) core.Node { return icon(pauseGlyph()) }}},
 	}
 }
 
-// positionText is where the preview is in the part kept, and that part's length: "0:34.0 / 1:22.0".
+// positionText is where the preview is in the part kept, and that part's length: "00:34 / 01:22".
 func (e *editState) positionText() string {
 	r := e.rng.Get().Clamp(e.info.Get().Duration)
 	at := min(max(e.pos.Get()-r.Start, 0), r.End-r.Start)
-	return clock(at) + " / " + clock(r.End-r.Start)
+	return Clock(at) + " / " + Clock(r.End-r.Start)
 }
 
 // progress follows playback, going back to the range's start at its end.
@@ -681,10 +682,10 @@ func (e *editState) timeline() core.Node {
 			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(12)}},
 			core.Text{TestID: "range", Style: core.Style{FontFamily: mono, FlexShrink: core.NoShrink}, ContentFunc: func() string {
 				r := e.rng.Get().Clamp(e.info.Get().Duration)
-				return clock(r.Start) + " – " + clock(r.End)
+				return Clock(r.Start) + " – " + Clock(r.End)
 			}},
 			core.Text{TestID: "kept", Style: core.Style{FontFamily: mono, FlexShrink: core.NoShrink}, ContentFunc: func() string {
-				return " · Keep " + clock(e.rng.Get().Clamp(e.info.Get().Duration).Duration(e.info.Get().Duration))
+				return " · Keep " + Clock(e.rng.Get().Clamp(e.info.Get().Duration).Duration(e.info.Get().Duration))
 			}},
 		}},
 	}}

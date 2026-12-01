@@ -85,7 +85,7 @@ func (h *editorHarness) openWith(open func(path string)) *nsgotest.Surface {
 	h.app.Post(func() { open(p) })
 	h.app.Settle()
 	s := h.app.Surface("id:editor")
-	s.WaitFor("text:0:00.0 – 0:10.0", wait)
+	s.WaitFor("text:00:00 – 00:10", wait)
 	st, err := os.Stat(p)
 	if err != nil {
 		h.t.Fatal(err)
@@ -125,7 +125,10 @@ func TestEditorHandlesTrimTheSavedRange(t *testing.T) {
 	}
 	s.Pan("id:trim-start", core.Point{X: core.Points(w * 0.10)}, core.Point{X: core.Points(w * 0.25)})
 	s.Pan("id:trim-end", core.Point{X: core.Points(-w * 0.20)})
-	s.WaitFor("text:0:02.5 – 0:08.0", wait)
+	s.WaitFor("text:00:02 – 00:08", wait)
+	if got := s.Find("id:trim-start").Props.Value.Text + " – " + s.Find("id:trim-end").Props.Value.Text; got != "0:02.5 – 0:08.0" {
+		t.Errorf("handles at %q, want 0:02.5 – 0:08.0", got)
+	}
 	if got := s.Find("id:size").Text; got != "≈ 550 KB" {
 		t.Errorf("size of the trimmed range = %q, want ≈ 550 KB", got)
 	}
@@ -159,8 +162,11 @@ func TestEditorHandlesKeepAFrameApart(t *testing.T) {
 	w := float64(s.Find("id:timeline").Bounds().Size.Width)
 	// Dragged past the end handle, the start handle stops a frame (1/60 s) before it.
 	s.Pan("id:trim-start", core.Point{X: core.Points(w * 2)})
-	if got, want := s.Find("id:range").Text, clock(10*time.Second-time.Second/60)+" – 0:10.0"; got != want {
+	if got, want := s.Find("id:range").Text, "00:09 – 00:10"; got != want {
 		t.Errorf("range = %q, want %q", got, want)
+	}
+	if got, want := s.Find("id:trim-start").Props.Value.Text, clock(10*time.Second-time.Second/60); got != want {
+		t.Errorf("trim start = %q, want %q", got, want)
 	}
 	if got, want := snap(1234*time.Millisecond, 60), time.Second*74/60; got != want {
 		t.Errorf("snap = %v, want %v", got, want)
@@ -284,7 +290,7 @@ func TestEditorDragsATrimmedExportMadeAhead(t *testing.T) {
 	s := h.open()
 	s.Focus("id:trim-end")
 	s.Key("shift+left")
-	s.WaitFor("text:0:00.0 – 0:09.0", wait)
+	s.WaitFor("text:00:00 – 00:09", wait)
 	drags := func() []string { return s.Find("id:preview").Props.DragFileList() }
 	if files := drags(); len(files) != 0 {
 		t.Fatalf("drags %q before the export was made", files)
@@ -372,7 +378,7 @@ func TestEditorReopenKeepsTheEdit(t *testing.T) {
 	s := h.open()
 	s.Focus("id:trim-end")
 	s.Key("shift+left")
-	s.WaitFor("text:0:00.0 – 0:09.0", wait)
+	s.WaitFor("text:00:00 – 00:09", wait)
 	s.Press("id:format-gif")
 	s.WaitFor("id:gif-fps", wait)
 
@@ -383,7 +389,7 @@ func TestEditorReopenKeepsTheEdit(t *testing.T) {
 		t.Fatalf("%d editor windows, want 1", n)
 	}
 	s = h.app.Surface("id:editor")
-	if got := s.Find("id:range").Text; got != "0:00.0 – 0:09.0" {
+	if got := s.Find("id:range").Text; got != "00:00 – 00:09" {
 		t.Errorf("range after reopening = %q, want the trim kept", got)
 	}
 	if !s.Exists("id:gif-fps") {
@@ -496,8 +502,10 @@ func TestTitleDefaultsFromKind(t *testing.T) {
 	h := newEditorHarness(t, defaults())
 	h.rec.WindowList = []recorder.WindowInfo{{ID: 7, App: "Notes"}, {ID: 9, App: "Safari"}}
 	h.app.Post(func() {
-		h.c.kind.Set(recorder.TargetWindow)
-		h.c.target.Set(recorder.Target{Kind: recorder.TargetWindow, WindowID: 9})
+		h.c.masterTarget = recorder.Target{Kind: recorder.TargetWindow, WindowID: 9}
+		// A selection made since, of another kind, does not rename the recording.
+		h.c.kind.Set(recorder.TargetDisplay)
+		h.c.target.Set(recorder.Target{Kind: recorder.TargetDisplay})
 	})
 	h.app.Settle()
 	s := h.open()
@@ -520,7 +528,9 @@ func TestEditorShot(t *testing.T) {
 		c := NewController(cx, Deps{Recorder: &recorderfake.Recorder{}, Media: mediafake.New(1440, 810, 126*time.Second, 60), Output: outputfake.New(dir)})
 		return editor(cx, c, path)
 	}, desktopMac, nsgotest.Size(880, 688))
-	app.WaitFor("text:0:00.0 – 2:06.0", wait)
+	app.WaitFor("text:00:00 – 02:06", wait)
+	// Paused, as the design's default shows the preview with its play button.
+	app.Press("id:preview")
 	app.Screenshot("editor/default")
 
 	w := float64(app.Find("id:timeline").Bounds().Size.Width)

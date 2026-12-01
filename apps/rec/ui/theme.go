@@ -96,6 +96,9 @@ func shadowToast() []core.BoxShadow { return shadow(12, 32, shadowColor(0.14)) }
 // shadowRecCTA is the record button's red glow.
 func shadowRecCTA() []core.BoxShadow { return shadow(8, 24, core.RGBA(0xE11D48, 0.35)) }
 
+// shadowAccentCTA is the glow under a teal primary button.
+func shadowAccentCTA() []core.BoxShadow { return shadow(10, 24, core.RGBA(0x0B5E73, 0.28)) }
+
 // shadowKnob is a switch's knob's.
 func shadowKnob() []core.BoxShadow { return shadow(1, 3, shadowColor(0.3)) }
 

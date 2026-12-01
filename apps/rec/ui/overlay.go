@@ -491,11 +491,17 @@ func (o *Overlay) panel(cx *core.Scope, d core.DisplayInfo) core.Node {
 		}
 		return r.ToLocal(dr), p, chosen
 	}
+	// roundHover reports whether the spot is a window the pointer is over, which the outline rounds and dims around with a spread shadow, as the four square dims would leave its corners bright.
+	roundHover := func(p pick, chosen bool) bool {
+		return !chosen && p.kind == recorder.TargetWindow && o.c.State() != StateCountdown
+	}
 	dims := func(part int) func() core.Style {
 		return func() core.Style {
-			r, _, _ := local()
+			r, p, chosen := local()
 			var box geom.Rect
 			switch {
+			case !r.Empty() && roundHover(p, chosen):
+				return hidden
 			case r.Empty() && part == 0:
 				box = geom.Rect{W: dr.W, H: dr.H}
 			case r.Empty():
@@ -538,8 +544,9 @@ func (o *Overlay) panel(cx *core.Scope, d core.DisplayInfo) core.Node {
 			}
 		default:
 			s.BorderWidth, s.BorderColor, s.Background = 3, accent, hoverFill
-			if p.kind == recorder.TargetWindow {
-				s.CornerRadius = 22
+			if roundHover(p, chosen) {
+				// The design's box-shadow 0 0 0 9999px: spread far enough to cover the display from anywhere on it.
+				s.CornerRadius, s.Shadows = 22, []core.BoxShadow{{Spread: core.Points(max(dr.W, dr.H)), Color: dim}}
 			}
 		}
 		return s
@@ -810,8 +817,8 @@ func (o *Overlay) countdownView(cx *core.Scope) []core.Node {
 		core.View{PointerEvents: core.PointerEventsNone, Style: core.Style{Width: core.Pt(ringSize), Height: core.Pt(ringSize)}, Children: []core.Node{ring, digit}},
 		caption,
 		core.View{Style: core.Style{Direction: core.Row, Gap: 12}, Children: []core.Node{
-			Button(BtnSpec{TestID: "overlay-start-now", Text: startNowText, Kind: btnInk, Height: 44, Chip: "Space", OnPress: o.c.SkipCountdown}),
-			Button(BtnSpec{TestID: "overlay-countdown-cancel", Text: cancelText, Kind: btnSecondary, Height: 44, Chip: "Esc", OnPress: o.c.Cancel}),
+			Button(BtnSpec{TestID: "overlay-start-now", Text: startNowText, Kind: btnInk, Height: 44, Hint: "Space", OnPress: o.c.SkipCountdown}),
+			Button(BtnSpec{TestID: "overlay-countdown-cancel", Text: cancelText, Kind: btnSecondary, Height: 44, Hint: "Esc", OnPress: o.c.Cancel}),
 		}},
 	}
 }

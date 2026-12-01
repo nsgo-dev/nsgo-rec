@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -215,12 +214,9 @@ func codecField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 
 // ---- Save directory ----
 
-// saveDirText names the folder recordings are saved to.
+// saveDirText names the folder recordings are saved to, as the quick panel's footer does.
 func saveDirText(s settings.Settings) string {
-	if s.SaveDir == "" {
-		return "Movies/" + output.AppName
-	}
-	return filepath.Base(s.SaveDir)
+	return saveFolder(s.SaveDir)
 }
 
 // saveDirField chooses the save folder with the system's folder picker, keeping a persisted grant to it, and goes back to the default folder.

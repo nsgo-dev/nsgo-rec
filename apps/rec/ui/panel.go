@@ -336,7 +336,7 @@ func (p *QuickPanel) recentRow(i int, f recentFile, now time.Time) core.Node {
 	}
 	thumb := core.View{Style: core.Style{Width: core.Pt(54), Height: core.Pt(34), CornerRadius: 7, FlexShrink: core.NoShrink, Color: ink,
 		Gradients: []core.Gradient{core.LinearGradient(135, accentTint, accentSoft)}, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
-		Children: []core.Node{core.Icon{SVG: lucide.Play(), Style: core.Style{Width: core.Pt(12), Height: core.Pt(12)}}}}
+		Children: []core.Node{core.Icon{SVG: playGlyph(), Style: core.Style{Width: core.Pt(10), Height: core.Pt(10)}}}}
 	text := core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 2}, Children: []core.Node{
 		core.Text{Content: f.title, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, Color: ink}},
 		core.Text{ContentFunc: meta, MaxLines: 1, Style: core.Style{FontSize: 11, Color: muted}},
@@ -403,7 +403,7 @@ func (p *QuickPanel) footer() core.Node {
 		core.Icon{SVG: lucide.Folder(), Style: core.Style{Width: core.Pt(13), Height: core.Pt(13), Color: muted, FlexShrink: core.NoShrink}},
 		core.Text{TestID: "panel-folder", ContentFunc: func() string { return saveFolder(p.c.Settings().SaveDir) }, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle,
 			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontSize: 12, Color: muted}},
-		Button(BtnSpec{TestID: "panel-quit", Text: panelQuit, Kind: btnGhost, Height: 28, OnPress: func() { desktop.RequestQuit(p.app) }}),
+		Button(BtnSpec{TestID: "panel-quit", Text: panelQuit, Kind: btnQuiet, Height: 28, OnPress: func() { desktop.RequestQuit(p.app) }}),
 	}}
 }
 

@@ -56,6 +56,8 @@ const (
 	btnSecondary
 	// btnGhost has no fill until the pointer is over it.
 	btnGhost
+	// btnQuiet is a btnGhost in muted text at 12 points, for a footer's action.
+	btnQuiet
 )
 
 // BtnSpec describes a Button.
@@ -69,7 +71,9 @@ type BtnSpec struct {
 	// Height is 56, 52, 44 or 36 points; 0 is 44.
 	Height core.Points
 	// Chip is a shortcut shown after the title in a KeyChip, "" for none.
-	Chip    string
+	Chip string
+	// Hint is a shortcut shown after the title as plain monospaced text, without a chip's background, "" for none.
+	Hint    string
 	OnPress func()
 	// Disabled greys the button out and stops presses while it returns true; nil is never.
 	Disabled func() bool
@@ -101,8 +105,8 @@ func Button(b BtnSpec) core.Node {
 			bg, fg, shadows = rec, card, shadowRecCTA()
 			hover.Shadows = append([]core.BoxShadow{hoverShade()}, shadows...)
 		case btnAccent:
-			bg, fg = accent, card
-			hover = &core.Style{Background: accentHover}
+			bg, fg, shadows = accent, card, shadowAccentCTA()
+			hover = &core.Style{Background: accentHover, Shadows: shadows}
 			active.Background = accentPressed
 		case btnInk:
 			bg, fg = ink, card
@@ -110,6 +114,8 @@ func Button(b BtnSpec) core.Node {
 			style.BorderWidth, style.BorderColor = 1, border
 		case btnGhost:
 			bg, fg = core.Transparent, accent
+		case btnQuiet:
+			bg, fg, size, padX = core.Transparent, muted, 12, 10
 		}
 		style.Direction = core.Row
 		style.AlignItems = core.AlignCenter
@@ -140,6 +146,13 @@ func Button(b BtnSpec) core.Node {
 		children = append(children, core.Text{Content: b.Text})
 		if b.Chip != "" {
 			children = append(children, KeyChip(b.Chip, b.Kind == btnRec || b.Kind == btnAccent || b.Kind == btnInk))
+		}
+		if b.Hint != "" {
+			hint := muted
+			if b.Kind == btnRec || b.Kind == btnAccent || b.Kind == btnInk {
+				hint = toggleOff
+			}
+			children = append(children, core.Text{Content: b.Hint, Style: core.Style{Color: hint, FontFamily: mono, FontSize: 11, FontWeight: core.FontWeightMedium}})
 		}
 		return core.View{TestID: b.TestID, Role: core.RoleButton, Label: b.Text, Disabled: b.Disabled, Style: style,
 			HitSlop: hitSlop(h, h), OnPress: func(core.PressEvent) { call(b.OnPress) }, Children: children}
@@ -257,10 +270,10 @@ func segmented[T comparable](h core.Points, testID, label string, options []Opti
 				StyleFunc: func() core.Style {
 					s := core.Style{Height: core.Pt(h), MinWidth: core.Pt(minHit), Padding: core.Symmetric(0, 12), CornerRadius: pill(h),
 						AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexGrow: 1,
-						Color: text2, FontFamily: sans, FontSize: 13, FontWeight: core.FontWeightSemibold, Transition: move, FocusVisible: focusRing(),
+						Color: text2, FontFamily: sans, FontSize: 13, FontWeight: core.FontWeightMedium, Transition: move, FocusVisible: focusRing(),
 						Hover: &core.Style{Color: ink}}
 					if on() {
-						s.Background, s.Color, s.Shadows, s.FontWeight = card, ink, shadowSegment(), core.FontWeightBold
+						s.Background, s.Color, s.Shadows = card, ink, shadowSegment()
 					}
 					return s
 				},
@@ -343,7 +356,7 @@ func Toast(text, action string, onAction func()) core.Node {
 			core.View{Style: core.Style{Width: core.Pt(20), Height: core.Pt(20), CornerRadius: 10, Background: accentSoft, Color: accent,
 				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink},
 				Children: []core.Node{core.Icon{SVG: lucide.Check(), Style: core.Style{Width: core.Pt(12), Height: core.Pt(12)}}}},
-			core.Text{TestID: "toast-text", Content: text, Style: core.Style{Color: ink, FontSize: 14, FontWeight: core.FontWeightMedium, FlexShrink: core.Shrink(1)}},
+			core.Text{TestID: "toast-text", Content: text, Style: core.Style{Color: ink, FontSize: 13, FontWeight: core.FontWeightMedium, FlexShrink: core.Shrink(1)}},
 		}
 		if action != "" {
 			children = append(children, core.View{TestID: "toast-action", Role: core.RoleButton, Label: action, HitSlop: hitSlop(0, 30),
@@ -400,4 +413,16 @@ func Divider(vertical bool, length core.Points) core.Node {
 		s.Width, s.Height = l, core.Pt(1)
 	}
 	return core.View{Style: s}
+}
+
+// ---- Glyphs ----
+
+// playGlyph is a filled play triangle in the text color, nudged right of center as the eye expects; lucide's Play is an outline.
+func playGlyph() *core.SVG {
+	return core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7 4.2v15.6a1 1 0 0 0 1.52.85l12.5-7.8a1 1 0 0 0 0-1.7L8.52 3.35A1 1 0 0 0 7 4.2z" fill="currentColor"/></svg>`))
+}
+
+// pauseGlyph is two filled bars in the text color; lucide's Pause is an outline.
+func pauseGlyph() *core.SVG {
+	return core.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg>`))
 }

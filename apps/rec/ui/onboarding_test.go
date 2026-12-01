@@ -179,6 +179,34 @@ func TestOnboardingClosedWithoutPermissionComesBack(t *testing.T) {
 	}
 }
 
+func TestOnboardingFinishWithoutBackendsDoesNotRecord(t *testing.T) {
+	if nsgotest.Target() != "" {
+		t.Skip("drives the onboarding with nsgotest's permission model, which nsgotest models headless only")
+	}
+	// app.go leaves an output it could not make nil and still opens the onboarding on a first run; finishing it must not start a recording that needs one.
+	var c *Controller
+	var opened []string
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		c = NewController(app, Deps{})
+		c.Views = Views{
+			OpenOverlay:    func(k recorder.TargetKind) { opened = append(opened, "overlay "+k.String()) },
+			OpenOnboarding: func(step int) { OpenOnboarding(app, c, step) },
+		}
+		c.Start()
+	}, desktopMac, permissionIs(core.PermissionGranted))
+	app.Post(func() { c.Views.OpenOnboarding(2) })
+	w := app.Surface("title:" + onbTitle)
+	w.WaitFor("id:onboarding-finish", wait)
+	w.Press("id:onboarding-finish")
+	app.Settle()
+	if s := c.state.GetUntracked(); s != StateIdle {
+		t.Fatalf("state = %v, want idle", s)
+	}
+	if len(opened) != 0 {
+		t.Fatalf("views = %q, want none", opened)
+	}
+}
+
 func TestOnboardingFinishStartsSelection(t *testing.T) {
 	h := startOnboarding(t, firstRun(), core.PermissionGranted)
 	w := h.window()

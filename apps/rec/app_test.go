@@ -118,7 +118,7 @@ func (h *harness) record() *nsgotest.Surface {
 		h.t.Fatalf("session %v after the tray click, want stopped", st)
 	}
 	s := h.app.Surface("id:editor")
-	s.WaitFor("text:0:00.0 – 0:05.0", wait)
+	s.WaitFor("text:00:00 – 00:05", wait)
 	return s
 }
 
@@ -128,7 +128,7 @@ func TestRecordTrimAndSaveMP4(t *testing.T) {
 	w := float64(ed.Find("id:timeline").Bounds().Size.Width)
 	ed.Pan("id:trim-start", core.Point{X: core.Points(w * 0.2)})
 	ed.Pan("id:trim-end", core.Point{X: core.Points(-w * 0.2)})
-	ed.WaitFor("text:0:01.0 – 0:04.0", wait)
+	ed.WaitFor("text:00:01 – 00:04", wait)
 	ed.Press("id:save")
 	h.waitState(ui.StateIdle)
 

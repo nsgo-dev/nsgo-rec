@@ -165,6 +165,8 @@ type Controller struct {
 	session recorder.Session
 	// recFPS is the frame rate of the recording started last, and masterFPS that of master, which the editor's trim handles snap to.
 	recFPS, masterFPS int
+	// masterTarget is what master captured, which titles it in the editor; the selection's kind and target describe the latest selection instead, which a new selection changes while master stays.
+	masterTarget recorder.Target
 	// saving is the recording a Save or Save As is placing, which a new recording must not delete as it replaces the master; saved deals with it.
 	saving       string
 	stopTimer    func() bool
@@ -177,9 +179,10 @@ type Controller struct {
 
 // discardedRecording is a recording DiscardRecording finished and is about to delete.
 type discardedRecording struct {
-	path string
-	dur  time.Duration
-	fps  int
+	path   string
+	dur    time.Duration
+	fps    int
+	target recorder.Target
 	// notice is the ID of the notice offering Undo.
 	notice int
 }
@@ -254,6 +257,9 @@ func (c *Controller) Master() string { return c.master.Get() }
 
 // MasterFPS returns the frame rate master was recorded at, 0 when unknown.
 func (c *Controller) MasterFPS() int { return c.masterFPS }
+
+// MasterTarget returns what master captured, its zero value (a region) when unknown.
+func (c *Controller) MasterTarget() recorder.Target { return c.masterTarget }
 
 // Progress returns how far an export is, from 0 to 1.
 func (c *Controller) Progress() float64 { return c.progress.Get() }
@@ -387,9 +393,9 @@ func (c *Controller) Toggle() {
 	}
 }
 
-// StartSelect asks for a target of kind with the overlay, when idle. Without Screen Recording permission it opens the permission window instead.
+// StartSelect asks for a target of kind with the overlay, when idle and c has the backends a recording needs. Without Screen Recording permission it opens the permission window instead.
 func (c *Controller) StartSelect(kind recorder.TargetKind) {
-	if c.state.GetUntracked() != StateIdle {
+	if c.state.GetUntracked() != StateIdle || !c.canRecord() {
 		return
 	}
 	// A recording discarded a moment ago goes now: Undo would open its editor over the new selection.
@@ -543,7 +549,7 @@ func (c *Controller) Stop() {
 	if c.state.GetUntracked() != StateRecording {
 		return
 	}
-	sess, fps := c.dropSession(), c.recFPS
+	sess, fps, target := c.dropSession(), c.recFPS, c.target.GetUntracked()
 	c.state.Set(StateStopping)
 	go func() {
 		path, err := sess.Stop()
@@ -555,7 +561,7 @@ func (c *Controller) Stop() {
 				c.fail(err)
 				return
 			}
-			c.masterFPS = fps
+			c.masterFPS, c.masterTarget = fps, target
 			c.OpenEditor(path)
 		})
 	}()
@@ -566,7 +572,7 @@ func (c *Controller) DiscardRecording() {
 	if c.state.GetUntracked() != StateRecording {
 		return
 	}
-	dur, fps := c.stats.GetUntracked().Duration, c.recFPS
+	dur, fps, target := c.stats.GetUntracked().Duration, c.recFPS, c.target.GetUntracked()
 	sess := c.dropSession()
 	c.gen++
 	gen := c.gen
@@ -587,7 +593,7 @@ func (c *Controller) DiscardRecording() {
 			c.toIdle()
 			c.finishDiscardRecording()
 			c.Notify(fmt.Sprintf("Discarded %s recording", Clock(dur)), "Undo", c.UndoDiscardRecording)
-			c.discarded = &discardedRecording{path: path, dur: dur, fps: fps, notice: c.noticeID}
+			c.discarded = &discardedRecording{path: path, dur: dur, fps: fps, target: target, notice: c.noticeID}
 			c.stopRemove = c.after(UndoWindow, c.finishDiscardRecording)
 		})
 	}()
@@ -606,7 +612,7 @@ func (c *Controller) UndoDiscardRecording() {
 	}
 	// Through StateStopping, OpenEditor replaces a recording closed unsaved, deleting it, as after Stop.
 	c.state.Set(StateStopping)
-	c.masterFPS = d.fps
+	c.masterFPS, c.masterTarget = d.fps, d.target
 	c.OpenEditor(d.path)
 }
 
@@ -750,6 +756,7 @@ func (c *Controller) finishDiscard() {
 		}
 	}
 	c.master.Set("")
+	c.masterTarget = recorder.Target{}
 	c.state.Set(StateIdle)
 	call(c.Views.CloseEditor)
 }
@@ -831,6 +838,7 @@ func (c *Controller) saved(x exportRun, saved string, err error) {
 		return
 	}
 	c.master.Set("")
+	c.masterTarget = recorder.Target{}
 	// The master is kept while the editor is closed and through a new selection, countdown or recording, which the save must not end.
 	switch c.state.GetUntracked() {
 	case StateEditing, StateExporting:
