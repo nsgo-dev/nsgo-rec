@@ -1,6 +1,6 @@
 // Package media reads, cuts and renders the MP4 files the recorder writes: their properties, a trimmed copy, a zoomed copy, and their decoded frames for the GIF encoder.
 //
-// The interface is platform-neutral; each platform provides New in a file built for it (media_darwin.go uses AVFoundation), and a platform without a backend yet, Windows and Linux among them, gets a Media whose methods return errors.ErrUnsupported. Every method may block and may be called from any goroutine.
+// The interface is platform-neutral; each platform provides New in a file built for it (media_darwin.go uses AVFoundation, media_ffmpeg.go uses NSGo Media's FFmpeg libraries on Windows and Linux), and a platform without a backend gets a Media whose methods return errors.ErrUnsupported. Every method may block and may be called from any goroutine.
 package media
 
 import (
@@ -60,7 +60,7 @@ type View func(t time.Duration) geom.Rect
 type Media interface {
 	// Probe returns path's properties.
 	Probe(path string) (Info, error)
-	// Trim writes the part r of in to out as an MP4 without re-encoding. The cut is frame-exact through the MP4 edit list (verified in M0); out may carry up to one extra group of pictures before r.Start that players honouring edit lists do not show. out must not exist.
+	// Trim writes the part r of in to out as an MP4 without re-encoding. The cut is frame-exact through the MP4 edit list (verified in M0); out may carry up to one extra group of pictures before r.Start that players honouring edit lists do not show. out must not exist. On Windows and Linux, until mediafile can copy streams, Trim re-encodes at the source's average frame rate instead, which is slower and loses some quality.
 	Trim(ctx context.Context, in, out string, r Range) error
 	// Render writes the part r of in to out as a constant frame rate MP4 at fps frames a second, re-encoded in in's codec at its size: each output frame shows view at its time in in, r.Start plus its index over fps, scaled up to fill the frame. It reports increasing progress from 0 to 1 when progress is not nil, giving 1 only once out is in place, and stops with ctx's error when ctx is done, leaving no file. out must not exist. It is slower than Trim and loses some quality, so it is meant for a range that view zooms in.
 	Render(ctx context.Context, in, out string, r Range, view View, fps int, progress func(float64)) error

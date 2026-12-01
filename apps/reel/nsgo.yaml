@@ -33,5 +33,5 @@ build:
   output: dist
   # true opens the output directory after building.
   open: false
-  # A screen recorder needs a desktop; Windows and Linux follow macOS.
-  targets: [macos_arm64]
+  # A screen recorder needs a desktop. Windows and Linux encode through NSGo Media's FFmpeg libraries, which nsgo build downloads and ships beside the app (with libva2 and libva-drm2 as Debian dependencies on Linux); NSGo Media has no arm64 FFmpeg for Windows or Linux yet.
+  targets: [macos_arm64, windows_x64, linux_x64]
