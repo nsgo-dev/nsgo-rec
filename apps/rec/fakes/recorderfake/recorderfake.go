@@ -1,4 +1,4 @@
-// Package recorderfake is a deterministic recorder.Recorder for tests: it records what it is asked to start, writes a small placeholder file on Stop, and lets the test drive stats and system failures.
+// Package recorderfake is a deterministic recorder.Recorder for tests: it records what it is asked to start, writes a small placeholder file on Stop, with a fixed pointer sidecar when asked, and lets the test drive stats and system failures.
 package recorderfake
 
 import (
@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/input"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
 )
 
@@ -44,6 +45,8 @@ type Recorder struct {
 	StartErr error
 	// Started lists every session Start returned, in order.
 	Started []*Session
+	// Input, when set, makes Caps report Input, and a session started with Options.Input writes it to input.Path(OutPath) on Stop.
+	Input *input.Track
 }
 
 var (
@@ -51,14 +54,16 @@ var (
 	_ recorder.StillGrabber = (*Recorder)(nil)
 )
 
-// Caps returns Capabilities, or CapsMac when it is nil.
+// Caps returns Capabilities, or CapsMac when it is nil, with Input set when Input is.
 func (r *Recorder) Caps() recorder.Caps {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.Capabilities == nil {
-		return CapsMac
+	c := CapsMac
+	if r.Capabilities != nil {
+		c = *r.Capabilities
 	}
-	return *r.Capabilities
+	c.Input = r.Input != nil
+	return c
 }
 
 // Still returns a copy of StillImage, or errors.ErrUnsupported when Caps().Still is false. The fake always has the method, unlike a real recorder without the capability, so a UI that asserts StillGrabber without checking Caps.Still fails here instead of passing.
@@ -123,6 +128,11 @@ func (r *Recorder) Start(ctx context.Context, t recorder.Target, o recorder.Opti
 		return nil, errors.New("recorderfake: audio is not recorded in v1")
 	}
 	s := &Session{Target: t, Options: o, done: make(chan error, 1)}
+	if o.Input && r.Input != nil {
+		tr := *r.Input
+		tr.Events = append([]input.Event(nil), tr.Events...)
+		s.input = &tr
+	}
 	r.Started = append(r.Started, s)
 	return s, nil
 }
@@ -170,6 +180,7 @@ type Session struct {
 	stopErr error
 	done    chan error
 	ended   bool
+	input   *input.Track
 }
 
 var _ recorder.Session = (*Session)(nil)
@@ -221,7 +232,7 @@ func (s *Session) Stats() recorder.Stats {
 	return s.stats
 }
 
-// Stop ends the session and writes Content to Options.OutPath.
+// Stop ends the session and writes Content to Options.OutPath, and the Recorder's Input to its sidecar when the session records input.
 func (s *Session) Stop() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -236,10 +247,15 @@ func (s *Session) Stop() (string, error) {
 	if err := os.WriteFile(s.Options.OutPath, Content, 0o644); err != nil {
 		return "", err
 	}
+	if s.input != nil {
+		if err := input.Save(input.Path(s.Options.OutPath), *s.input); err != nil {
+			return "", err
+		}
+	}
 	return s.Options.OutPath, nil
 }
 
-// Cancel ends the session and removes Options.OutPath if it exists.
+// Cancel ends the session and removes Options.OutPath, and its sidecar when the session records input, if they exist.
 func (s *Session) Cancel() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -247,8 +263,14 @@ func (s *Session) Cancel() error {
 		s.end(nil)
 	}
 	s.state = Canceled
-	if err := os.Remove(s.Options.OutPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	paths := []string{s.Options.OutPath}
+	if s.input != nil {
+		paths = append(paths, input.Path(s.Options.OutPath))
+	}
+	for _, p := range paths {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return nil
 }

@@ -1,6 +1,7 @@
 package output
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/input"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -180,6 +182,39 @@ func TestRemoveMissing(t *testing.T) {
 	}
 	if err := o.Remove(filepath.Join(t.TempDir(), "none.mp4")); err != nil {
 		t.Errorf("Remove of a missing file = %v", err)
+	}
+}
+
+func TestRemoveSidecar(t *testing.T) {
+	dir := t.TempDir()
+	o, err := NewIn(dir, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mp4 := filepath.Join(dir, "rec-1.mp4")
+	gif := filepath.Join(dir, "rec-1.gif")
+	side := input.Path(mp4)
+	for _, p := range []string{mp4, gif, side} {
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := o.Remove(gif); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(side); err != nil {
+		t.Fatalf("removing a GIF took the recording's sidecar: %v", err)
+	}
+	if err := o.Remove(mp4); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{mp4, side} {
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s stayed after Remove: %v", filepath.Base(p), err)
+		}
+	}
+	if err := o.Remove(mp4); err != nil {
+		t.Errorf("Remove of a recording already gone = %v", err)
 	}
 }
 

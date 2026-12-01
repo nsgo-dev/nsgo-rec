@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/input"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
@@ -228,9 +229,20 @@ func (o *Output) ClipboardFile() string {
 	return o.clipped
 }
 
-// Remove deletes the file at path; a missing file is not an error.
+// Remove deletes the file at path and, for an MP4 recording, its pointer sidecar (input.Path); a missing file is not an error.
 func (o *Output) Remove(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return removeSidecar(path)
+}
+
+// removeSidecar deletes the pointer sidecar of the MP4 at path, if there is one. Only an MP4 has one: a GIF export may share its name stem with the recording it came from.
+func removeSidecar(path string) error {
+	if !strings.EqualFold(filepath.Ext(path), ".mp4") {
+		return nil
+	}
+	if err := os.Remove(input.Path(path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return nil
