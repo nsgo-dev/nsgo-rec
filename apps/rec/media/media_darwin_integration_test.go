@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 	"unsafe"
@@ -309,22 +310,20 @@ func TestCFR(t *testing.T) {
 		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 			t.Fatalf("cancelled trim left %d files", len(entries))
 		}
-		// Cancelled while exporting: the export may also win the race, but a cancelled trim leaves nothing behind.
+		// Cancelled right after Trim's up-front check, so the cancel lands while the export is in flight and goes through cancelExport.
 		ctx, cancel = context.WithCancel(context.Background())
-		time.AfterFunc(time.Millisecond, cancel)
-		err := m.Trim(ctx, path, filepath.Join(dir, "cut.mp4"), Range{0, 3 * time.Second})
-		entries, _ := os.ReadDir(dir)
-		switch {
-		case errors.Is(err, context.Canceled):
-			if len(entries) != 0 {
-				t.Fatalf("trim cancelled in flight left %d files", len(entries))
-			}
-		case err == nil:
-			if len(entries) != 1 {
-				t.Fatalf("trim that finished before its cancel left %d files, want 1", len(entries))
-			}
-		default:
-			t.Fatalf("Trim cancelled in flight = %v, want context.Canceled or nil", err)
+		defer cancel()
+		if err := m.Trim(&cancelOnFirstCheck{Context: ctx, cancel: cancel}, path, filepath.Join(dir, "cut.mp4"), Range{0, 3 * time.Second}); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Trim cancelled in flight = %v, want context.Canceled", err)
+		}
+		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+			t.Fatalf("trim cancelled in flight left %d files", len(entries))
+		}
+	})
+	t.Run("frames empty range", func(t *testing.T) {
+		n := 0
+		if err := m.Frames(context.Background(), path, Range{5 * time.Second, 0}, 0, func(Frame) error { n++; return nil }); err != nil || n != 0 {
+			t.Fatalf("Frames past the end = %v after %d frames, want nil after 0", err, n)
 		}
 	})
 	t.Run("trim empty range", func(t *testing.T) {
@@ -385,4 +384,23 @@ func TestMissingFile(t *testing.T) {
 	if err := m.Frames(context.Background(), missing, Range{}, 0, func(Frame) error { return nil }); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Frames = %v, want fs.ErrNotExist", err)
 	}
+	if err := m.Trim(context.Background(), missing, filepath.Join(filepath.Dir(missing), "cut.mp4"), Range{}); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Trim = %v, want fs.ErrNotExist", err)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(missing)); len(entries) != 0 {
+		t.Fatalf("failed trim left %d files", len(entries))
+	}
+}
+
+// cancelOnFirstCheck is a context that is cancelled just after its first Err call returns, which lets a test cancel an operation after its up-front check but before it waits on Done.
+type cancelOnFirstCheck struct {
+	context.Context
+	cancel context.CancelFunc
+	once   sync.Once
+}
+
+func (c *cancelOnFirstCheck) Err() error {
+	err := c.Context.Err()
+	c.once.Do(c.cancel)
+	return err
 }

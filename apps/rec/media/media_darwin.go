@@ -10,7 +10,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"structs"
 	"sync"
 	"time"
 	"unsafe"
@@ -120,12 +119,6 @@ func dict(kv ...objc.ID) objc.ID {
 	return d
 }
 
-// cgAffineTransform is CoreGraphics' CGAffineTransform on 64-bit Apple platforms.
-type cgAffineTransform struct {
-	_                structs.HostLayout
-	A, B, C, D, X, Y float64
-}
-
 // source is an opened file: its asset, its first video track and its duration, all owned by the enclosing autorelease pool.
 type source struct {
 	asset, track objc.ID
@@ -164,13 +157,12 @@ func (avMedia) Probe(path string) (Info, error) {
 		if src, err = open(path); err != nil {
 			return
 		}
+		// The stored size, ignoring preferredTransform, so it matches the frames Frames delivers; ScreenCaptureKit recordings always carry the identity transform.
 		size := objc.Send[objcx.CGSize](src.track, sel("naturalSize"))
-		t := objc.Send[cgAffineTransform](src.track, sel("preferredTransform"))
-		// The size as displayed: preferredTransform rotates or flips the stored frames, swapping width and height for a quarter turn.
 		info = Info{
 			Duration: src.duration,
-			Width:    int(math.Round(math.Abs(t.A*size.W + t.C*size.H))),
-			Height:   int(math.Round(math.Abs(t.B*size.W + t.D*size.H))),
+			Width:    int(math.Round(size.W)),
+			Height:   int(math.Round(size.H)),
 			FPS:      float64(objc.Send[float32](src.track, sel("nominalFrameRate"))),
 		}
 	})
@@ -203,7 +195,20 @@ func (avMedia) Trim(ctx context.Context, in, out string, r Range) error {
 		return err
 	}
 	// Link fails when out appeared meanwhile, where Rename would replace it.
-	if err := os.Link(tmp, out); err != nil {
+	err = os.Link(tmp, out)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, fs.ErrExist):
+		return fmt.Errorf("media: %w", err)
+	}
+	// Volumes without hard links (FAT, exFAT, some SMB shares) refuse Link, so fall back to Rename once out is confirmed absent; unlike Link, this does not guard against out being created between the check and the rename.
+	if _, statErr := os.Lstat(out); statErr == nil {
+		return fmt.Errorf("media: %s: %w", out, fs.ErrExist)
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return fmt.Errorf("media: %w", err)
+	}
+	if err := os.Rename(tmp, out); err != nil {
 		return fmt.Errorf("media: %w", err)
 	}
 	return nil
@@ -340,7 +345,9 @@ func frames(ctx context.Context, path string, r Range, maxW int, fn func(Frame) 
 			continue
 		}
 		if pts >= c.End {
+			// Stop decoding past the range; a cancelled reader reports Cancelled, not Failed, so the status check below still passes.
 			cf.release(sb)
+			reader.Send(sel("cancelReading"))
 			break
 		}
 		if pts <= c.Start {
