@@ -37,13 +37,15 @@ func (w *SettingsWindow) Open() {
 // prefsEditor changes the Controller's settings one field at a time.
 type prefsEditor struct{ c *Controller }
 
-// update applies change to the current settings and stores them, reporting a failure to store.
-func (p prefsEditor) update(change func(s *settings.Settings)) {
+// update applies change to the current settings and stores them, reporting a failure to store to the user and returning it.
+func (p prefsEditor) update(change func(s *settings.Settings)) error {
 	s := p.c.prefs.GetUntracked()
 	change(&s)
-	if err := p.c.SetSettings(s); err != nil {
+	err := p.c.SetSettings(s)
+	if err != nil {
 		p.c.ShowError(err)
 	}
+	return err
 }
 
 // settingsView is every setting, in a recording section and a saving section.
@@ -157,7 +159,13 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 			}
 			d := dirs[0]
 			old := c.prefs.GetUntracked().SaveDirToken
-			p.update(func(s *settings.Settings) { s.SaveDir, s.SaveDirToken = d.Path, d.Token })
+			// The old grant goes only once the settings no longer name it; when they could not be stored, the new grant is the one let go.
+			if p.update(func(s *settings.Settings) { s.SaveDir, s.SaveDirToken = d.Path, d.Token }) != nil {
+				if d.Token != old {
+					release(d.Token)
+				}
+				return
+			}
 			if old != d.Token {
 				release(old)
 			}
@@ -165,8 +173,9 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 	}
 	reset := func() {
 		old := c.prefs.GetUntracked().SaveDirToken
-		p.update(func(s *settings.Settings) { s.SaveDir, s.SaveDirToken = "", "" })
-		release(old)
+		if p.update(func(s *settings.Settings) { s.SaveDir, s.SaveDirToken = "", "" }) == nil {
+			release(old)
+		}
 	}
 	return core.View{Class: "flex-row items-center gap-2", Children: []core.Node{
 		core.Show{When: func() bool { return c.Settings().SaveDir != "" }, Then: func(*core.Scope) core.Node {

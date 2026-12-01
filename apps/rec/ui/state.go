@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/media"
@@ -83,12 +84,12 @@ type GIFEncoder func(ctx context.Context, m media.Media, master string, r media.
 type Output interface {
 	// TempPath returns a new path, not yet existing, in the app's cache directory, ending in ext (".mp4" or ".gif"); its directory exists.
 	TempPath(ext string) (string, error)
-	// Save moves src into the save directory s names (s.SaveDir, or ~/Movies/Rec) under a new name for its format, such as "Recording 2026-12-01 at 10.39.27.mp4", reveals it in Finder and calls done with its path.
-	Save(cx *core.Scope, src string, s settings.Settings, done func(path string, err error))
-	// SaveAs asks the user where to save src with the system's dialog, moves it there and calls done with its path; done gets "" and nil when the user cancels, and src stays.
-	SaveAs(cx *core.Scope, src string, done func(path string, err error))
-	// Copy puts the file at path on the clipboard, keeping a copy of its own so that path may be removed once done is called.
-	Copy(cx *core.Scope, path string, done func(error))
+	// Save moves src into the save directory s names (s.SaveDir, or ~/Movies/Rec) under a new name for the recording's time made and its format, such as "Recording 2026-12-01 at 10.39.27.mp4", reveals it in Finder and calls done with its path. token is the save directory's refreshed grant, which replaces s.SaveDirToken, or "" when it did not change.
+	Save(cx *core.Scope, src string, made time.Time, s settings.Settings, done func(path, token string, err error))
+	// SaveAs asks the user where to save src with the system's dialog, suggesting the name Save would give it, moves it there and calls done with its path; done gets "" and nil when the user cancels, and src stays.
+	SaveAs(cx *core.Scope, src string, made time.Time, done func(path string, err error))
+	// Copy puts the file at path on the clipboard, named for the recording's time made, keeping a copy of its own so that path may be removed once done is called.
+	Copy(cx *core.Scope, path string, made time.Time, done func(error))
 	// Remove deletes the file at path; a missing file is not an error.
 	Remove(path string) error
 }
@@ -127,6 +128,8 @@ type Controller struct {
 
 	cx   *core.Scope
 	deps Deps
+	// ctx is the app scope's context, which exports and starts get; see after for why not the caller's.
+	ctx context.Context
 
 	state      *core.Signal[State]
 	kind       *core.Signal[recorder.TargetKind]
@@ -150,7 +153,7 @@ type Controller struct {
 
 // NewController returns an idle Controller living in cx, normally the app's scope, with the settings stored in cx's storage.
 func NewController(cx *core.Scope, deps Deps) *Controller {
-	return &Controller{
+	c := &Controller{
 		cx:         cx,
 		deps:       deps,
 		state:      core.NewSignal(cx, StateIdle),
@@ -164,6 +167,14 @@ func NewController(cx *core.Scope, deps Deps) *Controller {
 		errMsg:     core.NewSignal(cx, ""),
 		prefs:      core.NewSignalFunc(cx, settings.Load(cx), settings.Settings.Equal),
 	}
+	cx.Run(func() { c.ctx = cx.Context() })
+	return c
+}
+
+// after runs fn on the graph goroutine after d, under the Controller's scope. Scope.AfterFunc and Scope.Context belong to the owner running when they are called, and the Controller's methods are called from views' handlers, whose owners go as those views rebuild, often because of the very state change the method makes; Run gives the timer to the Controller's scope instead.
+func (c *Controller) after(d time.Duration, fn func()) (stop func() bool) {
+	c.cx.Run(func() { stop = c.cx.AfterFunc(d, fn) })
+	return stop
 }
 
 // ---- Getters; each subscribes the computation reading it ----
@@ -310,16 +321,9 @@ func (c *Controller) countdown() {
 			c.StartRecording()
 			return
 		}
-		c.stopTimer = c.cx.AfterFunc(time.Second, tick)
+		c.stopTimer = c.after(time.Second, tick)
 	}
-	c.stopTimer = c.cx.AfterFunc(time.Second, tick)
-}
-
-// context returns the app's context for work c starts on other goroutines. Scope.Context is the context of the owner running, such as a panel's handler whose panel closes as recording starts, so it is read under c.cx.
-func (c *Controller) context() context.Context {
-	var ctx context.Context
-	c.cx.Run(func() { ctx = c.cx.Context() })
-	return ctx
+	c.stopTimer = c.after(time.Second, tick)
 }
 
 // StartRecording starts recording the selected target now, skipping what is left of the countdown.
@@ -340,7 +344,7 @@ func (c *Controller) StartRecording() {
 	gen := c.gen
 	c.state.Set(StateStarting)
 	t, opts := c.target.GetUntracked(), c.prefs.GetUntracked().Options(out)
-	rec, ctx := c.deps.Recorder, c.context()
+	rec, ctx := c.deps.Recorder, c.ctx
 	go func() {
 		sess, err := rec.Start(ctx, t, opts)
 		c.cx.Post(func() { c.started(gen, sess, err) })
@@ -371,7 +375,7 @@ func (c *Controller) started(gen int, sess recorder.Session, err error) {
 
 // poll reads sess's stats every pollInterval while it runs.
 func (c *Controller) poll(sess recorder.Session) {
-	c.stopPoll = c.cx.AfterFunc(pollInterval, func() {
+	c.stopPoll = c.after(pollInterval, func() {
 		if c.session != sess {
 			return
 		}
@@ -513,7 +517,7 @@ func (c *Controller) Discard() {
 		return
 	}
 	c.discarding.Set(true)
-	c.stopDiscard = c.cx.AfterFunc(UndoWindow, c.finishDiscard)
+	c.stopDiscard = c.after(UndoWindow, c.finishDiscard)
 }
 
 // Undo brings back the recording Discard threw away.
@@ -541,17 +545,31 @@ func (c *Controller) finishDiscard() {
 
 // Save exports e and saves it to the save directory, revealing it in Finder, then closes the editor.
 func (c *Controller) Save(e Export) {
-	c.export(e, func(path string, done func()) {
-		c.deps.Output.Save(c.cx, path, c.prefs.GetUntracked(), func(saved string, err error) {
+	c.export(e, func(path string, made time.Time, done func()) {
+		s := c.prefs.GetUntracked()
+		c.deps.Output.Save(c.cx, path, made, s, func(saved, token string, err error) {
+			c.refreshToken(s.SaveDirToken, token)
 			c.saved(path, saved, err, done)
 		})
 	})
 }
 
+// refreshToken stores token, the save directory's refreshed grant, in place of old, unless the user chose another directory meanwhile.
+func (c *Controller) refreshToken(old, token string) {
+	s := c.prefs.GetUntracked()
+	if token == "" || s.SaveDirToken != old {
+		return
+	}
+	s.SaveDirToken = token
+	if err := c.SetSettings(s); err != nil {
+		c.ShowError(err)
+	}
+}
+
 // SaveAs exports e and saves it where the user picks, then closes the editor; when the user cancels, the editor stays.
 func (c *Controller) SaveAs(e Export) {
-	c.export(e, func(path string, done func()) {
-		c.deps.Output.SaveAs(c.cx, path, func(saved string, err error) {
+	c.export(e, func(path string, made time.Time, done func()) {
+		c.deps.Output.SaveAs(c.cx, path, made, func(saved string, err error) {
 			c.saved(path, saved, err, done)
 		})
 	})
@@ -559,8 +577,8 @@ func (c *Controller) SaveAs(e Export) {
 
 // Copy exports e and puts the file on the clipboard; the editor stays.
 func (c *Controller) Copy(e Export) {
-	c.export(e, func(path string, done func()) {
-		c.deps.Output.Copy(c.cx, path, func(err error) {
+	c.export(e, func(path string, made time.Time, done func()) {
+		c.deps.Output.Copy(c.cx, path, made, func(err error) {
 			done()
 			c.removeExport(path)
 			if err != nil {
@@ -621,15 +639,15 @@ func (c *Controller) abandonExport() {
 	c.progress.Set(0)
 }
 
-// export renders e from the master on a goroutine, then hands the file to then on the graph goroutine, in StateExporting; then calls done once it has finished with the file, which goes back to StateEditing unless then left the editor.
-func (c *Controller) export(e Export, then func(path string, done func())) {
+// export renders e from the master on a goroutine, then hands the file and the recording's time (the master's modification time, which the editor's drag link is named for too) to then on the graph goroutine, in StateExporting; then calls done once it has finished with the file, which goes back to StateEditing unless then left the editor.
+func (c *Controller) export(e Export, then func(path string, made time.Time, done func())) {
 	if c.state.GetUntracked() != StateEditing || c.discarding.GetUntracked() {
 		return
 	}
 	c.gen++
 	gen := c.gen
 	master := c.master.GetUntracked()
-	ctx, cancel := context.WithCancel(c.context())
+	ctx, cancel := context.WithCancel(c.ctx)
 	c.cancelExport = cancel
 	c.progress.Set(0)
 	c.state.Set(StateExporting)
@@ -642,6 +660,10 @@ func (c *Controller) export(e Export, then func(path string, done func())) {
 	}
 	go func() {
 		path, err := c.render(ctx, master, e, progress)
+		made := time.Now()
+		if st, err := os.Stat(master); err == nil {
+			made = st.ModTime()
+		}
 		c.cx.Post(func() {
 			cancel()
 			if c.gen != gen || c.state.GetUntracked() != StateExporting {
@@ -658,7 +680,7 @@ func (c *Controller) export(e Export, then func(path string, done func())) {
 				return
 			}
 			c.progress.Set(1)
-			then(path, func() {
+			then(path, made, func() {
 				if c.gen == gen && c.state.GetUntracked() == StateExporting {
 					c.state.Set(StateEditing)
 					c.progress.Set(0)

@@ -337,6 +337,40 @@ func TestSaveWholeMP4MovesMaster(t *testing.T) {
 	h.expectViews("close editor")
 }
 
+func TestCountdownOutlivesTheCallersOwner(t *testing.T) {
+	h := newHarness(t, 3)
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.expectState(StateSelecting)
+	// The overlay's handler selects, then the overlay rebuilds for the countdown: the handler's owner goes.
+	h.do(func() {
+		owner := h.c.cx.Child()
+		owner.Run(func() { h.c.Select(region) })
+		owner.Dispose()
+	})
+	h.expectState(StateCountdown)
+	h.app.Advance(3 * time.Second)
+	h.waitState(StateRecording)
+}
+
+func TestSaveStoresARefreshedDirectoryGrant(t *testing.T) {
+	h := newHarness(t, 0)
+	h.do(func() {
+		s := h.c.prefs.GetUntracked()
+		s.SaveDirToken = "old"
+		if err := h.c.SetSettings(s); err != nil {
+			t.Error(err)
+		}
+	})
+	h.out.RefreshedToken = "new"
+	h.edit()
+	h.do(func() { h.c.Save(Export{Format: settings.FormatMP4}) })
+	h.waitState(StateIdle)
+	s := h.c.prefs.GetUntracked()
+	if s.SaveDirToken != "new" || len(s.Recent) != 1 {
+		t.Fatalf("token %q and recent %q after saving, want the new token and the saved file", s.SaveDirToken, s.Recent)
+	}
+}
+
 func TestSaveTrimmedMP4(t *testing.T) {
 	h := newHarness(t, 0)
 	master := h.edit()

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo/core"
@@ -20,6 +21,8 @@ type Output struct {
 	SaveAsPath string
 	// Err, when set, fails Save, SaveAs and Copy.
 	Err error
+	// RefreshedToken, when set, is what Save reports as the save directory's refreshed grant.
+	RefreshedToken string
 
 	mu      sync.Mutex
 	n       int
@@ -44,10 +47,10 @@ func (o *Output) TempPath(ext string) (string, error) {
 	return filepath.Join(dir, fmt.Sprintf("tmp-%d%s", n, ext)), nil
 }
 
-// Save moves src to Dir/saved/Recording N.ext, or into s.SaveDir when set.
-func (o *Output) Save(cx *core.Scope, src string, s settings.Settings, done func(string, error)) {
+// Save moves src to Dir/saved/Recording N.ext, or into s.SaveDir when set, and reports RefreshedToken.
+func (o *Output) Save(cx *core.Scope, src string, made time.Time, s settings.Settings, done func(path, token string, err error)) {
 	if o.Err != nil {
-		done("", o.Err)
+		done("", o.RefreshedToken, o.Err)
 		return
 	}
 	dir := s.SaveDir
@@ -58,11 +61,12 @@ func (o *Output) Save(cx *core.Scope, src string, s settings.Settings, done func
 	o.n++
 	dst := filepath.Join(dir, fmt.Sprintf("Recording %d%s", o.n, filepath.Ext(src)))
 	o.mu.Unlock()
-	done(o.move(src, dst))
+	path, err := o.move(src, dst)
+	done(path, o.RefreshedToken, err)
 }
 
 // SaveAs moves src to SaveAsPath, or reports a cancel when it is "".
-func (o *Output) SaveAs(cx *core.Scope, src string, done func(string, error)) {
+func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, done func(string, error)) {
 	if o.Err != nil {
 		done("", o.Err)
 		return
@@ -88,7 +92,7 @@ func (o *Output) move(src, dst string) (string, error) {
 }
 
 // Copy records path as copied to the clipboard; the file must exist.
-func (o *Output) Copy(cx *core.Scope, path string, done func(error)) {
+func (o *Output) Copy(cx *core.Scope, path string, made time.Time, done func(error)) {
 	if o.Err != nil {
 		done(o.Err)
 		return

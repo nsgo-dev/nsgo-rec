@@ -17,6 +17,9 @@ func TestMain(m *testing.M) { nsgotest.Main(m) }
 
 var at = time.Date(2026, 12, 1, 10, 39, 27, 0, time.Local)
 
+// made is the recording's time the tests pass, earlier than the clock's at, so that the names show which one they use.
+var made = at.Add(-time.Hour)
+
 func TestFileName(t *testing.T) {
 	if got, want := FileName(at, ".mp4"), "Recording 2026-12-01 at 10.39.27.mp4"; got != want {
 		t.Errorf("FileName = %q, want %q", got, want)
@@ -97,6 +100,24 @@ func TestMoveNewSkipsAGap(t *testing.T) {
 	}
 	if read(t, filepath.Join(dir, name)) != "first" || read(t, filepath.Join(dir, Numbered(name, 2))) != "second" {
 		t.Error("an existing file was replaced")
+	}
+}
+
+func TestMoveNewSucceedsWhenTheSourceStays(t *testing.T) {
+	src, dir := t.TempDir(), t.TempDir()
+	p := filepath.Join(src, "rec.mp4")
+	write(t, p, "movie")
+	// A source directory without write permission lets the file be linked but not deleted.
+	if err := os.Chmod(src, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(src, 0o755) })
+	path, err := moveNew(p, dir, FileName(at, ".mp4"))
+	if err != nil {
+		t.Fatalf("moveNew reported %v once the file was saved", err)
+	}
+	if read(t, path) != "movie" {
+		t.Errorf("%s does not hold the recording", path)
 	}
 }
 
@@ -197,9 +218,9 @@ func TestSaveMovesAndReveals(t *testing.T) {
 		src := temp(t, o, ".mp4", content)
 		var got string
 		app.Post(func() {
-			o.Save(cx, src, s, func(path string, err error) {
-				if err != nil {
-					t.Error(err)
+			o.Save(cx, src, made, s, func(path, token string, err error) {
+				if err != nil || token != "" {
+					t.Error(token, err)
 				}
 				got = path
 			})
@@ -213,7 +234,7 @@ func TestSaveMovesAndReveals(t *testing.T) {
 		}
 		paths = append(paths, got)
 	}
-	want := []string{filepath.Join(dir, FileName(at, ".mp4")), filepath.Join(dir, Numbered(FileName(at, ".mp4"), 2))}
+	want := []string{filepath.Join(dir, FileName(made, ".mp4")), filepath.Join(dir, Numbered(FileName(made, ".mp4"), 2))}
 	if !slices.Equal(paths, want) {
 		t.Errorf("saved %q, want %q", paths, want)
 	}
@@ -228,19 +249,30 @@ func TestSaveUsesTheDirectoryToken(t *testing.T) {
 	app.PersistedDirectories = map[string]core.Directory{"tok": {Name: "Granted", Path: granted, Token: "tok"}}
 	s := settings.Defaults()
 	s.SaveDir, s.SaveDirToken = filepath.Join(t.TempDir(), "stale"), "tok"
-	src := temp(t, o, ".gif", "gif")
-	var got string
-	app.Post(func() {
-		o.Save(cx, src, s, func(path string, err error) {
-			if err != nil {
-				t.Error(err)
-			}
-			got = path
+	save := func() (path, token string) {
+		t.Helper()
+		src := temp(t, o, ".gif", "gif")
+		done := false
+		app.Post(func() {
+			o.Save(cx, src, made, s, func(p, tok string, err error) {
+				if err != nil {
+					t.Error(err)
+				}
+				path, token, done = p, tok, true
+			})
 		})
-	})
-	app.WaitUntil(5*time.Second, func() bool { return got != "" })
-	if want := filepath.Join(granted, FileName(at, ".gif")); got != want {
-		t.Errorf("saved %q, want %q", got, want)
+		app.WaitUntil(5*time.Second, func() bool { return done })
+		return path, token
+	}
+	got, token := save()
+	if want := filepath.Join(granted, FileName(made, ".gif")); got != want || token != "" {
+		t.Errorf("saved %q with token %q, want %q and no new token", got, token, want)
+	}
+
+	// A stale bookmark reopens with a new grant, which Save hands back to be stored.
+	app.PersistedDirectories["tok"] = core.Directory{Name: "Granted", Path: granted, Token: "tok2"}
+	if got, token := save(); filepath.Dir(got) != granted || token != "tok2" {
+		t.Errorf("saved %q with token %q, want in %s with token tok2", got, token, granted)
 	}
 }
 
@@ -248,7 +280,7 @@ func TestSaveAs(t *testing.T) {
 	app, cx, o := start(t)
 	dst := filepath.Join(t.TempDir(), "Mine.mp4")
 	app.SaveFile = func(r nsgotest.FileSave) string {
-		if r.Name != FileName(at, ".mp4") {
+		if r.Name != FileName(made, ".mp4") {
 			t.Errorf("suggested %q", r.Name)
 		}
 		return dst
@@ -257,7 +289,7 @@ func TestSaveAs(t *testing.T) {
 	var got string
 	done := false
 	app.Post(func() {
-		o.SaveAs(cx, src, func(path string, err error) {
+		o.SaveAs(cx, src, made, func(path string, err error) {
 			if err != nil {
 				t.Error(err)
 			}
@@ -277,7 +309,7 @@ func TestSaveAs(t *testing.T) {
 	src = temp(t, o, ".mp4", "again")
 	done = false
 	app.Post(func() {
-		o.SaveAs(cx, src, func(path string, err error) {
+		o.SaveAs(cx, src, made, func(path string, err error) {
 			if path != "" || err != nil {
 				t.Errorf("cancel gave %q, %v", path, err)
 			}
@@ -295,7 +327,7 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 	src := temp(t, o, ".gif", "GIF89a")
 	done := false
 	app.Post(func() {
-		o.Copy(cx, src, func(err error) {
+		o.Copy(cx, src, made, func(err error) {
 			if err != nil {
 				t.Error(err)
 			}
@@ -307,7 +339,7 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	clip := o.ClipboardFile()
-	if filepath.Base(clip) != FileName(at, ".gif") || read(t, clip) != "GIF89a" {
+	if filepath.Base(clip) != FileName(made, ".gif") || read(t, clip) != "GIF89a" {
 		t.Fatalf("clipboard file %q", clip)
 	}
 	if len(app.ClipboardItems) != 1 {
@@ -334,7 +366,7 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 	// The next copy replaces the clipboard's file; an MP4 goes as a file alone.
 	src = temp(t, o, ".mp4", "movie")
 	done = false
-	app.Post(func() { o.Copy(cx, src, func(error) { done = true }) })
+	app.Post(func() { o.Copy(cx, src, made, func(error) { done = true }) })
 	app.WaitUntil(5*time.Second, func() bool { return done })
 	if _, err := os.Stat(clip); !os.IsNotExist(err) {
 		t.Errorf("the previous clipboard file stayed: %v", err)

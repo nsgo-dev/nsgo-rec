@@ -17,25 +17,33 @@ import (
 
 // EditorWindow opens the editor, the window that shows a stopped recording to trim and save. app.go sets Views.OpenEditor to Open and Views.CloseEditor to Close.
 type EditorWindow struct {
-	cx *core.Scope
-	c  *Controller
-	w  *core.Window
+	cx   *core.Scope
+	c    *Controller
+	w    *core.Window
+	path string
 }
 
 // NewEditorWindow returns the editor of c's recordings, opening its windows in cx, the app's scope.
 func NewEditorWindow(cx *core.Scope, c *Controller) *EditorWindow { return &EditorWindow{cx: cx, c: c} }
 
-// Open shows the recording at path in a new editor window, closing one still open. Closing the window tells the Controller (EditorClosed).
+// Open shows the recording at path in the editor. An editor still open on that recording comes to the front as it is, keeping its trim, format and any export running; one open on another recording is closed first. Closing the window tells the Controller (EditorClosed).
 func (e *EditorWindow) Open(path string) {
+	if !e.w.Closed() && e.path == path {
+		e.w.Focus()
+		return
+	}
 	e.Close()
-	w := desktop.OpenWindow(e.cx, desktop.WindowOptions{
-		Title: "Rec", Width: 760, Height: 560,
-		Constraints: core.WindowConstraints{MinWidth: 560, MinHeight: 420},
-		// The editor is not part of what a later recording of the screen should show; the capture filter leaves out the whole app, this also keeps it out of other apps' captures and screenshots.
-		ExcludeFromCapture: true,
-	}, func(cx *core.Scope) core.Node { return editor(cx, e.c, path) })
-	w.OnClosing(e.cx, func(*core.WindowClosing) { e.c.EditorClosed() })
-	e.w = w
+	// Run makes the app's scope the owner of the window's closing hook: Window.OnClosing ties a hook to the owner running when it is added, and Open may be called from a view's handler, such as the tray's, whose owner goes as that view rebuilds.
+	e.cx.Run(func() {
+		w := desktop.OpenWindow(e.cx, desktop.WindowOptions{
+			Title: "Rec", Width: 760, Height: 560,
+			Constraints: core.WindowConstraints{MinWidth: 560, MinHeight: 420},
+			// The editor is not part of what a later recording of the screen should show; the capture filter leaves out the whole app, this also keeps it out of other apps' captures and screenshots.
+			ExcludeFromCapture: true,
+		}, func(cx *core.Scope) core.Node { return editor(cx, e.c, path) })
+		w.OnClosing(e.cx, func(*core.WindowClosing) { e.c.EditorClosed() })
+		e.w, e.path = w, path
+	})
 }
 
 // Close closes the editor window, if one is open.
@@ -117,19 +125,14 @@ func editor(cx *core.Scope, c *Controller, path string) core.Node {
 	}}
 }
 
-// load reads the recording's properties and size on a goroutine, then sets the trim to the whole recording and makes the drag link.
+// load reads the recording's properties and size on a goroutine, then sets the trim to the whole recording and makes the drag link. The link is made in the posted function, which does not run once the editor has closed, so that a closed editor leaves no link behind.
 func (e *editState) load(cx *core.Scope) {
 	m, path := e.c.deps.Media, e.path
 	go func() {
 		info, err := m.Probe(path)
-		var size int64
-		var link string
+		var st os.FileInfo
 		if err == nil {
-			var st os.FileInfo
-			if st, err = os.Stat(path); err == nil {
-				size = st.Size()
-				link = dragLink(path, st.ModTime())
-			}
+			st, err = os.Stat(path)
 		}
 		cx.Post(func() {
 			if err != nil {
@@ -137,14 +140,14 @@ func (e *editState) load(cx *core.Scope) {
 				return
 			}
 			e.info.Set(info)
-			e.size.Set(size)
+			e.size.Set(st.Size())
 			e.rng.Set(media.Range{End: info.Duration})
-			e.link.Set(link)
+			e.link.Set(dragLink(path, st.ModTime()))
 		})
 	}()
 }
 
-// dragLink hard-links the recording at path into the drag directory beside it under the name Save would give it, and returns the link, or "" when the file system cannot link.
+// dragLink hard-links the recording at path into the drag directory beside it under the name Save gives it (FileName of the recording's time, its modification time), and returns the link, or "" when the file system cannot link.
 func dragLink(path string, made time.Time) string {
 	dir := filepath.Join(filepath.Dir(path), output.DragDir)
 	if os.MkdirAll(dir, 0o755) != nil {
@@ -163,30 +166,24 @@ func (e *editState) export() Export {
 	return Export{Format: e.format.Get(), Range: e.rng.Get(), GIFFPS: e.gifFPS.Get(), GIFScale: e.scale.Get()}
 }
 
-func (e *editState) save() {
-	x := e.exportNow()
-	e.act(func() { e.c.Save(x) })
-}
+func (e *editState) save() { e.c.Save(e.exportNow()) }
 
-func (e *editState) saveAs() {
-	x := e.exportNow()
-	e.act(func() { e.c.SaveAs(x) })
-}
+func (e *editState) saveAs() { e.c.SaveAs(e.exportNow()) }
 
 // copy exports to the clipboard and remembers the export, so that the copy's file can be shown and dragged once it is made.
 func (e *editState) copy() {
-	x := e.exportNow()
-	if e.c.state.GetUntracked() != StateEditing || e.c.discarding.GetUntracked() {
+	f, ok := e.c.deps.Output.(clipboardFiler)
+	if !ok {
+		e.c.Copy(e.exportNow())
 		return
 	}
-	if f, ok := e.c.deps.Output.(clipboardFiler); ok {
-		e.copying, e.copyFrom = &x, f.ClipboardFile()
+	x, from := e.exportNow(), f.ClipboardFile()
+	e.c.Copy(x)
+	// Copy starts an export only from the editing state; anything else leaves no copy to wait for.
+	if e.c.state.GetUntracked() == StateExporting {
+		e.copying, e.copyFrom = &x, from
 	}
-	e.act(func() { e.c.Copy(x) })
 }
-
-// act runs an export action of the Controller under the Controller's own scope. Scope.Context, which the Controller gives an export, is the context of the owner running when it is called; called from a press or a key here, that would be the bottom row's, which the export's own state change rebuilds and so cancels.
-func (e *editState) act(fn func()) { e.c.cx.Post(fn) }
 
 // exportNow is export read without subscribing the computation running it, for key handlers and presses.
 func (e *editState) exportNow() Export {

@@ -90,40 +90,48 @@ func (o *Output) TempPath(ext string) (string, error) {
 	}
 }
 
-// Save moves src into the save directory under a new name for now (FileName), reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else ~/Movies/Rec; it is created when missing.
-func (o *Output) Save(cx *core.Scope, src string, s settings.Settings, done func(path string, err error)) {
-	o.saveDir(cx, s, func(dir string, err error) {
+// Save moves src into the save directory under a new name for the recording's time made (FileName), reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else ~/Movies/Rec; it is created when missing. done's token is the grant OpenDirectory refreshed, as for a stale bookmark, which the caller stores in place of s.SaveDirToken; "" when it did not change.
+func (o *Output) Save(cx *core.Scope, src string, made time.Time, s settings.Settings, done func(path, token string, err error)) {
+	o.saveDir(cx, s, func(dir, token string, err error) {
 		if err != nil {
-			done("", err)
+			done("", token, err)
 			return
 		}
-		name := FileName(o.now(), filepath.Ext(src))
+		name := FileName(made, filepath.Ext(src))
 		go func() {
 			path, err := moveNew(src, dir, name)
 			cx.Post(func() {
 				if err == nil {
 					desktop.RevealFile(cx, path, func(error) {})
 				}
-				done(path, err)
+				done(path, token, err)
 			})
 		}()
 	})
 }
 
-// saveDir calls done with the directory s saves to, on cx's graph goroutine.
-func (o *Output) saveDir(cx *core.Scope, s settings.Settings, done func(string, error)) {
-	if s.SaveDirToken != "" {
-		cx.OpenDirectory(s.SaveDirToken, func(dir core.Directory, err error) {
-			if err == nil && dir.Path != "" {
-				done(dir.Path, nil)
-				return
-			}
-			// A platform without persisted folder grants, or a grant the user revoked: the plain path still works for an app outside the sandbox.
-			done(o.plainDir(cx, s))
-		})
+// saveDir calls done with the directory s saves to, and the refreshed grant to it when OpenDirectory gave a new one, on cx's graph goroutine.
+func (o *Output) saveDir(cx *core.Scope, s settings.Settings, done func(dir, token string, err error)) {
+	plain := func() {
+		dir, err := o.plainDir(cx, s)
+		done(dir, "", err)
+	}
+	if s.SaveDirToken == "" {
+		plain()
 		return
 	}
-	done(o.plainDir(cx, s))
+	cx.OpenDirectory(s.SaveDirToken, func(dir core.Directory, err error) {
+		if err != nil || dir.Path == "" {
+			// A platform without persisted folder grants, or a grant the user revoked: the plain path still works for an app outside the sandbox.
+			plain()
+			return
+		}
+		token := dir.Token
+		if token == s.SaveDirToken {
+			token = ""
+		}
+		done(dir.Path, token, nil)
+	})
 }
 
 // plainDir is s.SaveDir, or ~/Movies/Rec when it is empty.
@@ -143,9 +151,9 @@ func DefaultDir(cx *core.Scope) (string, error) {
 	return filepath.Join(movies, AppName), nil
 }
 
-// SaveAs asks where to save src with the system's save dialog, suggesting a new name for now, writes it there, deletes src and calls done with the path; done gets "" and nil when the user cancels, and src stays.
-func (o *Output) SaveAs(cx *core.Scope, src string, done func(path string, err error)) {
-	opts := core.SaveOptions{Name: FileName(o.now(), filepath.Ext(src)), Path: src}
+// SaveAs asks where to save src with the system's save dialog, suggesting the name for the recording's time made, writes it there, deletes src and calls done with the path; done gets "" and nil when the user cancels, and src stays.
+func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, done func(path string, err error)) {
+	opts := core.SaveOptions{Name: FileName(made, filepath.Ext(src)), Path: src}
 	if dir, err := DefaultDir(cx); err == nil {
 		if _, err := os.Stat(dir); err == nil {
 			opts.Start = dir
@@ -158,15 +166,17 @@ func (o *Output) SaveAs(cx *core.Scope, src string, done func(path string, err e
 		case !saved:
 			done("", nil)
 		default:
-			done(path, o.Remove(src))
+			// The file is saved; a cache file left behind is the stale cleanup's to delete, and reporting it would have the user save again.
+			o.Remove(src)
+			done(path, nil)
 		}
 	})
 }
 
-// Copy puts the file at path on the clipboard as a file, and a GIF under MaxClipboardGIF as GIF data too. The clipboard gets a copy of its own under a readable name in the cache, replacing the one copied before, so path may be removed once done is called.
-func (o *Output) Copy(cx *core.Scope, path string, done func(error)) {
+// Copy puts the file at path on the clipboard as a file, and a GIF under MaxClipboardGIF as GIF data too. The clipboard gets a copy of its own in the cache, named for the recording's time made and replacing the one copied before, so path may be removed once done is called.
+func (o *Output) Copy(cx *core.Scope, path string, made time.Time, done func(error)) {
 	go func() {
-		dst, data, err := o.clip(path)
+		dst, data, err := o.clip(path, made)
 		cx.Post(func() {
 			if err != nil {
 				done(err)
@@ -182,7 +192,7 @@ func (o *Output) Copy(cx *core.Scope, path string, done func(error)) {
 }
 
 // clip makes the clipboard's copy of path and returns it, with the GIF's bytes when it is a GIF small enough to paste as an image.
-func (o *Output) clip(path string) (string, []byte, error) {
+func (o *Output) clip(path string, made time.Time) (string, []byte, error) {
 	dir := o.clipboard()
 	if err := os.RemoveAll(dir); err != nil {
 		return "", nil, err
@@ -190,7 +200,7 @@ func (o *Output) clip(path string) (string, []byte, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", nil, err
 	}
-	dst := filepath.Join(dir, FileName(o.now(), filepath.Ext(path)))
+	dst := filepath.Join(dir, FileName(made, filepath.Ext(path)))
 	if err := linkOrCopy(path, dst); err != nil {
 		return "", nil, err
 	}
@@ -237,7 +247,7 @@ func Numbered(name string, n int) string {
 	return fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), n, ext)
 }
 
-// moveNew moves src into dir, created when missing, under name, or Numbered(name, n) for the first n free, and returns the new path. It never replaces a file: on one volume it hard-links and then deletes src; across volumes it copies beside the destination first, so the name appears only once the file is complete.
+// moveNew moves src into dir, created when missing, under name, or Numbered(name, n) for the first n free, and returns the new path. It never replaces a file: on one volume it hard-links and then deletes src; across volumes it copies beside the destination first, so the name appears only once the file is complete. Once the new name exists the move has succeeded: a src that cannot be deleted then is left for the cache's stale cleanup, not reported, as an error would have the user save a second copy.
 func moveNew(src, dir, name string) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -254,17 +264,19 @@ func moveNew(src, dir, name string) (string, error) {
 		os.Remove(tmp)
 		return "", err
 	}
-	return path, os.Remove(src)
+	os.Remove(src)
+	return path, nil
 }
 
-// claim gives src, on dir's volume, the first free name of name in dir and deletes src's old name: by hard link, which fails rather than replace a file, or, on a file system without hard links, by a rename once the name is free.
+// claim gives src, on dir's volume, the first free name of name in dir and deletes src's old name: by hard link, which fails rather than replace a file, or, on a file system without hard links, by a rename once the name is free. A failure to delete the old name after a link is not an error; see moveNew.
 func claim(src, dir, name string) (string, error) {
 	for n := 1; ; n++ {
 		dst := filepath.Join(dir, Numbered(name, n))
 		err := os.Link(src, dst)
 		switch {
 		case err == nil:
-			return dst, os.Remove(src)
+			os.Remove(src)
+			return dst, nil
 		case errors.Is(err, fs.ErrExist):
 			continue
 		case errors.Is(err, syscall.EXDEV):

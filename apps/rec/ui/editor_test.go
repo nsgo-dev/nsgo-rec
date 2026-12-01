@@ -30,6 +30,7 @@ type gifCall struct {
 type editorHarness struct {
 	t      *testing.T
 	app    *nsgotest.App
+	root   *core.Scope
 	c      *Controller
 	rec    *recorderfake.Recorder
 	med    *mediafake.Media
@@ -53,6 +54,7 @@ func newEditorHarness(t *testing.T, s settings.Settings) *editorHarness {
 		return os.WriteFile(out, []byte("GIF89a"), 0o644)
 	}
 	h.app = nsgotest.StartApp(t, func(app *core.Scope) {
+		h.root = app
 		h.c = NewController(app, Deps{Recorder: h.rec, Media: h.med, Output: h.out, GIF: gif})
 		ed := NewEditorWindow(app, h.c)
 		h.c.Views = Views{OpenEditor: ed.Open, CloseEditor: ed.Close, OpenSettings: NewSettingsWindow(app, h.c, nil).Open}
@@ -63,6 +65,12 @@ func newEditorHarness(t *testing.T, s settings.Settings) *editorHarness {
 // open opens the editor on a new recording and waits for it to read the recording.
 func (h *editorHarness) open() *nsgotest.Surface {
 	h.t.Helper()
+	return h.openWith(func(p string) { h.c.OpenEditor(p) })
+}
+
+// openWith makes a new recording, has open open it in the editor on the graph goroutine, and waits for the editor to read it.
+func (h *editorHarness) openWith(open func(path string)) *nsgotest.Surface {
+	h.t.Helper()
 	p, err := h.out.TempPath(".mp4")
 	if err != nil {
 		h.t.Fatal(err)
@@ -71,7 +79,7 @@ func (h *editorHarness) open() *nsgotest.Surface {
 		h.t.Fatal(err)
 	}
 	h.master = p
-	h.app.Post(func() { h.c.OpenEditor(p) })
+	h.app.Post(func() { open(p) })
 	h.app.Settle()
 	s := h.app.Surface("id:editor")
 	s.WaitFor("text:0:00.0 – 0:10.0", wait)
@@ -296,4 +304,42 @@ func TestEditorShowsAndDragsACopiedGIF(t *testing.T) {
 	s.Press("id:gif-fps")
 	s.Press("text:10 fps")
 	s.WaitForGone("text:6 bytes", wait)
+}
+
+func TestEditorReopenKeepsTheEdit(t *testing.T) {
+	h := newEditorHarness(t, defaults())
+	s := h.open()
+	s.Focus("id:trim-end")
+	s.Key("shift+left")
+	s.WaitFor("text:0:00.0 – 0:09.0", wait)
+	s.Press("id:format-gif")
+	s.WaitFor("id:gif-fps", wait)
+
+	// The tray brings the editor of the same recording back as it is.
+	h.app.Post(func() { h.c.Views.OpenEditor(h.master) })
+	h.app.Settle()
+	if n := len(h.app.Surfaces()); n != 1 {
+		t.Fatalf("%d editor windows, want 1", n)
+	}
+	s = h.app.Surface("id:editor")
+	if got := s.Find("id:range").Text; got != "0:00.0 – 0:09.0" {
+		t.Errorf("range after reopening = %q, want the trim kept", got)
+	}
+	if !s.Exists("id:gif-fps") {
+		t.Error("the GIF format was not kept")
+	}
+}
+
+func TestEditorOpenedFromAViewStillReportsItsClose(t *testing.T) {
+	h := newEditorHarness(t, defaults())
+	// A view's handler opens the editor, then the view rebuilds: its owner goes.
+	s := h.openWith(func(p string) {
+		owner := h.root.Child()
+		owner.Run(func() { h.c.OpenEditor(p) })
+		owner.Dispose()
+	})
+	if !s.Close() {
+		t.Fatal("the editor did not close")
+	}
+	h.waitState(StateIdle)
 }
