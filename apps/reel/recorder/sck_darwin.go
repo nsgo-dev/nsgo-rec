@@ -92,7 +92,10 @@ func loadSCK() error {
 	outputDelegateClass, err = objcx.RegisterClass("RecOutputDelegate", []string{"SCRecordingOutputDelegate"}, []objc.MethodDef{
 		{Cmd: objcx.Sel("recordingOutputDidStartRecording:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if s := sessionOf(self); s != nil {
-				s.startOnce.Do(func() { close(s.started) })
+				s.startOnce.Do(func() {
+					s.startedAt()
+					close(s.started)
+				})
 			}
 		}},
 		{Cmd: objcx.Sel("recordingOutput:didFailWithError:"), Fn: func(self objc.ID, _ objc.SEL, _, nsErr objc.ID) {

@@ -555,6 +555,8 @@ func (c *Controller) StartRecording() {
 	gen := c.gen
 	c.state.Set(StateStarting)
 	t, opts := c.target.GetUntracked(), c.prefs.GetUntracked().Options(out)
+	// The pointer sidecar needs no permission and costs little, so every recording records it where the recorder can.
+	opts.Input = c.deps.Recorder.Caps().Input
 	c.recFPS = opts.FPS
 	// The start gets its own context, which Cancel cancels: a system picker Start opened goes away with the start instead of waiting for the user's choice. It bounds only the start, so ending it once Start returns leaves the session running.
 	ctx, cancel := context.WithCancel(c.ctx)
@@ -614,6 +616,13 @@ func (c *Controller) ended(sess recorder.Session, err error) {
 	c.dropSession()
 	go sess.Cancel()
 	c.fail(err)
+}
+
+// MarkZoom records a zoom mark at the pointer in the running recording's sidecar, for the zoom-marker shortcut; at any other time it does nothing.
+func (c *Controller) MarkZoom() {
+	if c.state.GetUntracked() == StateRecording && c.session != nil {
+		c.session.Mark()
+	}
 }
 
 // Stop ends the running recording and opens it in the editor.

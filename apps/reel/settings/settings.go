@@ -58,6 +58,8 @@ type SavedRegion struct {
 type Settings struct {
 	// HotKey starts a selection and stops a recording, in NSGo's key syntax ("mod+shift+6"); "" registers none.
 	HotKey string `json:"hotKey"`
+	// ZoomMarkKey marks a zoom on the pointer while recording, in the same syntax; it is registered only while a recording runs, and "" registers none.
+	ZoomMarkKey string `json:"zoomMarkKey"`
 	// Countdown is the seconds counted down before recording starts: 0, 3 or 5.
 	Countdown int `json:"countdown"`
 	// LastCountdown is the countdown in seconds before it was turned off, which turning it on again restores; 0 when it was never turned off.
@@ -93,15 +95,16 @@ type Settings struct {
 // Defaults returns the settings of a new install.
 func Defaults() Settings {
 	return Settings{
-		HotKey:     "alt+shift+r",
-		Countdown:  3,
-		Format:     FormatMP4,
-		FPS:        60,
-		GIFFPS:     15,
-		GIFScale:   50,
-		ShowCursor: true,
-		ShowClicks: false,
-		Codec:      recorder.CodecH264,
+		HotKey:      "alt+shift+r",
+		ZoomMarkKey: "alt+shift+z",
+		Countdown:   3,
+		Format:      FormatMP4,
+		FPS:         60,
+		GIFFPS:      15,
+		GIFScale:    50,
+		ShowCursor:  true,
+		ShowClicks:  false,
+		Codec:       recorder.CodecH264,
 	}
 }
 
@@ -182,7 +185,7 @@ func (s Settings) Equal(o Settings) bool {
 	if (s.LastRegion == nil) != (o.LastRegion == nil) || s.LastRegion != nil && *s.LastRegion != *o.LastRegion {
 		return false
 	}
-	return slices.Equal(s.Recent, o.Recent) && s.HotKey == o.HotKey && s.Countdown == o.Countdown && s.LastCountdown == o.LastCountdown && s.Format == o.Format &&
+	return slices.Equal(s.Recent, o.Recent) && s.HotKey == o.HotKey && s.ZoomMarkKey == o.ZoomMarkKey && s.Countdown == o.Countdown && s.LastCountdown == o.LastCountdown && s.Format == o.Format &&
 		s.FPS == o.FPS && s.GIFFPS == o.GIFFPS && s.GIFScale == o.GIFScale && s.ShowCursor == o.ShowCursor &&
 		s.ShowClicks == o.ShowClicks && s.Codec == o.Codec && s.SaveDir == o.SaveDir && s.SaveDirToken == o.SaveDirToken &&
 		s.Mode == o.Mode && s.Aspect == o.Aspect && s.OnboardingDone == o.OnboardingDone
