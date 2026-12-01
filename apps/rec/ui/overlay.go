@@ -84,7 +84,9 @@ func (o *Overlay) Open(kind recorder.TargetKind) {
 		o.c.ShowError(errors.New("There is no display to record."))
 		return
 	}
-	s := o.app.Child()
+	// The session belongs to the app, whoever runs Open, so that Close alone ends it and what it runs.
+	var s *core.Scope
+	o.app.Run(func() { s = o.app.Child() })
 	o.s, o.kind, o.displays = s, kind, displays
 	o.choice = core.NewSignal(s, pick{})
 	o.hover = core.NewSignal(s, pick{})
@@ -103,13 +105,15 @@ func (o *Overlay) Open(kind recorder.TargetKind) {
 	}
 	o.loadWindows()
 	// The panels follow the Controller: the selection panels while selecting and counting down, the border while recording.
-	s.Effect(func() {
-		switch o.c.State() {
-		case StateSelecting, StateCountdown:
-			s.Untrack(o.showPanels)
-		case StateStarting, StateRecording, StateStopping:
-			s.Untrack(o.showBorder)
-		}
+	s.Run(func() {
+		s.Effect(func() {
+			switch o.c.State() {
+			case StateSelecting, StateCountdown:
+				s.Untrack(o.showPanels)
+			case StateStarting, StateRecording, StateStopping:
+				s.Untrack(o.showBorder)
+			}
+		})
 	})
 }
 

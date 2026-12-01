@@ -15,10 +15,16 @@ type HotKey struct {
 
 // RegisterHotKey registers the settings' shortcut for c under app, and registers it again whenever the settings change it; an empty shortcut registers none. When another app holds the shortcut, c shows an error saying so once per shortcut, and State reports desktop.HotKeyTaken for the settings window to show.
 func RegisterHotKey(app *core.Scope, c *Controller) *HotKey {
-	h := &HotKey{
-		key: core.NewMemo(app, func() string { return c.Settings().HotKey }),
-		reg: core.NewSignal[*desktop.HotKey](app, nil),
-	}
+	h := &HotKey{}
+	// The app owns the registration and its effects, whoever calls this.
+	app.Run(func() { h.register(app, c) })
+	return h
+}
+
+// register sets h up under the current owner.
+func (h *HotKey) register(app *core.Scope, c *Controller) {
+	h.key = core.NewMemo(app, func() string { return c.Settings().HotKey })
+	h.reg = core.NewSignal[*desktop.HotKey](app, nil)
 	// Each run owns the registration it makes, so a new key disposes the old one before registering itself.
 	app.Effect(func() {
 		key := h.key.Get()
@@ -37,7 +43,6 @@ func RegisterHotKey(app *core.Scope, c *Controller) *HotKey {
 		reported = key
 		c.ShowError(fmt.Errorf("Another app uses %s. Choose another shortcut in Settings.", ShortcutLabel(key)))
 	})
-	return h
 }
 
 // Key returns the shortcut registered, in NSGo's key syntax, "" for none; it subscribes the computation reading it.

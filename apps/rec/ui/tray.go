@@ -29,7 +29,7 @@ func NewTray(app *core.Scope, c *Controller) *desktop.Tray {
 		OnClick: func() { trayClick(c) },
 		Menu:    func() []desktop.MenuItem { return TrayMenu(app, c) },
 	})
-	app.Effect(func() { tr.SetTitle(trayTitle(c)) })
+	app.Run(func() { app.Effect(func() { tr.SetTitle(trayTitle(c)) }) })
 	return tr
 }
 

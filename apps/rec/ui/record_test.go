@@ -377,3 +377,23 @@ func TestHoldAspect(t *testing.T) {
 		}
 	}
 }
+
+func TestOverlayClosesWithEachSelection(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	for range 2 {
+		u.selectKind(recorder.TargetRegion)
+		u.panel("1").Key("escape")
+	}
+	u.selectKind(recorder.TargetDisplay)
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != len(testDisplays) {
+		t.Fatalf("%d panels on the third selection", n)
+	}
+	u.panel("1").Key("space")
+	u.panel("1").Key("enter")
+	u.recorded()
+	u.do(u.c.Stop)
+	u.waitState(StateEditing)
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
+		t.Fatalf("%d panels in the editor", n)
+	}
+}
