@@ -1,4 +1,4 @@
-// Rec's mark, drawn from apps/rec/ui/brand/mark.svg: an ink ring around the red recording dot.
+// Reel's mark, drawn from apps/reel/ui/brand/mark.svg: an ink ring around the red recording dot.
 export function Mark({ size = 26, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false" className={className}>

@@ -11,7 +11,7 @@ export function pageHead(lang: Lang) {
       { title: t.title },
       { name: 'description', content: t.description },
       { property: 'og:type', content: 'website' },
-      { property: 'og:site_name', content: 'Rec' },
+      { property: 'og:site_name', content: 'Reel' },
       { property: 'og:title', content: t.title },
       { property: 'og:description', content: t.description },
       { property: 'og:url', content: url },

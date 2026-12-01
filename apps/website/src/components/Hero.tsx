@@ -56,7 +56,7 @@ const AVATAR_COLORS = [
   ['#C7D2FE', '#312E81'],
 ] as const
 
-// A made-up dashboard standing in for whatever the viewer records, with Rec's real recording frame and floating bar over it.
+// A made-up dashboard standing in for whatever the viewer records, with Reel's real recording frame and floating bar over it.
 function ProductShot({ t }: { t: Dict }) {
   const m = t.hero.mock
   const corner = 'absolute h-5 w-5 border-rec'
@@ -167,7 +167,7 @@ function ProductShot({ t }: { t: Dict }) {
           </div>
         </div>
 
-        {/* Rec's recording frame: a dashed line with solid red corners around what is recorded. */}
+        {/* Reel's recording frame: a dashed line with solid red corners around what is recorded. */}
         <div className="absolute top-[56px] right-3 bottom-3 left-3 min-[761px]:left-[calc(19%+12px)]" style={{ animation: 'fadein .6s 1.3s both' }}>
           <div className="absolute inset-0 rounded-[3px] border-[1.5px] border-dashed border-rec-soft shadow-[0_0_0_9999px_rgba(15,23,42,0.18)]" />
           <span className={`${corner} top-0 left-0 border-t-[3px] border-l-[3px]`} />
@@ -175,11 +175,11 @@ function ProductShot({ t }: { t: Dict }) {
           <span className={`${corner} bottom-0 left-0 border-b-[3px] border-l-[3px]`} />
           <span className={`${corner} right-0 bottom-0 border-r-[3px] border-b-[3px]`} />
         </div>
-        {/* Click highlight and pointer, as Rec draws them when "Show clicks" is on. */}
+        {/* Click highlight and pointer, as Reel draws them when "Show clicks" is on. */}
         <span className="absolute top-[52%] left-[56%] h-[46px] w-[46px] rounded-full border-2 border-[#EAB308] bg-[rgba(250,204,21,0.35)]" style={{ animation: 'ripple 6s 2s ease-out infinite both' }} />
         <CursorIcon className="absolute top-[84%] left-[34%] drop-shadow-[0_2px_3px_rgba(0,0,0,0.3)]" style={{ animation: 'cur 6s 2s ease-in-out infinite both' }} />
       </div>
-      {/* The real floating recording bar, captured from Rec. */}
+      {/* The real floating recording bar, captured from Reel. */}
       <img
         src="/shots/hud-bar-bottom.png"
         alt={t.hero.hudAlt}
@@ -206,7 +206,7 @@ export function Hero({ t }: { t: Dict }) {
 
   const p = t.hero.platforms
   return (
-    <section id="top" ref={ref} aria-label="Rec" className="relative overflow-hidden px-4 pt-[clamp(56px,7vw,96px)] pb-[clamp(104px,10vw,140px)] sm:px-6">
+    <section id="top" ref={ref} aria-label="Reel" className="relative overflow-hidden px-4 pt-[clamp(56px,7vw,96px)] pb-[clamp(104px,10vw,140px)] sm:px-6">
       <HeroBackground paused={!onScreen} />
       <div className="relative mx-auto flex max-w-[1248px] flex-col items-center text-center">
         <a

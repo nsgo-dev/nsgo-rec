@@ -25,7 +25,7 @@ export function Footer({ t, lang }: { t: Dict; lang: Lang }) {
           <div className="flex flex-[1_1_260px] flex-col gap-3.5">
             <span className="flex items-center gap-2.5 text-lg font-extrabold text-ink">
               <Mark />
-              Rec
+              Reel
             </span>
             <span className="max-w-[22em] text-sm leading-[1.7] text-muted">{f.tagline}</span>
             <a href="#download" className="btn flex h-10 items-center gap-2 self-start rounded-[20px] bg-soft px-4 text-sm font-bold text-accent no-underline">

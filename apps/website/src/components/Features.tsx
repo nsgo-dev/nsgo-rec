@@ -87,7 +87,7 @@ function MiniScreen({ withBar }: { withBar: boolean }) {
         <path d="M0 50 C 30 44, 50 30, 80 34 S 130 8, 160 10 S 190 20, 200 16" fill="none" stroke="#0B5E73" strokeWidth="2.5" />
       </svg>
       {withBar && (
-        // Rec's floating bar in miniature: grip, red dot, time, stop, restart, discard.
+        // Reel's floating bar in miniature: grip, red dot, time, stop, restart, discard.
         <div className="absolute bottom-[7%] left-1/2 flex h-6 -translate-x-1/2 items-center gap-[5px] rounded-xl bg-white px-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.18)] outline-2 outline-offset-2 outline-accent">
           <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-rec" />
           <span className="font-mono text-[9px] font-semibold text-mock-ink">01:24</span>

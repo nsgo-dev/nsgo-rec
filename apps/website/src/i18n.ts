@@ -1,7 +1,7 @@
 export type Lang = 'en' | 'zh'
 
-export const SITE_URL = 'https://rec.nsgo.dev'
-export const REPO_URL = 'https://github.com/nsgo-dev/nsgo-rec'
+export const SITE_URL = 'https://reel.nsgo.dev'
+export const REPO_URL = 'https://github.com/nsgo-dev/nsgo-reel'
 export const RELEASES_URL = `${REPO_URL}/releases`
 export const NSGO_URL = 'https://github.com/nsgo-dev/nsgo'
 export const ZOOM_ISSUE_URL = `${REPO_URL}/issues/3`
@@ -95,11 +95,11 @@ export interface Dict {
 
 const en: Dict = {
   meta: {
-    title: 'Rec — a lightweight screen recorder for macOS',
+    title: 'Reel — a lightweight screen recorder for macOS',
     description: 'Record a region, a window or the whole screen to MP4 or GIF, trim it and save it. Free and open source, built with NSGo.',
-    ogImageAlt: 'Rec: screen recording, made light',
+    ogImageAlt: 'Reel: screen recording, made light',
   },
-  nav: { aria: 'Main', features: 'Features', how: 'How it works', download: 'Download', faq: 'FAQ', cta: 'Download free', langLabel: '简体中文', langName: 'Switch to Simplified Chinese', home: 'Rec home' },
+  nav: { aria: 'Main', features: 'Features', how: 'How it works', download: 'Download', faq: 'FAQ', cta: 'Download free', langLabel: '简体中文', langName: 'Switch to Simplified Chinese', home: 'Reel home' },
   hero: {
     badgeTag: 'Open source',
     badge: 'Free under Apache-2.0, on GitHub',
@@ -109,7 +109,7 @@ const en: Dict = {
     primary: 'Download for Mac',
     secondary: 'View on GitHub',
     platforms: { mac: 'macOS 15+ · Apple silicon', windows: 'Windows', linux: 'Linux', soon: 'coming soon' },
-    hudAlt: "Rec's floating recording bar with the elapsed time, Stop, Restart and Discard",
+    hudAlt: "Reel's floating recording bar with the elapsed time, Stop, Restart and Discard",
     mock: {
       url: 'app.orbit.example/analytics',
       app: 'Orbit',
@@ -142,9 +142,9 @@ const en: Dict = {
     eyebrow: 'Features',
     title: 'Recording, as simple as it should be',
     shortcut: { title: 'One shortcut', body: '⌥⇧R from anywhere; change it in Settings', start: 'Start recording' },
-    clean: { title: 'Only you see the controls', body: "Rec's bar, frame and panels stay out of the video", yours: 'What you see', theirs: 'What they get' },
-    trim: { title: 'Trim, then MP4 or GIF', body: 'Drag the handles, pick a format, save to ~/Movies/Rec', alt: "Rec's processing panel with the preview, the trim timeline, MP4 and GIF, and Save" },
-    panel: { title: 'A quick panel in the menu bar', body: 'Screen, window or region, and your last three recordings', alt: "Rec's quick panel with Start Recording, the Screen, Window and Region modes and recent recordings" },
+    clean: { title: 'Only you see the controls', body: "Reel's bar, frame and panels stay out of the video", yours: 'What you see', theirs: 'What they get' },
+    trim: { title: 'Trim, then MP4 or GIF', body: 'Drag the handles, pick a format, save to ~/Movies/Reel', alt: "Reel's processing panel with the preview, the trim timeline, MP4 and GIF, and Save" },
+    panel: { title: 'A quick panel in the menu bar', body: 'Screen, window or region, and your last three recordings', alt: "Reel's quick panel with Start Recording, the Screen, Window and Region modes and recent recordings" },
     soon: { label: 'Coming soon', zoom: 'Auto-zoom on clicks and zoom markers', issue: 'Issue #3', windows: 'Windows', linux: 'Linux' },
   },
   how: {
@@ -152,7 +152,7 @@ const en: Dict = {
     title: 'Three steps',
     select: { title: 'Select', body: 'A region, a window or the whole screen, locked to 16:9, 9:16, 1:1 or 4:3 if you like', free: 'Free', record: 'Record' },
     countdown: { title: 'Count down', body: 'A 3 or 5 second countdown; restart or discard from the floating bar', startNow: 'Start now', space: 'Space', cancel: 'Cancel' },
-    save: { title: 'Trim and save', body: 'Cut the start and end, then save an MP4 or a GIF', name: 'Region Recording 18:40', save: 'Save', toast: 'Saved to Rec' },
+    save: { title: 'Trim and save', body: 'Cut the start and end, then save an MP4 or a GIF', name: 'Region Recording 18:40', save: 'Save', toast: 'Saved to Reel' },
   },
   scenes: {
     eyebrow: 'Use cases',
@@ -164,33 +164,33 @@ const en: Dict = {
   },
   download: {
     eyebrow: 'Download',
-    title: 'Get Rec for your Mac',
+    title: 'Get Reel for your Mac',
     tabsAria: 'Choose a platform',
     mac: {
       tab: 'macOS',
-      title: 'Rec for Mac',
+      title: 'Reel for Mac',
       cta: 'Download for Mac',
-      ctaVersion: 'Download Rec {version}',
+      ctaVersion: 'Download Reel {version}',
       releases: 'Go to GitHub Releases',
       noRelease: 'No release yet: build it from source, or watch the repository for the first one.',
       meta: 'macOS 15 or later · Apple silicon · Apache-2.0',
       source: 'Build from source',
     },
-    soon: { windows: 'Windows', linux: 'Linux', title: 'Rec for {platform}', badge: 'Coming soon', meta: 'The recorder sits behind interfaces so each platform can get its own backend.', cta: 'Follow on GitHub' },
+    soon: { windows: 'Windows', linux: 'Linux', title: 'Reel for {platform}', badge: 'Coming soon', meta: 'The recorder sits behind interfaces so each platform can get its own backend.', cta: 'Follow on GitHub' },
   },
   faq: {
     eyebrow: 'FAQ',
     title: 'Questions',
     items: [
-      ['Where do my recordings go?', 'Save puts them in ~/Movies/Rec, or a folder you choose in Settings, and shows the file in Finder. Nothing is uploaded anywhere.'],
-      ['Does the recording bar end up in the video?', "No. The floating bar, the countdown, the selection overlay and Rec's panels are left out of what is recorded."],
-      ['Which Macs does Rec run on?', 'macOS 15 or later on Apple silicon. Windows and Linux are planned.'],
-      ['Why does it ask for the Screen Recording permission?', 'macOS needs it to capture the screen. The onboarding on first launch opens System Settings, waits for the switch and restarts Rec when macOS requires it.'],
+      ['Where do my recordings go?', 'Save puts them in ~/Movies/Reel, or a folder you choose in Settings, and shows the file in Finder. Nothing is uploaded anywhere.'],
+      ['Does the recording bar end up in the video?', "No. The floating bar, the countdown, the selection overlay and Reel's panels are left out of what is recorded."],
+      ['Which Macs does Reel run on?', 'macOS 15 or later on Apple silicon. Windows and Linux are planned.'],
+      ['Why does it ask for the Screen Recording permission?', 'macOS needs it to capture the screen. The onboarding on first launch opens System Settings, waits for the switch and restarts Reel when macOS requires it.'],
       ['What can I export?', 'MP4 in H.264, or HEVC where the Mac has it, at 30 or 60 fps; or a GIF at 10, 15 or 24 fps and 25 to 100% of the size.'],
-      ['Is it free?', 'Yes. Rec is open source under the Apache-2.0 license and built with NSGo; the code is on GitHub.'],
+      ['Is it free?', 'Yes. Reel is open source under the Apache-2.0 license and built with NSGo; the code is on GitHub.'],
     ],
   },
-  cta: { title: 'Next time, just record it', sub: 'Free and open source. One shortcut to start.', button: 'Download Rec', saved: 'Saved to Rec', gif: '15 fps · 50%' },
+  cta: { title: 'Next time, just record it', sub: 'Free and open source. One shortcut to start.', button: 'Download Reel', saved: 'Saved to Reel', gif: '15 fps · 50%' },
   footer: {
     tagline: 'A lightweight screen recorder for macOS, built with NSGo.',
     product: 'Product',
@@ -201,19 +201,19 @@ const en: Dict = {
     source: 'Source code',
     license: 'Apache-2.0 license',
     nsgo: 'NSGo',
-    copyright: '© 2026 The Rec authors',
+    copyright: '© 2026 The Reel authors',
     builtWith: 'Built with NSGo',
   },
-  notFound: { title: 'Page not found', body: 'There is nothing at this address.', back: 'Back to Rec' },
+  notFound: { title: 'Page not found', body: 'There is nothing at this address.', back: 'Back to Reel' },
 }
 
 const zh: Dict = {
   meta: {
-    title: 'Rec — 轻量的 macOS 录屏工具',
+    title: 'Reel — 轻量的 macOS 录屏工具',
     description: '录制区域、窗口或整个屏幕，裁剪后保存为 MP4 或 GIF。免费开源，基于 NSGo 构建。',
-    ogImageAlt: 'Rec：录屏，从未如此轻松',
+    ogImageAlt: 'Reel：录屏，从未如此轻松',
   },
-  nav: { aria: '主导航', features: '功能', how: '怎么用', download: '下载', faq: '常见问题', cta: '免费下载', langLabel: 'English', langName: '切换到英文', home: 'Rec 首页' },
+  nav: { aria: '主导航', features: '功能', how: '怎么用', download: '下载', faq: '常见问题', cta: '免费下载', langLabel: 'English', langName: '切换到英文', home: 'Reel 首页' },
   hero: {
     badgeTag: '开源',
     badge: 'Apache-2.0 免费开源，代码在 GitHub',
@@ -223,7 +223,7 @@ const zh: Dict = {
     primary: '下载 macOS 版',
     secondary: '在 GitHub 查看',
     platforms: { mac: 'macOS 15+ · Apple 芯片', windows: 'Windows', linux: 'Linux', soon: '即将推出' },
-    hudAlt: 'Rec 的悬浮录制条：已录时长、停止、重录和丢弃',
+    hudAlt: 'Reel 的悬浮录制条：已录时长、停止、重录和丢弃',
     mock: {
       url: 'app.orbit.example/analytics',
       app: 'Orbit',
@@ -256,9 +256,9 @@ const zh: Dict = {
     eyebrow: '功能',
     title: '录屏，本该这么简单',
     shortcut: { title: '一键开录', body: '⌥⇧R，在哪都能录；可在设置里改', start: '开始录制' },
-    clean: { title: '控制条只有你看得见', body: 'Rec 的控制条、边框和面板都不会被录进去', yours: '你看到的', theirs: '录出来的' },
-    trim: { title: '裁剪后存 MP4 或 GIF', body: '拖动手柄裁掉首尾，选好格式，存到 ~/Movies/Rec', alt: 'Rec 的处理面板：预览、裁剪时间轴、MP4 与 GIF 以及保存按钮' },
-    panel: { title: '菜单栏快捷面板', body: '屏幕、窗口或区域，还有最近三段录制', alt: 'Rec 的快捷面板：开始录制、屏幕/窗口/区域模式和最近的录制' },
+    clean: { title: '控制条只有你看得见', body: 'Reel 的控制条、边框和面板都不会被录进去', yours: '你看到的', theirs: '录出来的' },
+    trim: { title: '裁剪后存 MP4 或 GIF', body: '拖动手柄裁掉首尾，选好格式，存到 ~/Movies/Reel', alt: 'Reel 的处理面板：预览、裁剪时间轴、MP4 与 GIF 以及保存按钮' },
+    panel: { title: '菜单栏快捷面板', body: '屏幕、窗口或区域，还有最近三段录制', alt: 'Reel 的快捷面板：开始录制、屏幕/窗口/区域模式和最近的录制' },
     soon: { label: '即将推出', zoom: '点击自动放大与放大标记', issue: 'Issue #3', windows: 'Windows', linux: 'Linux' },
   },
   how: {
@@ -266,7 +266,7 @@ const zh: Dict = {
     title: '三步搞定',
     select: { title: '框选', body: '区域、窗口或整个屏幕，可锁定 16:9、9:16、1:1 或 4:3', free: '自由', record: '录制' },
     countdown: { title: '倒数开录', body: '3 或 5 秒倒数；悬浮条上随时重录或丢弃', startNow: '立即开始', space: '空格', cancel: '取消' },
-    save: { title: '裁剪保存', body: '裁掉首尾，存成 MP4 或 GIF', name: '区域录制 18:40', save: '保存', toast: '已保存到 Rec' },
+    save: { title: '裁剪保存', body: '裁掉首尾，存成 MP4 或 GIF', name: '区域录制 18:40', save: '保存', toast: '已保存到 Reel' },
   },
   scenes: {
     eyebrow: '场景',
@@ -282,29 +282,29 @@ const zh: Dict = {
     tabsAria: '选择平台',
     mac: {
       tab: 'macOS',
-      title: 'Rec for Mac',
+      title: 'Reel for Mac',
       cta: '下载 macOS 版',
-      ctaVersion: '下载 Rec {version}',
+      ctaVersion: '下载 Reel {version}',
       releases: '前往 GitHub Releases',
       noRelease: '还没有发布版本：可以从源码构建，或关注仓库等待首个版本。',
       meta: 'macOS 15 及以上 · Apple 芯片 · Apache-2.0',
       source: '从源码构建',
     },
-    soon: { windows: 'Windows', linux: 'Linux', title: 'Rec for {platform}', badge: '即将推出', meta: '录制功能都在接口之后，各平台可以接入自己的实现。', cta: '在 GitHub 关注' },
+    soon: { windows: 'Windows', linux: 'Linux', title: 'Reel for {platform}', badge: '即将推出', meta: '录制功能都在接口之后，各平台可以接入自己的实现。', cta: '在 GitHub 关注' },
   },
   faq: {
     eyebrow: 'FAQ',
     title: '常见问题',
     items: [
-      ['录的视频存在哪？', '保存时存到 ~/Movies/Rec（也可以在设置里换文件夹），并在访达中显示。不会上传到任何地方。'],
-      ['悬浮控制条会被录进去吗？', '不会。悬浮条、倒计时、框选遮罩和 Rec 的面板都不会出现在录制画面里。'],
+      ['录的视频存在哪？', '保存时存到 ~/Movies/Reel（也可以在设置里换文件夹），并在访达中显示。不会上传到任何地方。'],
+      ['悬浮控制条会被录进去吗？', '不会。悬浮条、倒计时、框选遮罩和 Reel 的面板都不会出现在录制画面里。'],
       ['支持哪些 Mac？', 'macOS 15 及以上、Apple 芯片的 Mac。Windows 和 Linux 在计划中。'],
-      ['为什么要屏幕录制权限？', 'macOS 录屏必须有这个权限。首次启动的引导会打开系统设置、等你打开开关，并在 macOS 需要时自动重启 Rec。'],
+      ['为什么要屏幕录制权限？', 'macOS 录屏必须有这个权限。首次启动的引导会打开系统设置、等你打开开关，并在 macOS 需要时自动重启 Reel。'],
       ['能导出什么格式？', 'MP4（H.264，Mac 支持时也可选 HEVC），30 或 60 fps；或者 GIF，10、15 或 24 fps，尺寸 25% 到 100%。'],
-      ['收费吗？', '免费。Rec 以 Apache-2.0 协议开源，基于 NSGo 构建，代码在 GitHub。'],
+      ['收费吗？', '免费。Reel 以 Apache-2.0 协议开源，基于 NSGo 构建，代码在 GitHub。'],
     ],
   },
-  cta: { title: '下一次，直接录给对方看', sub: '免费开源，一个快捷键就开录', button: '免费下载 Rec', saved: '已保存到 Rec', gif: '15 fps · 50%' },
+  cta: { title: '下一次，直接录给对方看', sub: '免费开源，一个快捷键就开录', button: '免费下载 Reel', saved: '已保存到 Reel', gif: '15 fps · 50%' },
   footer: {
     tagline: '轻量的 macOS 录屏工具，基于 NSGo 构建。',
     product: '产品',
@@ -315,10 +315,10 @@ const zh: Dict = {
     source: '源代码',
     license: 'Apache-2.0 协议',
     nsgo: 'NSGo',
-    copyright: '© 2026 Rec 作者',
+    copyright: '© 2026 Reel 作者',
     builtWith: '基于 NSGo 构建',
   },
-  notFound: { title: '页面不存在', body: '这个地址什么也没有。', back: '回到 Rec' },
+  notFound: { title: '页面不存在', body: '这个地址什么也没有。', back: '回到 Reel' },
 }
 
 export const DICTS: Record<Lang, Dict> = { en, zh }

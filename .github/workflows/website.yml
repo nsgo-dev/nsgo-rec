@@ -1,6 +1,6 @@
 name: Website
 
-# Builds apps/website (TanStack Start, prerendered to static HTML) for every pull request that touches it, and publishes it to GitHub Pages at rec.nsgo.dev from main.
+# Builds apps/website (TanStack Start, prerendered to static HTML) for every pull request that touches it, and publishes it to GitHub Pages at reel.nsgo.dev from main.
 
 on:
   push:

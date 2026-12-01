@@ -59,7 +59,7 @@ function BugStage({ t }: { t: Dict }) {
         </span>
         <div className="min-w-0">
           <div className="truncate text-[11px] font-bold text-mock-ink">{b.file}</div>
-          <div className="text-[10px] text-mock-muted">00:48 · Rec</div>
+          <div className="text-[10px] text-mock-muted">00:48 · Reel</div>
         </div>
       </div>
       <div className="flex items-center gap-1.5 text-[10px] text-mock-muted">

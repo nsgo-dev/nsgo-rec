@@ -1,10 +1,10 @@
-# Rec
+# Reel
 
 [English](README.md) | **简体中文**
 
 用 [NSGo](https://github.com/nsgo-dev/nsgo) 写的轻量录屏工具：选一块区域、一个窗口或整个屏幕，录制、裁剪，存成 MP4 或 GIF。
 
-官网：[rec.nsgo.dev](https://rec.nsgo.dev)
+官网：[reel.nsgo.dev](https://reel.nsgo.dev)
 
 它介于 macOS 截屏工具栏和 OBS 之间：前者只能存 `.mov`，存到哪儿也不好找；后者是为直播做的。先做 macOS，Windows 和 Linux 随后。
 
@@ -14,13 +14,13 @@
 - 常驻菜单栏：点一下打开快捷面板，开始录制屏幕、窗口或区域，面板里列出最近三次录制，可以在访达中显示或复制。图标上显示倒计时和已录时长。
 - 选区域时可以选宽高比（自由、16:9、9:16、1:1、4:3），可以移动、调整大小，也可以点要录的窗口；顶部的提示条告诉你怎么操作，并提供“取消”。
 - 录制时有一条浮动控制条，显示时长，可以停止、重新开始或丢弃录制（可撤销）；它能收成一个小胶囊，也能拖到屏幕顶部。
-- 停止后打开处理面板：给录制起名，裁掉开头和结尾，存成 MP4，或者存成 GIF（10、15、24 fps，原尺寸的 100%、75%、50%、25%）。“存储”把文件放进 `~/Movies/Rec`（或你选的文件夹）并在访达中显示，重名时加上“ 2”“ 3”；也可以“存储为”、复制文件，或者把文件拖出去。
+- 停止后打开处理面板：给录制起名，裁掉开头和结尾，存成 MP4，或者存成 GIF（10、15、24 fps，原尺寸的 100%、75%、50%、25%）。“存储”把文件放进 `~/Movies/Reel`（或你选的文件夹）并在访达中显示，重名时加上“ 2”“ 3”；也可以“存储为”、复制文件，或者把文件拖出去。
 - 记住上一次的区域和录制模式。
 
 ## 系统要求
 
 - macOS 15 或更新版本，Apple 芯片。
-- 屏幕录制权限。第一次启动时的引导会带你去系统设置；macOS 要在 Rec 重启后才让权限生效，引导也会替你重启。
+- 屏幕录制权限。第一次启动时的引导会带你去系统设置；macOS 要在 Reel 重启后才让权限生效，引导也会替你重启。
 
 ## 快捷键
 
@@ -39,15 +39,15 @@
 
 ## 构建与运行
 
-需要 macOS 上的 Go 1.27.4 或更新版本。所有命令都在 `apps/rec` 里运行。
+需要 macOS 上的 Go 1.27.4 或更新版本。所有命令都在 `apps/reel` 里运行。
 
 ```sh
-cd apps/rec
-go tool nsgo build .   # 生成 dist/Rec-<版本>-macos_arm64/Rec.app
+cd apps/reel
+go tool nsgo build .   # 生成 dist/Reel-<版本>-macos_arm64/Reel.app
 go tool nsgo test ./...
 ```
 
-要录制就打开构建出来的 `Rec.app`：ScreenCaptureKit 只列出从应用包启动的应用，所以 `go tool nsgo dev .` 能运行界面，但录不了屏。macOS 按应用的签名记屏幕录制权限，默认的临时签名每次构建都要重新授权，所以开发录制功能时，请在 `nsgo.yaml` 里把 `sign.identity` 设成 Apple Development 证书。
+要录制就打开构建出来的 `Reel.app`：ScreenCaptureKit 只列出从应用包启动的应用，所以 `go tool nsgo dev .` 能运行界面，但录不了屏。macOS 按应用的签名记屏幕录制权限，默认的临时签名每次构建都要重新授权，所以开发录制功能时，请在 `nsgo.yaml` 里把 `sign.identity` 设成 Apple Development 证书。
 
 录制真实屏幕的测试需要显示器，并且终端要有屏幕录制权限：
 
@@ -57,7 +57,7 @@ go test -tags integration ./recorder/ ./media/
 
 ## 官网
 
-[rec.nsgo.dev](https://rec.nsgo.dev) 的源码在 `apps/website`（TanStack Start，预渲染成静态 HTML，从 `main` 发布到 GitHub Pages），需要 [Bun](https://bun.sh)：
+[reel.nsgo.dev](https://reel.nsgo.dev) 的源码在 `apps/website`（TanStack Start，预渲染成静态 HTML，从 `main` 发布到 GitHub Pages），需要 [Bun](https://bun.sh)：
 
 ```sh
 cd apps/website
