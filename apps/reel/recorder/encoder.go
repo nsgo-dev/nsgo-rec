@@ -41,10 +41,10 @@ func (f PixelFormat) String() string {
 // Frame is one captured picture handed to a FrameWriter. Pix is only valid during FrameWriter.Push, which copies what it keeps.
 type Frame struct {
 	// Pix holds H rows of W pixels each, Stride bytes apart.
-	Pix         []byte
-	W, H        int
-	Stride      int
-	Format      PixelFormat
+	Pix    []byte
+	W, H   int
+	Stride int
+	Format PixelFormat
 	// T is when the picture was on screen, on the capture's monotonic clock; only differences between frames matter.
 	T time.Duration
 }

@@ -10,7 +10,8 @@ import (
 // TestCaps pins what New reports on each platform; macOS's answer must not change while the other platforms are ported.
 func TestCaps(t *testing.T) {
 	want := map[string]Caps{
-		"darwin": {ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true},
+		"darwin":  {ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true},
+		"windows": {ListWindows: true, ShowClicks: true, ExcludesSelf: true},
 	}[runtime.GOOS]
 	r := New()
 	if got := r.Caps(); got != want {
@@ -22,8 +23,8 @@ func TestCaps(t *testing.T) {
 }
 
 func TestUnsupported(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("macOS has a recorder")
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		t.Skipf("%s has a recorder", runtime.GOOS)
 	}
 	r := New()
 	ctx := context.Background()
