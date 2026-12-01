@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 )
 
@@ -115,7 +116,7 @@ func (p *QuickPanel) Close() {
 func (p *QuickPanel) open(anchor core.Bounds) {
 	at, caret, placed := p.place(anchor)
 	p.caret = caret
-	w := desktop.OpenPanel(p.app, desktop.PanelOptions{Width: panelWidth, Height: panelMaxHeight, FitContent: true, Transparent: true, HideOnBlur: true}, p.content)
+	w := desktop.OpenPanel(p.app, desktop.PanelOptions{Width: panelWidth, Height: panelMaxHeight, FitContent: true, Transparent: true, HideOnBlur: true, ExcludeFromCapture: excludeFromCapture}, p.content)
 	if w == nil {
 		return
 	}
@@ -237,25 +238,41 @@ func (p *QuickPanel) header() core.Node {
 func (p *QuickPanel) recordButton() core.Node {
 	chip := ""
 	if key := p.c.prefs.GetUntracked().HotKey; key != "" {
-		chip = ShortcutText(key)
+		chip = ShortcutText(p.app, key)
 	}
 	return Button(BtnSpec{TestID: "panel-record", Text: panelRecord, Kind: btnRec, Height: 52, Chip: chip, OnPress: func() {
-		mode := p.c.prefs.GetUntracked().Mode
+		mode := core.Untracked(p.app, p.mode)
 		p.Close()
 		p.c.StartSelect(mode)
 	}})
 }
 
-// modes is the choice of what to record, three pills of which the chosen one is tinted, kept as Settings.Mode.
+// mode is the mode the panel records: the settings' mode, or a screen where that kind of target cannot be chosen here (Controller.CanChoose).
+func (p *QuickPanel) mode() recorder.TargetKind {
+	if m := p.c.Settings().Mode; p.c.CanChoose(m) {
+		return m
+	}
+	return recorder.TargetDisplay
+}
+
+// modes is the choice of what to record, a pill for each kind of target that can be chosen here (Controller.CanChoose), of which the chosen one is tinted, kept as Settings.Mode.
 func (p *QuickPanel) modes(cx *core.Scope) core.Node {
 	move := transition(cx, modeMotion)
 	if move.Duration != 0 {
 		move.Properties = core.TransitionBackground | core.TransitionBorder
 	}
-	items := make([]core.Node, len(panelModes))
-	for i, o := range panelModes {
-		on := func() bool { return p.c.Settings().Mode == o.Value }
-		items[i] = core.View{TestID: o.TestID, Role: core.RoleRadio, Label: o.Label, Checked: on, Selected: on,
+	return core.Dynamic(func(*core.Scope) core.Node { return p.modePills(move) })
+}
+
+// modePills are the mode pills of the kinds of target that can be chosen here.
+func (p *QuickPanel) modePills(move core.Transition) core.Node {
+	var items []core.Node
+	for _, o := range panelModes {
+		if !p.c.CanChoose(o.Value) {
+			continue
+		}
+		on := func() bool { return p.mode() == o.Value }
+		items = append(items, core.View{TestID: o.TestID, Role: core.RoleRadio, Label: o.Label, Checked: on, Selected: on,
 			OnPress: func(core.PressEvent) {
 				if !on() {
 					p.c.SetMode(o.Value)
@@ -276,7 +293,7 @@ func (p *QuickPanel) modes(cx *core.Scope) core.Node {
 					return core.View{Style: core.Style{Width: core.Pt(6), Height: core.Pt(6), CornerRadius: 3, Background: accent}}
 				}},
 				core.Text{Content: o.Label},
-			}}
+			}})
 	}
 	return core.View{Role: core.RoleRadioGroup, Label: panelModeLabel, Style: core.Style{Direction: core.Row, Gap: 6}, Children: items}
 }
@@ -323,7 +340,7 @@ func (p *QuickPanel) recents() core.Node {
 	}}
 }
 
-// recentRow is recording f, the i-th of the list: pressed, it is revealed in Finder; its button copies the file.
+// recentRow is recording f, the i-th of the list: pressed, it is revealed in the file manager; its button copies the file.
 func (p *QuickPanel) recentRow(i int, f recentFile, now time.Time) core.Node {
 	p.probe(f.path)
 	rel := relativeTime(now, f.modified)
@@ -372,7 +389,7 @@ func (p *QuickPanel) probe(path string) {
 	}()
 }
 
-// reveal closes the panel and shows the file at path in Finder.
+// reveal closes the panel and shows the file at path in the file manager.
 func (p *QuickPanel) reveal(path string) {
 	p.Close()
 	desktop.RevealFile(p.app, path, func(err error) {
@@ -401,16 +418,20 @@ func (p *QuickPanel) copy(f recentFile) {
 func (p *QuickPanel) footer() core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Left: 6, Right: 2, Bottom: 2}}, Children: []core.Node{
 		core.Icon{SVG: lucide.Folder(), Style: core.Style{Width: core.Pt(13), Height: core.Pt(13), Color: muted, FlexShrink: core.NoShrink}},
-		core.Text{TestID: "panel-folder", ContentFunc: func() string { return saveFolder(p.c.Settings().SaveDir) }, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle,
+		core.Text{TestID: "panel-folder", ContentFunc: func() string { return saveFolder(p.app, p.c.Settings().SaveDir) }, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle,
 			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontSize: 12, Color: muted}},
 		Button(BtnSpec{TestID: "panel-quit", Text: panelQuit, Kind: btnQuiet, Height: 28, OnPress: func() { desktop.RequestQuit(p.app) }}),
 	}}
 }
 
-// saveFolder is the folder recordings are saved to, dir or ~/Movies/Reel, with the home folder written ~.
-func saveFolder(dir string) string {
+// saveFolder is the folder recordings are saved to, dir or else output.DefaultDir, Reel in the user's videos folder (~/Movies/Reel on macOS, Videos\Reel on Windows, ~/Videos/Reel on Linux), with the home folder written ~.
+func saveFolder(cx *core.Scope, dir string) string {
 	if dir == "" {
-		return filepath.Join("~", "Movies", "Reel")
+		d, err := output.DefaultDir(cx)
+		if err != nil {
+			return output.AppName
+		}
+		dir = d
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {

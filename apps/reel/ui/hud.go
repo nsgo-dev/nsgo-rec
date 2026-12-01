@@ -47,7 +47,7 @@ const (
 	dockTop
 )
 
-// HUD is the floating recording bar: the elapsed time, a stop button and the recording's controls, shown while a recording runs whether or not the menu bar shows Reel's icon, as NSGo cannot tell whether the icon is visible (a notch or a crowded menu bar can hide it), so the HUD cannot show only when it is hidden (https://github.com/nsgo-dev/nsgo/issues/2863). It also shows the Controller's notices as a toast while the editor is not open.
+// HUD is the floating recording bar: the elapsed time, a stop button and the recording's controls, shown while a recording runs, where Reel's windows stay out of recordings (Caps.ExcludesSelf), whether or not the menu bar shows Reel's icon, as NSGo cannot tell whether the icon is visible (a notch or a crowded menu bar can hide it), so the HUD cannot show only when it is hidden (https://github.com/nsgo-dev/nsgo/issues/2863). It also shows the Controller's notices as a toast while the editor is not open.
 type HUD struct {
 	app *core.Scope
 	c   *Controller
@@ -100,8 +100,9 @@ func NewHUD(app *core.Scope, c *Controller) *HUD {
 	h := &HUD{app: app, c: c}
 	app.Run(func() {
 		h.dock = core.NewSignal(app, dockBottom)
+		// Where Reel's own panels would be recorded (Caps.ExcludesSelf false), the bar stays away and the menu bar icon and the shortcut stop the recording.
 		app.Effect(func() {
-			if recordingState(c.State()) {
+			if recordingState(c.State()) && c.Caps().ExcludesSelf {
 				app.Untrack(h.openBar)
 			} else {
 				app.Untrack(h.closeBar)
@@ -111,7 +112,7 @@ func NewHUD(app *core.Scope, c *Controller) *HUD {
 		app.Effect(func() {
 			_, ok := c.Notice()
 			st := c.State()
-			if ok && st != StateEditing && st != StateExporting {
+			if ok && st != StateEditing && st != StateExporting && (c.Caps().ExcludesSelf || !recordingState(st)) {
 				app.Untrack(h.openToast)
 			} else {
 				app.Untrack(h.closeToast)
@@ -275,7 +276,7 @@ func (h *HUD) controls(b *hudBar, dock hudDock) core.Node {
 	}
 	var shortcut string
 	if key := c.Settings().HotKey; key != "" {
-		shortcut = ShortcutText(key)
+		shortcut = ShortcutText(h.app, key)
 	}
 	stop := core.View{TestID: "hud-stop", Role: core.RoleButton, Label: hudStopLabel,
 		Style: roundButton(44, 44, rec, card), OnPress: func(core.PressEvent) { c.Stop() },

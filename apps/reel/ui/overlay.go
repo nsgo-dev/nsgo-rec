@@ -119,6 +119,8 @@ type Overlay struct {
 	windows  []recorder.WindowInfo
 	panels   []*desktop.Window
 	border   *desktop.Window
+	// still is the region picker's window while it shows (regionpick.go).
+	still *desktop.Window
 
 	// choice is what Return records; hover what the pointer is over while nothing is chosen; chosen what was handed to Controller.Select, which the countdown and the frame show.
 	choice, hover, chosen *core.Signal[pick]
@@ -180,6 +182,11 @@ func (o *Overlay) Open(kind recorder.TargetKind) {
 			}
 		}
 	}
+	if kind == recorder.TargetRegion && o.c.Caps().Still {
+		// Where panels cannot be placed over the screen, a region is chosen on a frozen frame of it instead (regionpick.go), and nothing shows over the screen afterwards.
+		o.pickOnStill()
+		return
+	}
 	o.loadWindows()
 	// The panels follow the Controller: the selection panels while selecting and counting down, the frame while recording.
 	s.Run(func() {
@@ -200,7 +207,7 @@ func (o *Overlay) Close() {
 		return
 	}
 	s := o.s
-	o.s, o.panels, o.border, o.windows = nil, nil, nil, nil
+	o.s, o.panels, o.border, o.windows, o.still = nil, nil, nil, nil, nil
 	s.Dispose()
 }
 
@@ -263,7 +270,7 @@ func (o *Overlay) showBorder() {
 		return
 	}
 	p := o.chosen.GetUntracked()
-	if p.empty() {
+	if p.empty() || !showsFrame(p.kind, o.c.Caps()) {
 		return
 	}
 	frame := frameAround(p)
@@ -287,6 +294,11 @@ func (o *Overlay) showBorder() {
 	if p.kind == recorder.TargetWindow && cx != nil {
 		o.followWindow(w, cx, p.window)
 	}
+}
+
+// showsFrame reports whether the recording frame shows around a target of kind: always where Reel's windows stay out of recordings (Caps.ExcludesSelf), and elsewhere only around a region or a window, which it sits just outside of, as along a display's edges it would be recorded.
+func showsFrame(kind recorder.TargetKind, caps recorder.Caps) bool {
+	return caps.ExcludesSelf || kind != recorder.TargetDisplay
 }
 
 // frameAround is where the recording frame goes for p: just outside a region or a window, along a display's edges.
@@ -515,6 +527,10 @@ func (o *Overlay) panel(cx *core.Scope, d core.DisplayInfo) core.Node {
 			default:
 				box = geom.Rect{X: r.MaxX(), Y: r.Y, W: dr.W - r.MaxX(), H: r.H}
 			}
+			if !desktop.Transparent(cx) {
+				// An opaque panel, where the desktop does not composite, would hide the screen under the dimming; the outline alone marks the choice.
+				return hidden
+			}
 			s := place(box)
 			s.Background = dim
 			return s
@@ -544,7 +560,7 @@ func (o *Overlay) panel(cx *core.Scope, d core.DisplayInfo) core.Node {
 			}
 		default:
 			s.BorderWidth, s.BorderColor, s.Background = 3, accent, hoverFill
-			if roundHover(p, chosen) {
+			if roundHover(p, chosen) && desktop.Transparent(cx) {
 				// The design's box-shadow 0 0 0 9999px: spread far enough to cover the display from anywhere on it.
 				s.CornerRadius, s.Shadows = 22, []core.BoxShadow{{Spread: core.Points(max(dr.W, dr.H)), Color: dim}}
 			}

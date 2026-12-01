@@ -347,6 +347,9 @@ func TestEditorCopyAndSaveAsKeys(t *testing.T) {
 }
 
 func TestEditorShowsAndDragsACopiedGIF(t *testing.T) {
+	if !output.CanCopyFiles {
+		t.Skip("this platform cannot put files on the clipboard, so Copy makes no GIF")
+	}
 	h := newEditorHarness(t, defaults())
 	out, err := output.NewIn(t.TempDir(), time.Now)
 	if err != nil {

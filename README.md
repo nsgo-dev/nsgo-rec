@@ -23,12 +23,14 @@ It sits between the macOS screenshot toolbar, which only saves `.mov` and hides 
 - macOS 15 or later on Apple silicon.
 - The Screen Recording permission. The onboarding on first launch takes you to System Settings; macOS applies the permission after Reel restarts, which the onboarding does for you.
 
+Windows and Linux builds are being ported and are not released yet. The interface already adapts to them: Windows 10 version 2004 or later keeps Reel's windows out of recordings as macOS does. On Linux Reel's own windows can be recorded, so it shows no control bar while recording (stop from the tray icon or the shortcut); under Wayland the system's ScreenCast picker chooses the screen or window, and a region is dragged on a frozen picture of the screen. The Linux preview needs GStreamer's H.264 decoder (gst-libav). Both builds ship FFmpeg's libraries under the LGPL 2.1; Settings › Acknowledgements and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) say where their source is.
+
 ## Shortcuts
 
 | Where | Key | What it does |
 | --- | --- | --- |
-| Anywhere | ⌥⇧R (change it in Settings) | Start selecting a region; stop the recording |
-| Recording | ⌥⇧Z (change it in Settings) | Mark a zoom on the pointer |
+| Anywhere | ⌥⇧R (change it in Settings; Alt+Shift+R on Windows and Linux) | Start selecting a region; stop the recording |
+| Recording | ⌥⇧Z (change it in Settings; Alt+Shift+Z on Windows and Linux) | Mark a zoom on the pointer |
 | Selection | Drag | Select a region; drag inside it to move it, drag a corner to resize it; hold Shift to keep its shape |
 | Selection | Click a window / Space | Select that window / the whole display |
 | Selection | Arrow keys, Shift-arrow keys | Move the region by 1 or 10 points |

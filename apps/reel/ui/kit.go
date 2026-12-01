@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -212,6 +211,11 @@ func Tooltip(text string) core.Node {
 
 // Switch is an on/off control, a 36×20 track with a sliding knob in a 44-point hit area, showing value and asking onChange for the other.
 func Switch(testID, label string, value func() bool, onChange func(bool)) core.Node {
+	return SwitchWhen(testID, label, value, onChange, nil)
+}
+
+// SwitchWhen is a Switch greyed out and deaf to presses while disabled returns true; nil is never.
+func SwitchWhen(testID, label string, value func() bool, onChange func(bool), disabled func() bool) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {
 		move := transition(cx, micro)
 		knob := core.View{StyleFunc: func() core.Style {
@@ -228,9 +232,9 @@ func Switch(testID, label string, value func() bool, onChange func(bool)) core.N
 			}
 			return s
 		}}
-		return core.View{TestID: testID, Role: core.RoleSwitch, Label: label, Checked: value,
+		return core.View{TestID: testID, Role: core.RoleSwitch, Label: label, Checked: value, Disabled: disabled,
 			Style: core.Style{Width: core.Pt(minHit), Height: core.Pt(minHit), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink,
-				CornerRadius: radiusS, FocusVisible: focusRing()},
+				CornerRadius: radiusS, FocusVisible: focusRing(), Disabled: &core.Style{Opacity: core.Alpha(0.4)}},
 			OnPress:  func(core.PressEvent) { onChange(!value()) },
 			Children: []core.Node{trackView}}
 	})
@@ -314,26 +318,14 @@ func KeyChip(text string, onDark bool) core.Node {
 	}}
 }
 
-// ShortcutText shows a shortcut in NSGo's key syntax as macOS's menus do: "⇧⌘6", modifiers in Control, Option, Shift, Command order.
-func ShortcutText(key string) string {
-	parts := splitKey(key)
-	mods := parts[:len(parts)-1]
-	var b strings.Builder
-	for _, m := range []struct{ name, symbol string }{{"ctrl", "⌃"}, {"alt", "⌥"}, {"shift", "⇧"}, {"mod", "⌘"}, {"meta", "⌘"}} {
-		if slices.Contains(mods, m.name) {
-			b.WriteString(m.symbol)
-		}
+// ShortcutText shows a shortcut in NSGo's key syntax as the platform cx runs on writes it (core.KeyLabel): "⇧⌘6" with Apple's keys, modifiers in Control, Option, Shift, Command order, and "Ctrl+Shift+6" elsewhere.
+func ShortcutText(cx *core.Scope, key string) string {
+	// core.KeyLabel splits the key at every "+", so a shortcut of the "+" key itself ("mod++") loses it; its modifiers are labelled over a stand-in key, which is then replaced by "+".
+	if mods, ok := strings.CutSuffix(key, "++"); ok {
+		label := cx.KeyLabel(mods + "+x")
+		return strings.TrimSuffix(label, "X") + "+"
 	}
-	name := parts[len(parts)-1]
-	symbols := map[string]string{"space": "Space", "enter": "↩", "escape": "⎋", "tab": "⇥", "backspace": "⌫", "delete": "⌦",
-		"left": "←", "right": "→", "up": "↑", "down": "↓", "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟"}
-	if s, ok := symbols[name]; ok {
-		name = s
-	} else {
-		name = strings.ToUpper(name)
-	}
-	b.WriteString(name)
-	return b.String()
+	return cx.KeyLabel(key)
 }
 
 // splitKey splits a shortcut at its "+" signs, keeping a "+" key itself: "mod++" is "mod" and "+".

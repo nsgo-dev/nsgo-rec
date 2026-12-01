@@ -58,7 +58,7 @@ type SavedRegion struct {
 
 // Settings are the user's preferences.
 type Settings struct {
-	// HotKey starts a selection and stops a recording, in NSGo's key syntax ("mod+shift+6"); "" registers none.
+	// HotKey starts a selection and stops a recording, in NSGo's key syntax ("alt+shift+r"); "" registers none. The default is the same on every platform: Option-Shift-R on macOS, Alt+Shift+R on Windows and Linux.
 	HotKey string `json:"hotKey"`
 	// ZoomMarkKey marks a zoom on the pointer while recording, in the same syntax; it is registered only while a recording runs, and "" registers none.
 	ZoomMarkKey string `json:"zoomMarkKey"`
@@ -83,7 +83,7 @@ type Settings struct {
 	AutoZoom bool `json:"autoZoom"`
 	// ZoomScale is the zoom factor, in percent, of the zoom segments the editor and the zoom marks make: one of ZoomScales.
 	ZoomScale int `json:"zoomScale"`
-	// SaveDir is the folder Save writes to, "" for ~/Movies/Reel. SaveDirToken is the persisted access to it that a directory picker returned, for a sandboxed build.
+	// SaveDir is the folder Save writes to, "" for Reel in the user's videos directory: ~/Movies/Reel on macOS, ~/Videos/Reel on Windows and Linux (output.DefaultDir). SaveDirToken is the persisted access to it that a directory picker returned, for a sandboxed build; "" on platforms without folder grants.
 	SaveDir      string `json:"saveDir"`
 	SaveDirToken string `json:"saveDirToken"`
 	// LastRegion is the last region recorded, nil before the first.

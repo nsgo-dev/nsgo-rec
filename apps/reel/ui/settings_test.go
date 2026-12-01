@@ -178,7 +178,7 @@ func TestSettingsShot(t *testing.T) {
 func TestSettingsZoom(t *testing.T) {
 	h := newEditorHarness(t, settings.Defaults())
 	s := h.openSettings()
-	if got, want := s.Find("id:zoom-mark-key").Props.Label, "Shortcut "+ShortcutText("alt+shift+z"); got != want {
+	if got, want := s.Find("id:zoom-mark-key").Props.Label, "Shortcut "+shortcutIn(t, core.OSMacOS, "alt+shift+z"); got != want {
 		t.Errorf("zoom-marker shortcut field = %q, want %q", got, want)
 	}
 	s.Press("id:auto-zoom-default")
