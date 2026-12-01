@@ -39,6 +39,11 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go tool nsgo test ./...
+      # Windows Graphics Capture needs an interactive desktop, which a hosted runner may not have, so this step reports without failing the job.
+      - name: Capture integration
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: go test -tags integration -v ./recorder/
 
   cross-vet:
     runs-on: macos-latest
