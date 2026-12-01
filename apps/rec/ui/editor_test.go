@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/fakes/recorderfake"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/media"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/output"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -38,6 +38,8 @@ type editorHarness struct {
 	out    *outputfake.Output
 	gifs   chan gifCall
 	master string
+	// modTime is the recording's modification time, which the editor names it by, read once it opened; a save moves the recording away.
+	modTime time.Time
 }
 
 func newEditorHarness(t *testing.T, s settings.Settings) *editorHarness {
@@ -84,7 +86,20 @@ func (h *editorHarness) openWith(open func(path string)) *nsgotest.Surface {
 	h.app.Settle()
 	s := h.app.Surface("id:editor")
 	s.WaitFor("text:0:00.0 – 0:10.0", wait)
+	st, err := os.Stat(p)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.modTime = st.ModTime()
 	return s
+}
+
+// made is the time the editor names the recording opened last by.
+func (h *editorHarness) made() time.Time { return h.modTime }
+
+// defaultName is the name the editor gives the files of a region's recording while its title is untouched.
+func (h *editorHarness) defaultName() string {
+	return fileTitle(defaultTitle(recorder.TargetRegion, "", h.made()))
 }
 
 func (h *editorHarness) waitState(want State) {
@@ -129,6 +144,9 @@ func TestEditorHandlesTrimTheSavedRange(t *testing.T) {
 	}
 	if saved := h.out.Saved(); len(saved) != 1 || filepath.Ext(saved[0]) != ".mp4" {
 		t.Errorf("saved %q", saved)
+	}
+	if names := h.out.Names(); !slices.Equal(names, []string{h.defaultName()}) {
+		t.Errorf("names = %q, want the default title's", names)
 	}
 	if len(h.app.Surfaces()) != 0 {
 		t.Error("the editor stayed open after Save")
@@ -275,7 +293,7 @@ func TestEditorDragsATrimmedExportMadeAhead(t *testing.T) {
 	h.app.WaitUntil(wait, func() bool { return len(drags()) == 1 })
 	files := s.DragFilesOut("id:preview", core.DragCopied)
 	ready := filepath.Join(filepath.Dir(h.master), output.DragDir, output.ReadyDir)
-	if len(files) != 1 || filepath.Dir(files[0]) != ready || !strings.HasPrefix(filepath.Base(files[0]), "Recording ") || filepath.Ext(files[0]) != ".mp4" {
+	if len(files) != 1 || filepath.Dir(files[0]) != ready || filepath.Base(files[0]) != output.FileName(h.defaultName(), h.made(), ".mp4") {
 		t.Fatalf("dragged %q", files)
 	}
 	// The size is the file's, no longer an estimate.
@@ -302,12 +320,22 @@ func TestEditorCopyAndSaveAsKeys(t *testing.T) {
 		t.Errorf("copied %s, want the untrimmed recording %s", got, h.master)
 	}
 	h.waitState(StateEditing)
+	// The editor shows the copy in its window in place of the Controller's notice.
+	s.WaitFor("text:"+editorCopied, wait)
+	if n, ok := h.c.Notice(); ok {
+		t.Errorf("notice %q stayed while the editor showed its own", n.Text)
+	}
+	h.app.Advance(noticeTime)
+	s.WaitForGone("text:"+editorCopied, wait)
 
 	h.out.SaveAsPath = filepath.Join(t.TempDir(), "Mine.mp4")
 	s.Key("mod+shift+s")
 	h.waitState(StateIdle)
 	if saved := h.out.Saved(); !slices.Equal(saved, []string{h.out.SaveAsPath}) {
 		t.Errorf("saved %q", saved)
+	}
+	if names, def := h.out.Names(), h.defaultName(); !slices.Equal(names, []string{def, def}) {
+		t.Errorf("names = %q, want the default title's for the copy and the save", names)
 	}
 }
 
@@ -375,4 +403,130 @@ func TestEditorOpenedFromAViewStillReportsItsClose(t *testing.T) {
 		t.Fatal("the editor did not close")
 	}
 	h.waitState(StateIdle)
+}
+
+func TestSaveAsButton(t *testing.T) {
+	h := newEditorHarness(t, defaults())
+	s := h.open()
+	h.out.SaveAsPath = filepath.Join(t.TempDir(), "Mine.mp4")
+	s.Press("id:save-as")
+	h.waitState(StateIdle)
+	if saved := h.out.Saved(); !slices.Equal(saved, []string{h.out.SaveAsPath}) {
+		t.Errorf("saved %q", saved)
+	}
+	if names := h.out.Names(); !slices.Equal(names, []string{h.defaultName()}) {
+		t.Errorf("names = %q, want the default title's", names)
+	}
+}
+
+func TestTitleRenamesSavedFile(t *testing.T) {
+	h := newEditorHarness(t, defaults())
+	s := h.open()
+	if got, want := s.Find("id:title").Text, defaultTitle(recorder.TargetRegion, "", h.made()); got != want {
+		t.Fatalf("title = %q, want %q", got, want)
+	}
+	link := s.Find("id:preview").Props.DragFileList()
+	s.Clear("id:title")
+	s.Type("id:title", "Demo: login")
+	if got := s.Find("id:title").Text; got != "Demo: login" {
+		t.Fatalf("title = %q after typing", got)
+	}
+	// The drag carries the recording out under the new name; the old link goes.
+	files := s.Find("id:preview").Props.DragFileList()
+	if len(files) != 1 || filepath.Base(files[0]) != "Demo. login.mp4" {
+		t.Fatalf("drags %q, want Demo. login.mp4", files)
+	}
+	if len(link) == 1 {
+		if _, err := os.Stat(link[0]); !os.IsNotExist(err) {
+			t.Errorf("the link under the default name stayed: %v", err)
+		}
+	}
+
+	s.Press("id:copy")
+	h.app.WaitUntil(wait, func() bool { return len(h.out.Copied()) == 1 })
+	h.waitState(StateEditing)
+	s.Press("id:save")
+	h.waitState(StateIdle)
+	if names := h.out.Names(); !slices.Equal(names, []string{"Demo. login", "Demo. login"}) {
+		t.Errorf("names = %q, want the title for the copy and the save", names)
+	}
+	if saved := h.out.Saved(); len(saved) != 1 || filepath.Base(saved[0]) != "Demo. login.mp4" {
+		t.Errorf("saved %q, want Demo. login.mp4", saved)
+	}
+}
+
+func TestTitleRenamesTheFileMadeAhead(t *testing.T) {
+	h := newEditorHarness(t, defaults())
+	s := h.open()
+	s.Focus("id:trim-end")
+	s.Key("shift+left")
+	h.app.Advance(prepareDelay)
+	drags := func() []string { return s.Find("id:preview").Props.DragFileList() }
+	h.app.WaitUntil(wait, func() bool { return len(drags()) == 1 })
+	made := drags()[0]
+	s.Clear("id:title")
+	s.Type("id:title", "Clip")
+	h.app.WaitUntil(wait, func() bool { f := drags(); return len(f) == 1 && filepath.Base(f[0]) == "Clip.mp4" })
+	if _, err := os.Stat(made); !os.IsNotExist(err) {
+		t.Errorf("the file under the old name stayed: %v", err)
+	}
+	if got := len(h.med.Trims()); got != 1 {
+		t.Errorf("%d trims, want the file made ahead renamed, not made again", got)
+	}
+}
+
+func TestTitleDefaultsFromKind(t *testing.T) {
+	at := time.Date(2026, 12, 1, 17, 32, 5, 0, time.Local)
+	for _, c := range []struct {
+		kind recorder.TargetKind
+		app  string
+		want string
+	}{
+		{recorder.TargetRegion, "", "Region Recording 17:32"},
+		{recorder.TargetDisplay, "", "Screen Recording 17:32"},
+		{recorder.TargetWindow, "Safari", "Safari Recording 17:32"},
+		{recorder.TargetWindow, "", "Window Recording 17:32"},
+	} {
+		if got := defaultTitle(c.kind, c.app, at); got != c.want {
+			t.Errorf("defaultTitle(%v, %q) = %q, want %q", c.kind, c.app, got, c.want)
+		}
+	}
+
+	// A window's recording is titled by the app the window belongs to.
+	h := newEditorHarness(t, defaults())
+	h.rec.WindowList = []recorder.WindowInfo{{ID: 7, App: "Notes"}, {ID: 9, App: "Safari"}}
+	h.app.Post(func() {
+		h.c.kind.Set(recorder.TargetWindow)
+		h.c.target.Set(recorder.Target{Kind: recorder.TargetWindow, WindowID: 9})
+	})
+	h.app.Settle()
+	s := h.open()
+	if got, want := s.Find("id:title").Text, defaultTitle(recorder.TargetWindow, "Safari", h.made()); got != want {
+		t.Errorf("title = %q, want %q", got, want)
+	}
+	if got := s.Find("id:meta").Text; got != "640×480 · 30fps" {
+		t.Errorf("meta = %q, want 640×480 · 30fps", got)
+	}
+}
+
+// TestEditorShot shows the editor at the design's size, as the recording stopped and then trimmed, for comparing with the design's post-recording panel; run it with -target macos to save the screenshots. The fake media's file plays nothing, so the preview shows its empty track.
+func TestEditorShot(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "rec.mp4")
+	if err := os.WriteFile(path, make([]byte, 24_000_000), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		c := NewController(cx, Deps{Recorder: &recorderfake.Recorder{}, Media: mediafake.New(1440, 810, 126*time.Second, 60), Output: outputfake.New(dir)})
+		return editor(cx, c, path)
+	}, desktopMac, nsgotest.Size(880, 688))
+	app.WaitFor("text:0:00.0 – 2:06.0", wait)
+	app.Screenshot("editor/default")
+
+	w := float64(app.Find("id:timeline").Bounds().Size.Width)
+	app.Pan("id:trim-start", core.Point{X: core.Points(w * 0.15)})
+	app.Pan("id:trim-end", core.Point{X: core.Points(-w * 0.20)})
+	app.Press("id:format-gif")
+	app.WaitFor("id:gif-fps", wait)
+	app.Screenshot("editor/trimmed")
 }
