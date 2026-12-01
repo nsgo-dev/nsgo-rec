@@ -15,6 +15,10 @@ Rec is a lightweight screen recorder built with NSGo: pick a region, a window or
 
 From `apps/rec`, run `go vet ./...`, `GOOS=windows go vet ./...` and `GOOS=linux go vet ./...` (platform code must stay behind build tags) and `go tool nsgo test ./...`. CI runs the same vet and tests on macOS, Windows and Linux, so a test that only holds on one platform needs its own build tag or skip. The headless tests drive the tray, overlay panels and editor on nsgotest's fake displays, which a `-target` run does not model, so they skip there. A green headless run does not prove native behavior: on a Mac whose terminal has Screen Recording permission, run `go test -tags integration ./recorder/ ./media/ ./internal/objcx/` for the real capture, trim and GIF path, and review UI changes in a real window.
 
+## Website
+
+`apps/website` is a TanStack Start site prerendered to static HTML; run `bun install`, then `bun run dev` to work on it and `bun run build` and `bun run typecheck` to check it (the build writes `dist/client` and fails when a route does not prerender). Put every word in `src/i18n.ts` for both languages, use the theme tokens in `src/styles.css`, and keep its copy true to what Rec does today, marking planned work as coming soon. Check layout at 1440 and 390 pixels wide. CI builds it on pull requests and publishes it to GitHub Pages from `main` (`.github/workflows/website.yml`).
+
 ## Documentation
 
 - Update a document only when a fact its reader needs changes, and repair what you touch instead of appending to it.

@@ -5,7 +5,8 @@
 | Path | What it holds |
 | --- | --- |
 | `apps/rec` | The Rec app: a Go module (`github.com/nsgo-dev/nsgo-rec/apps/rec`) with its `nsgo.yaml`. The NSGo command line is a `tool` of this module, run as `go tool nsgo`. |
-| `.github/workflows` | CI: vet and the headless NSGo tests on macOS, Windows and Linux, and a Windows and Linux cross-vet from macOS, for every push and pull request. |
+| `apps/website` | The site at rec.nsgo.dev: TanStack Start (React) with TanStack Router file routes (English at `/`, Simplified Chinese at `/zh/`, and a catch-all prerendered to `404.html`), TanStack Query for the latest GitHub release, Tailwind CSS v4 with the design tokens as theme variables, Vite and Bun. Every route is prerendered to static HTML in `dist/client`; the copy of both languages lives in one typed dictionary, `src/i18n.ts`. |
+| `.github/workflows` | CI (`ci.yml`): vet and the headless NSGo tests on macOS, Windows and Linux, and a Windows and Linux cross-vet from macOS, for every push and pull request. `website.yml` typechecks and builds `apps/website` for pull requests that touch it and publishes it to GitHub Pages from `main`. |
 
 Documentation stays at the repository root; each app owns its own module, so apps added later do not share a dependency graph.
 
