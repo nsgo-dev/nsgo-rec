@@ -1,0 +1,139 @@
+package ui
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+// openSettings opens the settings window and returns it.
+func (h *editorHarness) openSettings() *nsgotest.Surface {
+	h.t.Helper()
+	h.app.Post(h.c.OpenSettings)
+	h.app.Settle()
+	return h.app.Surface("id:settings")
+}
+
+func TestSettingsRoundTrip(t *testing.T) {
+	h := newEditorHarness(t, settings.Defaults())
+	h.rec.CodecList = []recorder.Codec{recorder.CodecH264, recorder.CodecHEVC}
+	s := h.openSettings()
+
+	s.Press("id:countdown")
+	s.Press("text:Off")
+	s.Press("id:fps")
+	s.Press("text:30 fps")
+	s.Press("id:codec")
+	s.Press("text:HEVC")
+	s.Press("id:cursor")
+	s.Press("id:clicks")
+	s.Press("id:default-format-gif")
+	s.Press("id:settings-gif-fps")
+	s.Press("text:24 fps")
+	s.Press("id:settings-gif-scale")
+	s.Press("text:75%")
+
+	// The shortcut field takes the next combination with a modifier; a key without one is ignored.
+	s.Press("id:hotkey")
+	s.Key("k")
+	s.Key("mod+alt+r")
+
+	dir := filepath.Join(t.TempDir(), "Clips")
+	h.app.PickDirectories = func(r nsgotest.DirectoryPick) []core.Directory {
+		if !r.Persist {
+			t.Error("the save folder is picked without a persisted grant")
+		}
+		return []core.Directory{{Name: "Clips", Path: dir, Token: "clips"}}
+	}
+	s.Press("id:save-dir")
+	s.WaitFor("text:Clips", wait)
+
+	want := settings.Defaults()
+	want.Countdown, want.FPS, want.Codec = 0, 30, recorder.CodecHEVC
+	want.ShowCursor, want.ShowClicks = false, true
+	want.Format, want.GIFFPS, want.GIFScale = settings.FormatGIF, 24, 75
+	want.HotKey = "mod+alt+r"
+	want.SaveDir, want.SaveDirToken = dir, "clips"
+	var stored, current settings.Settings
+	h.app.Post(func() { stored, current = settings.Load(h.c.cx), h.c.Settings() })
+	h.app.Settle()
+	if !current.Equal(want) {
+		t.Errorf("settings = %+v, want %+v", current, want)
+	}
+	if !stored.Equal(want) {
+		t.Errorf("stored settings = %+v, want %+v", stored, want)
+	}
+
+	// A window opened again shows what was stored.
+	if !s.Close() {
+		t.Fatal("the settings window did not close")
+	}
+	s = h.openSettings()
+	for _, text := range []string{"Off", "30 fps", "HEVC", "24 fps", "75%", "⌥⌘R", "Clips"} {
+		if !s.Exists("text:" + text) {
+			t.Errorf("the reopened settings do not show %q", text)
+		}
+	}
+
+	// Default goes back to ~/Movies/Rec and releases the grant; the clear button removes the shortcut.
+	s.Press("id:save-dir-default")
+	s.Press("id:hotkey-clear")
+	h.app.Settle()
+	if got := h.c.prefs.GetUntracked(); got.SaveDir != "" || got.SaveDirToken != "" || got.HotKey != "" {
+		t.Errorf("after Default and clear: dir %q, token %q, shortcut %q", got.SaveDir, got.SaveDirToken, got.HotKey)
+	}
+	if released := h.app.ReleasedDirectories; len(released) != 1 || released[0] != "clips" {
+		t.Errorf("released %q, want the clips grant", released)
+	}
+}
+
+func TestSettingsShowsATakenShortcut(t *testing.T) {
+	h := newEditorHarness(t, settings.Defaults())
+	var state *core.Signal[core.HotKeyState]
+	h.app.Post(func() {
+		state = core.NewSignal(h.c.cx, core.HotKeyRegistered)
+		h.c.Views.OpenSettings = NewSettingsWindow(h.c.cx, h.c, state.Get).Open
+	})
+	s := h.openSettings()
+	if s.Exists("id:hotkey-taken") {
+		t.Fatal("a registered shortcut shows as taken")
+	}
+	h.app.Post(func() { state.Set(core.HotKeyTaken) })
+	s.WaitFor("id:hotkey-taken", wait)
+}
+
+func TestHotKeyText(t *testing.T) {
+	for key, want := range map[string]string{
+		"mod+shift+6":  "⇧⌘6",
+		"ctrl+alt+r":   "⌃⌥R",
+		"mod+space":    "⌘Space",
+		"f5":           "F5",
+		"mod+shift+up": "⇧⌘↑",
+	} {
+		if got := hotKeyText(key); got != want {
+			t.Errorf("hotKeyText(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestHotKeyOf(t *testing.T) {
+	for _, c := range []struct {
+		k    core.KeyEvent
+		want string
+	}{
+		{core.KeyEvent{Key: "6", Modifiers: core.Modifiers{Platform: true, Shift: true}}, "mod+shift+6"},
+		{core.KeyEvent{Key: "r", Modifiers: core.Modifiers{Control: true, Alt: true}}, "ctrl+alt+r"},
+		{core.KeyEvent{Key: "f5"}, "f5"},
+		{core.KeyEvent{Key: "a", Modifiers: core.Modifiers{Shift: true}}, ""},
+		{core.KeyEvent{Key: "shift", Modifiers: core.Modifiers{Platform: true, Shift: true}}, ""},
+		{core.KeyEvent{Key: "f99"}, ""},
+	} {
+		if got := hotKeyOf(c.k); got != c.want {
+			t.Errorf("hotKeyOf(%+v) = %q, want %q", c.k, got, c.want)
+		}
+	}
+}
