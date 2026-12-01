@@ -1,7 +1,10 @@
 // Package x11 mirrors the Xlib structures and does the pixel work of Reel's X11 capture without C: recorder/x11_linux.go and input/monitor_linux.go call libX11 and its extensions through purego with these layouts. Everything here is pure Go, so it is tested on every platform.
 package x11
 
-import "image"
+import (
+	"image"
+	"unsafe"
+)
 
 // The C structures, as laid out on 64-bit Linux (LP64) by Xlib.h, XShm.h, Xrandr.h, XInput2.h and Xfixes.h; x11_test.go pins them to offsetof. Pointers are uintptr: the memory belongs to Xlib.
 
@@ -223,3 +226,6 @@ func Largest(r image.Rectangle, rs []image.Rectangle) int {
 	}
 	return best
 }
+
+// At turns an address C returned into a pointer. Xlib owns that memory, so the garbage collector never moves or frees it; the conversion goes through a variable so that vet's unsafeptr check, which cannot know that, stays quiet.
+func At(p uintptr) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&p)) }

@@ -57,3 +57,22 @@ func copyRect(dst, src []byte, srcStride int, r image.Rectangle) int {
 	}
 	return n
 }
+
+// toRGBA converts a frame to an image.RGBA with opaque alpha.
+func toRGBA(f frame) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, f.w, f.h))
+	for y := 0; y < f.h; y++ {
+		src := f.px[y*f.stride : y*f.stride+4*f.w]
+		dst := img.Pix[y*img.Stride : y*img.Stride+4*f.w]
+		for x := 0; x < 4*f.w; x += 4 {
+			switch f.format {
+			case pixBGRx, pixBGRA:
+				dst[x], dst[x+1], dst[x+2] = src[x+2], src[x+1], src[x]
+			default:
+				dst[x], dst[x+1], dst[x+2] = src[x], src[x+1], src[x+2]
+			}
+			dst[x+3] = 0xff
+		}
+	}
+	return img
+}
