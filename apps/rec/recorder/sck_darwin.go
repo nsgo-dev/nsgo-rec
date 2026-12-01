@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/apple"
@@ -194,8 +195,13 @@ func fetchContent(ctx context.Context) (*content, error) {
 		err error
 	}
 	ch := make(chan result, 1)
+	// claimed is won once, by the completion handler or by ctx ending first; a handler that comes after ctx ended retains nothing, so nothing waits to release it however late it comes, or if it never does.
+	var claimed atomic.Bool
 	apple.WithAutoreleasePool(func() {
 		b := apple.NewBlock(func(_ objc.Block, sc, nsErr objc.ID) {
+			if !claimed.CompareAndSwap(false, true) {
+				return
+			}
 			ch <- result{objcx.Retain(sc), scError(nsErr)}
 		})
 		objcx.Class("SCShareableContent").Send(objcx.Sel("getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:"), true, true, b)
@@ -205,7 +211,10 @@ func fetchContent(ctx context.Context) (*content, error) {
 	select {
 	case r = <-ch:
 	case <-ctx.Done():
-		go func() { objcx.Release((<-ch).obj) }()
+		if !claimed.CompareAndSwap(false, true) {
+			// The handler won and is sending its result now.
+			objcx.Release((<-ch).obj)
+		}
 		return nil, fmt.Errorf("recorder: reading the shareable content: %w", ctx.Err())
 	}
 	if r.err != nil {

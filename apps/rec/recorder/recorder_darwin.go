@@ -70,6 +70,8 @@ func (macRecorder) Start(ctx context.Context, t Target, o Options) (Session, err
 	if err := load(); err != nil {
 		return nil, err
 	}
+	// begin is before the check that the file is missing, so a file modified since then and after startCapture was sent is the one this session wrote.
+	begin := time.Now()
 	if _, err := os.Lstat(o.OutPath); err == nil {
 		return nil, fmt.Errorf("recorder: %s already exists", o.OutPath)
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -91,8 +93,10 @@ func (macRecorder) Start(ctx context.Context, t Target, o Options) (Session, err
 	}
 	if err := s.start(ctx, c, t, o); err != nil {
 		s.end()
-		if rmErr := removeFile(s.path); rmErr != nil {
-			err = errors.Join(err, rmErr)
+		if s.mayHaveWritten(begin) {
+			if rmErr := removeFile(s.path); rmErr != nil {
+				err = errors.Join(err, rmErr)
+			}
 		}
 		return nil, err
 	}
@@ -408,6 +412,21 @@ func (s *session) end() error {
 		s.endErr = errors.Join(errs...)
 	})
 	return s.endErr
+}
+
+// mayHaveWritten reports whether the file at s.path can be this session's after a failed start: the recording output started, or startCapture was sent and the file was modified at or after begin, when Start found it missing. A file someone else made before startCapture was sent stays.
+func (s *session) mayHaveWritten(begin time.Time) bool {
+	if s.isStarted() {
+		return true
+	}
+	s.mu.Lock()
+	requested := s.requested
+	s.mu.Unlock()
+	if !requested {
+		return false
+	}
+	st, err := os.Lstat(s.path)
+	return err == nil && !st.ModTime().Before(begin)
 }
 
 func (s *session) isStarted() bool {

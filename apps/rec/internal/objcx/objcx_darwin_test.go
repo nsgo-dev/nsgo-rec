@@ -67,10 +67,13 @@ func TestError(t *testing.T) {
 	})
 }
 
+// recPingCalls counts recPing's calls. The class lives for the process and keeps the method of its first registration, so the counter is the package's and each run of the test resets it, which lets -count=N run it again.
+var recPingCalls int
+
 func TestRegisterClassOnce(t *testing.T) {
 	foundation(t)
-	calls := 0
-	methods := []objc.MethodDef{{Cmd: Sel("recPing"), Fn: func(objc.ID, objc.SEL) { calls++ }}}
+	recPingCalls = 0
+	methods := []objc.MethodDef{{Cmd: Sel("recPing"), Fn: func(objc.ID, objc.SEL) { recPingCalls++ }}}
 	a, err := RegisterClass("RecObjcxTestClass", []string{"NSObject", "NoSuchProtocol"}, methods)
 	if err != nil {
 		t.Fatal(err)
@@ -82,8 +85,8 @@ func TestRegisterClassOnce(t *testing.T) {
 	obj := New("RecObjcxTestClass")
 	obj.Send(Sel("recPing"))
 	Release(obj)
-	if calls != 1 {
-		t.Fatalf("method ran %d times", calls)
+	if recPingCalls != 1 {
+		t.Fatalf("method ran %d times", recPingCalls)
 	}
 }
 
