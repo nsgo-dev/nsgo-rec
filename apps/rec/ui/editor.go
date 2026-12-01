@@ -55,7 +55,7 @@ func (e *EditorWindow) Open(path string) {
 			Title: "Rec", Width: 880, Height: 688,
 			Constraints: core.WindowConstraints{MinWidth: 640, MinHeight: 520},
 			// The editor is not part of what a later recording of the screen should show; the capture filter leaves out the whole app, this also keeps it out of other apps' captures and screenshots.
-			ExcludeFromCapture: true,
+			ExcludeFromCapture: excludeFromCapture,
 		}, func(cx *core.Scope) core.Node {
 			// The header with the title takes the title bar's place, the window controls centred in its height.
 			desktop.SetTitleBar(cx, desktop.TitleBarHidden, headerHeight)

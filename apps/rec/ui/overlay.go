@@ -236,7 +236,7 @@ func (o *Overlay) showPanels() {
 	o.closeBorder()
 	for _, d := range o.displays {
 		var cx *core.Scope
-		w := desktop.OpenPanel(o.s, desktop.PanelOptions{Width: d.Frame.Size.Width, Height: d.Frame.Size.Height, Transparent: true, ExcludeFromCapture: true},
+		w := desktop.OpenPanel(o.s, desktop.PanelOptions{Width: d.Frame.Size.Width, Height: d.Frame.Size.Height, Transparent: true, ExcludeFromCapture: excludeFromCapture},
 			func(pcx *core.Scope) core.Node {
 				cx = pcx
 				return o.panel(pcx, d)
@@ -269,7 +269,7 @@ func (o *Overlay) showBorder() {
 	frame := frameAround(p)
 	var cx *core.Scope
 	w := desktop.OpenPanel(o.s, desktop.PanelOptions{Width: core.Points(frame.W), Height: core.Points(frame.H), Transparent: true,
-		NoActivate: true, PointerEvents: desktop.WindowPointerNone, ExcludeFromCapture: true},
+		NoActivate: true, PointerEvents: desktop.WindowPointerNone, ExcludeFromCapture: excludeFromCapture},
 		func(pcx *core.Scope) core.Node {
 			cx = pcx
 			return recordingFrame(pcx)

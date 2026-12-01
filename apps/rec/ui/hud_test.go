@@ -351,19 +351,28 @@ func TestHUDSpoken(t *testing.T) {
 	}
 }
 
-// TestHUDShot screenshots the bar and the capsule on a -target run, for comparison with the design's recording and mini capsule.
+// TestHUDShot screenshots the bar, the capsule and the discard toast on a -target run, for comparison with the design's recording, mini capsule and toast.
 func TestHUDShot(t *testing.T) {
 	if nsgotest.Target() == "" {
 		t.Skip("screenshots the native panels on -target runs")
 	}
+	captureShots(t)
 	u := startHUD(t, true)
 	sess := u.record()
 	sess.SetStats(recorder.Stats{Duration: 87 * time.Second})
+	// The test clock is virtual on a target too: advancing it runs the stats poll and the bar's entry motion.
+	u.app.Advance(time.Second)
 	bar := u.bar()
 	bar.WaitFor("text:01:27", wait)
 	bar.Screenshot("hud/bar-bottom")
 	bar.Press("id:hud-collapse")
 	bar.WaitFor("id:hud-capsule", wait)
+	u.app.Advance(time.Second)
 	bar.Screenshot("hud/capsule")
-	u.do(u.c.Cancel)
+	u.do(u.c.DiscardRecording)
+	u.waitState(StateIdle)
+	toast := u.app.Surface("id:toast-panel")
+	toast.WaitFor("text:Undo", wait)
+	u.app.Advance(500 * time.Millisecond)
+	toast.Screenshot("hud/toast-discarded")
 }

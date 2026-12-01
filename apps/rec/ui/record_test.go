@@ -732,6 +732,7 @@ func TestRecordingFrameHasCornerBrackets(t *testing.T) {
 
 // TestOverlayShots captures the overlay's states for comparison with the design: on a target over the real displays, headless over the fake ones, where it only checks the states come up.
 func TestOverlayShots(t *testing.T) {
+	captureShots(t)
 	s := settings.Defaults()
 	s.Aspect = "16:9"
 	data, err := settings.Encode(s)
@@ -760,6 +761,7 @@ func TestOverlayShots(t *testing.T) {
 	if main.ID == "" {
 		t.Fatal("no display")
 	}
+	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
 	w, h := float64(main.Frame.Size.Width), float64(main.Frame.Size.Height)
 	origin := geom.Point{X: float64(main.Frame.Origin.X), Y: float64(main.Frame.Origin.Y)}
 	rec.WindowList = []recorder.WindowInfo{{ID: 1, App: "Kanban", DisplayID: main.ID,
@@ -784,7 +786,22 @@ func TestOverlayShots(t *testing.T) {
 	p.Key("enter")
 	p.WaitFor("id:overlay-start-now", wait)
 	p.Screenshot("overlay/countdown")
-	p.Key("escape")
+
+	// Start now records the region at once; the overlay then shows only the frame around it.
+	p.Press("id:overlay-start-now")
+	app.WaitUntil(wait, func() bool { return c.state.GetUntracked() == StateRecording })
+	app.Advance(time.Second)
+	var frame *nsgotest.Surface
+	for _, sf := range app.Surfaces() {
+		if sf.Config().Kind == nsgotest.SurfacePanel && sf.Exists("id:recording-border") {
+			frame = sf
+		}
+	}
+	if frame == nil {
+		t.Fatal("no recording frame while recording")
+	}
+	frame.Screenshot("overlay/recording-frame")
+	app.Post(c.Cancel)
 	app.WaitUntil(wait, func() bool { return c.state.GetUntracked() == StateIdle })
 
 	p = open(recorder.TargetWindow)

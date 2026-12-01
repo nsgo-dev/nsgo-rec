@@ -132,7 +132,7 @@ func (h *HUD) openPanel(p *hudPanel, testID string, content func(cx *core.Scope)
 	p.opened = core.NewSignal(p.s, false)
 	p.placed = core.NewSignal(p.s, false)
 	// Width and Height bound what the content can make the panel: far wider and taller than the bar or a toast gets.
-	p.w = desktop.OpenPanel(p.s, desktop.PanelOptions{Width: 1600, Height: 240, FitContent: true, Transparent: true, NoActivate: true, ExcludeFromCapture: true},
+	p.w = desktop.OpenPanel(p.s, desktop.PanelOptions{Width: 1600, Height: 240, FitContent: true, Transparent: true, NoActivate: true, ExcludeFromCapture: excludeFromCapture},
 		func(cx *core.Scope) core.Node {
 			p.cx = cx
 			cx.Effect(func() {
