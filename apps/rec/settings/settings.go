@@ -37,6 +37,15 @@ var (
 	GIFScales  = []int{100, 75, 50, 25}
 )
 
+// Aspect is a region's aspect ratio the quick panel offers: Name is what Settings.Aspect stores, W:H the ratio, 0:0 for a free region.
+type Aspect struct {
+	Name string
+	W, H int
+}
+
+// Aspects are the region's aspect ratios, free first; Normalize replaces any other Settings.Aspect with "".
+var Aspects = []Aspect{{Name: ""}, {Name: "16:9", W: 16, H: 9}, {Name: "9:16", W: 9, H: 16}, {Name: "1:1", W: 1, H: 1}, {Name: "4:3", W: 4, H: 3}}
+
 // SavedRegion is the last region recorded, offered again by the selection overlay.
 type SavedRegion struct {
 	// DisplayID is the display's core.DisplayInfo.ID.
@@ -73,12 +82,18 @@ type Settings struct {
 	LastRegion *SavedRegion `json:"lastRegion,omitempty"`
 	// Recent lists the files saved last, newest first, at most MaxRecent.
 	Recent []string `json:"recent,omitempty"`
+	// Mode is the kind of target the quick panel chose last, which it offers again.
+	Mode recorder.TargetKind `json:"mode"`
+	// Aspect is the region's aspect ratio the quick panel chose last, one of Aspects' names; "" is a free region.
+	Aspect string `json:"aspect"`
+	// OnboardingDone is set once the user went through the first-run onboarding; Load sets it for settings stored before onboarding existed, so existing users skip it.
+	OnboardingDone bool `json:"onboardingDone"`
 }
 
 // Defaults returns the settings of a new install.
 func Defaults() Settings {
 	return Settings{
-		HotKey:     "mod+shift+6",
+		HotKey:     "alt+shift+r",
 		Countdown:  3,
 		Format:     FormatMP4,
 		FPS:        60,
@@ -116,6 +131,14 @@ func (s Settings) Normalize() Settings {
 	}
 	if s.LastRegion != nil && s.LastRegion.Rect.Empty() {
 		s.LastRegion = nil
+	}
+	switch s.Mode {
+	case recorder.TargetRegion, recorder.TargetDisplay, recorder.TargetWindow:
+	default:
+		s.Mode = d.Mode
+	}
+	if !slices.ContainsFunc(Aspects, func(a Aspect) bool { return a.Name == s.Aspect }) {
+		s.Aspect = ""
 	}
 	if len(s.Recent) > MaxRecent {
 		s.Recent = s.Recent[:MaxRecent]
@@ -161,7 +184,8 @@ func (s Settings) Equal(o Settings) bool {
 	}
 	return slices.Equal(s.Recent, o.Recent) && s.HotKey == o.HotKey && s.Countdown == o.Countdown && s.LastCountdown == o.LastCountdown && s.Format == o.Format &&
 		s.FPS == o.FPS && s.GIFFPS == o.GIFFPS && s.GIFScale == o.GIFScale && s.ShowCursor == o.ShowCursor &&
-		s.ShowClicks == o.ShowClicks && s.Codec == o.Codec && s.SaveDir == o.SaveDir && s.SaveDirToken == o.SaveDirToken
+		s.ShowClicks == o.ShowClicks && s.Codec == o.Codec && s.SaveDir == o.SaveDir && s.SaveDirToken == o.SaveDirToken &&
+		s.Mode == o.Mode && s.Aspect == o.Aspect && s.OnboardingDone == o.OnboardingDone
 }
 
 // Decode reads settings from JSON: fields the document lacks keep their defaults, and values out of range are normalized. Malformed JSON returns the defaults and the error.
@@ -176,14 +200,30 @@ func Decode(data []byte) (Settings, error) {
 // Encode writes s as JSON.
 func Encode(s Settings) ([]byte, error) { return json.Marshal(s) }
 
-// Load reads the settings from the app's storage, the defaults when none are stored or they do not parse. Read in a computation, it subscribes it to changes of the key.
+// onboardingKey is OnboardingDone's JSON name, which settings stored before onboarding existed lack.
+const onboardingKey = "onboardingDone"
+
+// Load reads the settings from the app's storage, the defaults when none are stored or they do not parse. Settings stored without OnboardingDone, by a version before onboarding, come back with it set, so an existing user skips onboarding. Read in a computation, it subscribes it to changes of the key.
 func Load(cx *core.Scope) Settings {
 	v, ok := cx.Storage().GetItem(Key)
 	if !ok {
 		return Defaults()
 	}
-	s, _ := Decode([]byte(v))
+	s, err := Decode([]byte(v))
+	if err == nil && !hasKey([]byte(v), onboardingKey) {
+		s.OnboardingDone = true
+	}
 	return s
+}
+
+// hasKey reports whether the JSON object data has the top-level key.
+func hasKey(data []byte, key string) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(data, &fields) != nil {
+		return false
+	}
+	_, ok := fields[key]
+	return ok
 }
 
 // Save writes s to the app's storage.

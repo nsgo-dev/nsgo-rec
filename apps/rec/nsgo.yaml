@@ -14,6 +14,9 @@ version: 0.1.0
 #   watchos: assets/AppIconWatch.icon   # an .icon drawn in circles, or a square PNG
 # nsgo dev uses the same names ending in -dev where they exist, or the files
 # dev.icon names.
+icon:
+  # Rendered from the brand's macOS app icon on Apple's icon grid, with transparent corners.
+  png: assets/Icon.png
 
 dev:
   # native: this machine's backend; web: the browser; ios: a connected iPhone; ios_simulator; android: a connected device or emulator.

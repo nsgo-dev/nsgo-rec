@@ -171,7 +171,7 @@ func dragLink(path string, made time.Time) string {
 	if os.MkdirAll(dir, 0o755) != nil {
 		return ""
 	}
-	link := filepath.Join(dir, output.FileName(made, filepath.Ext(path)))
+	link := filepath.Join(dir, output.FileName("", made, filepath.Ext(path)))
 	os.Remove(link)
 	if os.Link(path, link) != nil {
 		return ""
@@ -205,7 +205,7 @@ func (e *editState) copy() {
 
 // exportNow is export read without subscribing the computation running it, for key handlers and presses.
 func (e *editState) exportNow() Export {
-	return Export{Format: e.format.GetUntracked(), Range: e.rng.GetUntracked(), GIFFPS: e.gifFPS.GetUntracked(), GIFScale: e.scale.GetUntracked()}
+	return Export{Format: e.format.GetUntracked(), Range: e.rng.GetUntracked(), GIFFPS: e.gifFPS.GetUntracked(), GIFScale: e.scale.GetUntracked(), Name: ""}
 }
 
 // watchCopy notes the clipboard's file once a Copy this editor started ends: a new file there is the export's.
@@ -279,7 +279,7 @@ func (e *editState) placeReady(ctx context.Context, x Export, tmp string, made t
 		return
 	}
 	dir := filepath.Join(filepath.Dir(e.path), output.DragDir, output.ReadyDir)
-	dst := filepath.Join(dir, output.FileName(made, filepath.Ext(tmp)))
+	dst := filepath.Join(dir, output.FileName("", made, filepath.Ext(tmp)))
 	var st os.FileInfo
 	err := os.MkdirAll(dir, 0o755)
 	if err == nil {

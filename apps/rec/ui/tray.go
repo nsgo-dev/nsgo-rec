@@ -17,9 +17,6 @@ import (
 // trayIconWidth is the width of the drawn menu bar icon, a standard icon's; the time of a running recording is the icon's title beside it, which the menu bar sizes.
 const trayIconWidth = 22
 
-// recordingRed is the red of a running recording, macOS's system red.
-var recordingRed = core.RGB(0xff3b30)
-
 // NewTray adds Rec's menu bar icon for c under app. The icon draws the state: a record mark when idle, a red stop button with the elapsed time beside it while recording, the countdown's seconds before it, and a progress ring while exporting. A click toggles (Controller.Toggle), stops a recording, and brings the editor to the front while one is open; a secondary click shows the menu for the state.
 func NewTray(app *core.Scope, c *Controller) *desktop.Tray {
 	tr := desktop.NewTray(app, desktop.TrayOptions{

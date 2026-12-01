@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/media"
@@ -64,8 +65,11 @@ func (s State) String() string {
 // pollInterval is how often a running recording's stats are read.
 const pollInterval = 500 * time.Millisecond
 
-// UndoWindow is how long a discarded recording can be brought back.
-const UndoWindow = 5 * time.Second
+// UndoWindow is how long a discarded recording can be brought back, and how long a notice with an action stays.
+const UndoWindow = 6 * time.Second
+
+// noticeTime is how long a notice without an action stays.
+const noticeTime = 3 * time.Second
 
 // Export says what to make of the recording being edited.
 type Export struct {
@@ -75,6 +79,8 @@ type Export struct {
 	Range media.Range
 	// GIFFPS and GIFScale are the GIF's frame rate and its size in percent; MP4 ignores them.
 	GIFFPS, GIFScale int
+	// Name is the user's title for the file, without extension; "" is the default name, "Recording YYYY-MM-DD at HH.MM.SS".
+	Name string
 }
 
 // GIFEncoder writes the part r of the recording master to out as an animated GIF at fps frames per second and scale percent of its size, reading frames through m, and reports progress from 0 to 1. It stops with ctx's error when ctx is done. The gif package provides it; app.go wires it.
@@ -84,12 +90,12 @@ type GIFEncoder func(ctx context.Context, m media.Media, master string, r media.
 type Output interface {
 	// TempPath returns a new path, not yet existing, in the app's cache directory, ending in ext (".mp4" or ".gif"); its directory exists.
 	TempPath(ext string) (string, error)
-	// Save moves src into the save directory s names (s.SaveDir, or ~/Movies/Rec) under a new name for the recording's time made and its format, such as "Recording 2026-12-01 at 10.39.27.mp4", reveals it in Finder and calls done with its path. token is the save directory's refreshed grant, which replaces s.SaveDirToken, or "" when it did not change.
-	Save(cx *core.Scope, src string, made time.Time, s settings.Settings, done func(path, token string, err error))
-	// SaveAs asks the user where to save src with the system's dialog, suggesting the name Save would give it, moves it there and calls done with its path; done gets "" and nil when the user cancels, and src stays.
-	SaveAs(cx *core.Scope, src string, made time.Time, done func(path string, err error))
-	// Copy puts the file at path on the clipboard, named for the recording's time made, keeping a copy of its own so that path may be removed once done is called.
-	Copy(cx *core.Scope, path string, made time.Time, done func(error))
+	// Save moves src into the save directory s names (s.SaveDir, or ~/Movies/Rec) under a new name, the user's title name with its format's extension, or for "" one for the recording's time made, such as "Recording 2026-12-01 at 10.39.27.mp4"; a name taken gets " 2", " 3" and so on. It reveals the file in Finder and calls done with its path. token is the save directory's refreshed grant, which replaces s.SaveDirToken, or "" when it did not change.
+	Save(cx *core.Scope, src string, made time.Time, name string, s settings.Settings, done func(path, token string, err error))
+	// SaveAs asks the user where to save src with the system's dialog, suggesting the name Save would give it for name and made, moves it there and calls done with its path; done gets "" and nil when the user cancels, and src stays.
+	SaveAs(cx *core.Scope, src string, made time.Time, name string, done func(path string, err error))
+	// Copy puts the file at path on the clipboard, named as Save would name it for name and made, keeping a copy of its own so that path may be removed once done is called.
+	Copy(cx *core.Scope, path string, made time.Time, name string, done func(error))
 	// Remove deletes the file at path; a missing file is not an error.
 	Remove(path string) error
 }
@@ -115,6 +121,8 @@ type Views struct {
 	CloseEditor func()
 	// OpenPermission shows the window that guides the user to grant Screen Recording.
 	OpenPermission func()
+	// OpenOnboarding shows the first-run onboarding at step 0 (welcome), 1 (Screen Recording permission) or 2 (the shortcut); it calls FinishOnboarding when the user ends it.
+	OpenOnboarding func(step int)
 	// OpenSettings shows the settings window.
 	OpenSettings func()
 	// ShowError tells the user message, beyond the Error getter the views read.
@@ -141,6 +149,13 @@ type Controller struct {
 	discarding *core.Signal[bool]
 	errMsg     *core.Signal[string]
 	prefs      *core.Signal[settings.Settings]
+	// total is the seconds the running countdown started from, 0 when none runs.
+	total *core.Signal[int]
+	// notice is the notice showing, its zero value when none; noticeID numbers the notices made.
+	notice   *core.Signal[Notice]
+	noticeID int
+	// discarded is the recording DiscardRecording threw away, kept for Undo until UndoWindow passes; nil when none.
+	discarded *discardedRecording
 
 	// gen changes whenever a start, countdown or export is abandoned, so that what a goroutine posts for an older one is dropped.
 	gen     int
@@ -152,10 +167,32 @@ type Controller struct {
 	stopTimer    func() bool
 	stopPoll     func() bool
 	stopDiscard  func() bool
+	stopNotice   func() bool
+	stopRemove   func() bool
 	cancelExport context.CancelFunc
 }
 
-// NewController returns an idle Controller living in cx, normally the app's scope, with the settings stored in cx's storage.
+// discardedRecording is a recording DiscardRecording finished and is about to delete.
+type discardedRecording struct {
+	path string
+	dur  time.Duration
+	fps  int
+	// notice is the ID of the notice offering Undo.
+	notice int
+}
+
+// Notice is a short message the views show over everything, as a toast, with an optional action such as Undo.
+type Notice struct {
+	// ID tells notices apart; a new notice, even of the same text, has a new one.
+	ID int
+	// Text is the message.
+	Text string
+	// Action labels the notice's button, "" for none; OnAction runs when it is pressed.
+	Action   string
+	OnAction func()
+}
+
+// NewController returns an idle Controller living in cx, normally the app's scope, with the settings stored in cx's storage. It opens no view: app.go wires Views, then calls Start.
 func NewController(cx *core.Scope, deps Deps) *Controller {
 	c := &Controller{
 		cx:         cx,
@@ -170,6 +207,8 @@ func NewController(cx *core.Scope, deps Deps) *Controller {
 		discarding: core.NewSignal(cx, false),
 		errMsg:     core.NewSignal(cx, ""),
 		prefs:      core.NewSignalFunc(cx, settings.Load(cx), settings.Settings.Equal),
+		total:      core.NewSignal(cx, 0),
+		notice:     core.NewSignalFunc(cx, Notice{}, func(a, b Notice) bool { return a.ID == b.ID }),
 	}
 	cx.Run(func() { c.ctx = cx.Context() })
 	return c
@@ -194,6 +233,15 @@ func (c *Controller) Target() recorder.Target { return c.target.Get() }
 
 // CountdownLeft returns the seconds the countdown has left, 0 outside StateCountdown.
 func (c *Controller) CountdownLeft() int { return c.left.Get() }
+
+// CountdownTotal returns the seconds the current countdown started from, for a ring that empties; 0 when none runs.
+func (c *Controller) CountdownTotal() int { return c.total.Get() }
+
+// Notice returns the notice showing and true, or false when there is none.
+func (c *Controller) Notice() (Notice, bool) {
+	n := c.notice.Get()
+	return n, n.ID != 0
+}
 
 // Stats returns the running recording's progress, read every half second.
 func (c *Controller) Stats() recorder.Stats { return c.stats.Get() }
@@ -252,6 +300,72 @@ func (c *Controller) ShowError(err error) {
 // DismissError clears the current error.
 func (c *Controller) DismissError() { c.errMsg.Set("") }
 
+// Start opens the first-run onboarding at its first step unless the user has been through it; app.go calls it once Views are set.
+func (c *Controller) Start() {
+	if !c.prefs.GetUntracked().OnboardingDone && c.Views.OpenOnboarding != nil {
+		c.Views.OpenOnboarding(0)
+	}
+}
+
+// FinishOnboarding records that the user went through onboarding, so it does not open again, and starts selecting a target of the quick panel's mode when record is true. The onboarding closes its own window.
+func (c *Controller) FinishOnboarding(record bool) {
+	s := c.prefs.GetUntracked()
+	s.OnboardingDone = true
+	if err := c.SetSettings(s); err != nil {
+		c.ShowError(err)
+	}
+	if record {
+		c.StartSelect(c.prefs.GetUntracked().Mode)
+	}
+}
+
+// SetMode stores k as the quick panel's mode, which it offers next time.
+func (c *Controller) SetMode(k recorder.TargetKind) {
+	s := c.prefs.GetUntracked()
+	s.Mode = k
+	if err := c.SetSettings(s); err != nil {
+		c.ShowError(err)
+	}
+}
+
+// SetAspect stores a, one of settings.Aspects' names, as the region's aspect ratio; anything else stores a free region.
+func (c *Controller) SetAspect(a string) {
+	s := c.prefs.GetUntracked()
+	s.Aspect = a
+	if err := c.SetSettings(s); err != nil {
+		c.ShowError(err)
+	}
+}
+
+// ---- Notices ----
+
+// Notify shows a notice of text, replacing the one showing. With an action, labelled action and running onAction when pressed, it stays UndoWindow; without, 3 seconds.
+func (c *Controller) Notify(text, action string, onAction func()) {
+	c.stop(&c.stopNotice)
+	c.noticeID++
+	id := c.noticeID
+	c.notice.Set(Notice{ID: id, Text: text, Action: action, OnAction: onAction})
+	d := noticeTime
+	if action != "" {
+		d = UndoWindow
+	}
+	c.stopNotice = c.after(d, func() {
+		if c.notice.GetUntracked().ID == id {
+			c.stopNotice = nil
+			c.notice.Set(Notice{})
+		}
+	})
+}
+
+// DismissNotice hides the notice showing.
+func (c *Controller) DismissNotice() {
+	c.stop(&c.stopNotice)
+	c.notice.Set(Notice{})
+}
+
+// noticeIs reports whether the notice showing is the one numbered id.
+func (c *Controller) noticeIs(id int) bool { return id != 0 && c.notice.GetUntracked().ID == id }
+
 // ---- Selecting and recording ----
 
 // Toggle is the hot key's and the tray icon's action: it starts selecting a region when idle, stops a running recording, cancels a selection, countdown or start, and brings the editor to the front while a recording is in it.
@@ -275,6 +389,8 @@ func (c *Controller) StartSelect(kind recorder.TargetKind) {
 	if c.state.GetUntracked() != StateIdle {
 		return
 	}
+	// A recording discarded a moment ago goes now: Undo would open its editor over the new selection.
+	c.finishDiscardRecording()
 	c.DismissError()
 	c.cx.PermissionStatus(core.PermissionScreenRecording, func(s core.PermissionStatus) {
 		if c.state.GetUntracked() != StateIdle {
@@ -319,6 +435,7 @@ func (c *Controller) countdown() {
 	c.gen++
 	gen := c.gen
 	c.state.Set(StateCountdown)
+	c.total.Set(n)
 	c.left.Set(n)
 	var tick func()
 	tick = func() {
@@ -337,6 +454,13 @@ func (c *Controller) countdown() {
 	c.stopTimer = c.after(time.Second, tick)
 }
 
+// SkipCountdown starts recording at once during the countdown; at any other time it does nothing.
+func (c *Controller) SkipCountdown() {
+	if c.state.GetUntracked() == StateCountdown {
+		c.StartRecording()
+	}
+}
+
 // StartRecording starts recording the selected target now, skipping what is left of the countdown.
 func (c *Controller) StartRecording() {
 	switch c.state.GetUntracked() {
@@ -346,6 +470,7 @@ func (c *Controller) StartRecording() {
 	}
 	c.stop(&c.stopTimer)
 	c.left.Set(0)
+	c.total.Set(0)
 	out, err := c.deps.Output.TempPath(".mp4")
 	if err != nil {
 		c.fail(err)
@@ -433,6 +558,69 @@ func (c *Controller) Stop() {
 	}()
 }
 
+// DiscardRecording ends the running recording and throws it away after UndoWindow: the file is finished, the overlay closes and a notice offers Undo, which opens it in the editor (UndoDiscardRecording). A new selection deletes it at once.
+func (c *Controller) DiscardRecording() {
+	if c.state.GetUntracked() != StateRecording {
+		return
+	}
+	dur, fps := c.stats.GetUntracked().Duration, c.recFPS
+	sess := c.dropSession()
+	c.gen++
+	gen := c.gen
+	c.state.Set(StateStopping)
+	go func() {
+		path, err := sess.Stop()
+		c.cx.Post(func() {
+			if gen != c.gen || c.state.GetUntracked() != StateStopping {
+				if err == nil {
+					c.remove(path)
+				}
+				return
+			}
+			if err != nil {
+				c.fail(err)
+				return
+			}
+			c.toIdle()
+			c.finishDiscardRecording()
+			c.Notify(fmt.Sprintf("Discarded %s recording", Clock(dur)), "Undo", c.UndoDiscardRecording)
+			c.discarded = &discardedRecording{path: path, dur: dur, fps: fps, notice: c.noticeID}
+			c.stopRemove = c.after(UndoWindow, c.finishDiscardRecording)
+		})
+	}()
+}
+
+// UndoDiscardRecording brings back the recording DiscardRecording threw away, opening it in the editor as Stop would, while idle and within UndoWindow; otherwise it does nothing.
+func (c *Controller) UndoDiscardRecording() {
+	d := c.discarded
+	if d == nil || c.state.GetUntracked() != StateIdle {
+		return
+	}
+	c.stop(&c.stopRemove)
+	c.discarded = nil
+	if c.noticeIs(d.notice) {
+		c.DismissNotice()
+	}
+	// Through StateStopping, OpenEditor replaces a recording closed unsaved, deleting it, as after Stop.
+	c.state.Set(StateStopping)
+	c.masterFPS = d.fps
+	c.OpenEditor(d.path)
+}
+
+// finishDiscardRecording deletes the recording DiscardRecording threw away, if any, and takes its notice down.
+func (c *Controller) finishDiscardRecording() {
+	c.stop(&c.stopRemove)
+	d := c.discarded
+	if d == nil {
+		return
+	}
+	c.discarded = nil
+	if c.noticeIs(d.notice) {
+		c.DismissNotice()
+	}
+	c.remove(d.path)
+}
+
 // Restart throws the running recording away and records the same target again, after the countdown.
 func (c *Controller) Restart() {
 	if c.state.GetUntracked() != StateRecording {
@@ -489,6 +677,7 @@ func (c *Controller) fail(err error) {
 // toIdle goes back to idle and hides the overlay.
 func (c *Controller) toIdle() {
 	c.left.Set(0)
+	c.total.Set(0)
 	c.state.Set(StateIdle)
 	call(c.Views.CloseOverlay)
 }
@@ -567,7 +756,7 @@ func (c *Controller) Save(e Export) {
 	c.export(e, func(x exportRun) {
 		c.saving = x.master
 		s := c.prefs.GetUntracked()
-		c.deps.Output.Save(c.cx, x.path, x.made, s, func(saved, token string, err error) {
+		c.deps.Output.Save(c.cx, x.path, x.made, e.Name, s, func(saved, token string, err error) {
 			c.refreshToken(s.SaveDirToken, token)
 			c.saved(x, saved, err)
 		})
@@ -590,7 +779,7 @@ func (c *Controller) refreshToken(old, token string) {
 func (c *Controller) SaveAs(cx *core.Scope, e Export) {
 	c.export(e, func(x exportRun) {
 		c.saving = x.master
-		c.deps.Output.SaveAs(cx, x.path, x.made, func(saved string, err error) {
+		c.deps.Output.SaveAs(cx, x.path, x.made, e.Name, func(saved string, err error) {
 			c.saved(x, saved, err)
 		})
 	})
@@ -599,12 +788,14 @@ func (c *Controller) SaveAs(cx *core.Scope, e Export) {
 // Copy exports e and puts the file on the clipboard; the editor stays.
 func (c *Controller) Copy(e Export) {
 	c.export(e, func(x exportRun) {
-		c.deps.Output.Copy(c.cx, x.path, x.made, func(err error) {
+		c.deps.Output.Copy(c.cx, x.path, x.made, e.Name, func(err error) {
 			x.done()
 			x.remove()
 			if err != nil {
 				c.ShowError(err)
+				return
 			}
+			c.Notify("Copied", "", nil)
 		})
 	})
 }
@@ -629,6 +820,7 @@ func (c *Controller) saved(x exportRun, saved string, err error) {
 	if err := c.SetSettings(c.prefs.GetUntracked().AddRecent(saved)); err != nil {
 		c.ShowError(err)
 	}
+	c.Notify("Saved to "+filepath.Base(filepath.Dir(saved)), "", nil)
 	if x.master != x.path {
 		c.remove(x.master)
 	}

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo/core"
@@ -92,16 +93,16 @@ func (o *Output) TempPath(ext string) (string, error) {
 	}
 }
 
-// Save moves src into the save directory under a new name for the recording's time made (FileName), reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else ~/Movies/Rec; it is created when missing. done's token is the grant OpenDirectory refreshed, as for a stale bookmark, which the caller stores in place of s.SaveDirToken; "" when it did not change.
-func (o *Output) Save(cx *core.Scope, src string, made time.Time, s settings.Settings, done func(path, token string, err error)) {
+// Save moves src into the save directory under a new name, the user's title name or else one for the recording's time made (FileName), reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else ~/Movies/Rec; it is created when missing. done's token is the grant OpenDirectory refreshed, as for a stale bookmark, which the caller stores in place of s.SaveDirToken; "" when it did not change.
+func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s settings.Settings, done func(path, token string, err error)) {
 	o.saveDir(cx, s, func(dir, token string, err error) {
 		if err != nil {
 			done("", token, err)
 			return
 		}
-		name := FileName(made, filepath.Ext(src))
+		file := FileName(name, made, filepath.Ext(src))
 		go func() {
-			path, err := moveNew(src, dir, name)
+			path, err := moveNew(src, dir, file)
 			cx.Post(func() {
 				if err == nil {
 					desktop.RevealFile(cx, path, func(error) {})
@@ -153,9 +154,9 @@ func DefaultDir(cx *core.Scope) (string, error) {
 	return filepath.Join(movies, AppName), nil
 }
 
-// SaveAs asks where to save src with the system's save dialog, suggesting the name for the recording's time made, writes it there, deletes src and calls done with the path; done gets "" and nil when the user cancels, and src stays.
-func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, done func(path string, err error)) {
-	opts := core.SaveOptions{Name: FileName(made, filepath.Ext(src)), Path: src}
+// SaveAs asks where to save src with the system's save dialog, suggesting the name Save gives it (FileName of name and made), writes it there, deletes src and calls done with the path; done gets "" and nil when the user cancels, and src stays.
+func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, name string, done func(path string, err error)) {
+	opts := core.SaveOptions{Name: FileName(name, made, filepath.Ext(src)), Path: src}
 	if dir, err := DefaultDir(cx); err == nil {
 		if _, err := os.Stat(dir); err == nil {
 			opts.Start = dir
@@ -175,10 +176,10 @@ func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, done func(pa
 	})
 }
 
-// Copy puts the file at path on the clipboard as a file, and a GIF under MaxClipboardGIF as GIF data too. The clipboard gets a copy of its own in the cache, named for the recording's time made and replacing the one copied before, so path may be removed once done is called.
-func (o *Output) Copy(cx *core.Scope, path string, made time.Time, done func(error)) {
+// Copy puts the file at path on the clipboard as a file, and a GIF under MaxClipboardGIF as GIF data too. The clipboard gets a copy of its own in the cache, named as Save names it (FileName of name and made) and replacing the one copied before, so path may be removed once done is called.
+func (o *Output) Copy(cx *core.Scope, path string, made time.Time, name string, done func(error)) {
 	go func() {
-		dst, data, err := o.clip(path, made)
+		dst, data, err := o.clip(path, FileName(name, made, filepath.Ext(path)))
 		cx.Post(func() {
 			if err != nil {
 				done(err)
@@ -193,8 +194,8 @@ func (o *Output) Copy(cx *core.Scope, path string, made time.Time, done func(err
 	}()
 }
 
-// clip makes the clipboard's copy of path and returns it, with the GIF's bytes when it is a GIF small enough to paste as an image.
-func (o *Output) clip(path string, made time.Time) (string, []byte, error) {
+// clip makes the clipboard's copy of path, named file, and returns it, with the GIF's bytes when it is a GIF small enough to paste as an image.
+func (o *Output) clip(path, file string) (string, []byte, error) {
 	dir := o.clipboard()
 	if err := os.RemoveAll(dir); err != nil {
 		return "", nil, err
@@ -202,7 +203,7 @@ func (o *Output) clip(path string, made time.Time) (string, []byte, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", nil, err
 	}
-	dst := filepath.Join(dir, FileName(made, filepath.Ext(path)))
+	dst := filepath.Join(dir, file)
 	if err := linkOrCopy(path, dst); err != nil {
 		return "", nil, err
 	}
@@ -235,18 +236,37 @@ func (o *Output) Remove(path string) error {
 	return nil
 }
 
-// FileName returns a saved recording's name for time t and extension ext: "Recording 2026-12-01 at 10.39.27.mp4".
-func FileName(t time.Time, ext string) string {
+// MaxNameBytes is the most bytes of a user's title FileName keeps, short of a file system's 255 with room for a number and an extension.
+const MaxNameBytes = 200
+
+// FileName returns a saved recording's name with extension ext: the user's title name, cleaned by CleanName, or when that is empty the name for the recording's time t, "Recording 2026-12-01 at 10.39.27.mp4".
+func FileName(name string, t time.Time, ext string) string {
+	if name = CleanName(name); name != "" {
+		return name + ext
+	}
 	return "Recording " + t.Format("2006-01-02 at 15.04.05") + ext
 }
 
-// Numbered returns name as the nth file of that name: name itself for 1, else with " (n)" before its extension, "Recording … (2).mp4".
+// CleanName makes a user's title fit a file name: it drops "/" and ":", which macOS paths and Finder reserve, trims surrounding spaces and keeps at most MaxNameBytes bytes, cut between characters.
+func CleanName(name string) string {
+	name = strings.TrimSpace(strings.NewReplacer("/", "", ":", "").Replace(name))
+	if len(name) > MaxNameBytes {
+		cut := MaxNameBytes
+		for cut > 0 && !utf8.RuneStart(name[cut]) {
+			cut--
+		}
+		name = strings.TrimSpace(name[:cut])
+	}
+	return name
+}
+
+// Numbered returns name as the nth file of that name: name itself for 1, else with " n" before its extension, as Finder numbers copies: "Recording … 2.mp4".
 func Numbered(name string, n int) string {
 	if n <= 1 {
 		return name
 	}
 	ext := filepath.Ext(name)
-	return fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), n, ext)
+	return fmt.Sprintf("%s %d%s", strings.TrimSuffix(name, ext), n, ext)
 }
 
 // moveNew moves src into dir, created when missing, under name, or Numbered(name, n) for the first n free, and returns the new path. It never replaces a file: on one volume it hard-links and then deletes src; across volumes it copies beside the destination first, so the name appears only once the file is complete. Once the new name exists the move has succeeded: a src that cannot be deleted then is left for the cache's stale cleanup, not reported, as an error would have the user save a second copy.

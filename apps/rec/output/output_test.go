@@ -21,21 +21,21 @@ var at = time.Date(2026, 12, 1, 10, 39, 27, 0, time.Local)
 var made = at.Add(-time.Hour)
 
 func TestFileName(t *testing.T) {
-	if got, want := FileName(at, ".mp4"), "Recording 2026-12-01 at 10.39.27.mp4"; got != want {
+	if got, want := FileName("", at, ".mp4"), "Recording 2026-12-01 at 10.39.27.mp4"; got != want {
 		t.Errorf("FileName = %q, want %q", got, want)
 	}
-	if got, want := FileName(at, ".gif"), "Recording 2026-12-01 at 10.39.27.gif"; got != want {
+	if got, want := FileName("", at, ".gif"), "Recording 2026-12-01 at 10.39.27.gif"; got != want {
 		t.Errorf("FileName = %q, want %q", got, want)
 	}
 }
 
 func TestNumbered(t *testing.T) {
-	name := FileName(at, ".mp4")
+	name := FileName("", at, ".mp4")
 	for n, want := range map[int]string{
 		0: name,
 		1: name,
-		2: "Recording 2026-12-01 at 10.39.27 (2).mp4",
-		3: "Recording 2026-12-01 at 10.39.27 (3).mp4",
+		2: "Recording 2026-12-01 at 10.39.27 2.mp4",
+		3: "Recording 2026-12-01 at 10.39.27 3.mp4",
 	} {
 		if got := Numbered(name, n); got != want {
 			t.Errorf("Numbered(%d) = %q, want %q", n, got, want)
@@ -61,7 +61,7 @@ func read(t *testing.T, path string) string {
 
 func TestMoveNewNumbersTakenNames(t *testing.T) {
 	src, dir := t.TempDir(), filepath.Join(t.TempDir(), "Movies", "Rec")
-	name := FileName(at, ".mp4")
+	name := FileName("", at, ".mp4")
 	var got []string
 	for i := range 3 {
 		p := filepath.Join(src, "rec.mp4")
@@ -78,7 +78,7 @@ func TestMoveNewNumbersTakenNames(t *testing.T) {
 		}
 		got = append(got, filepath.Base(path))
 	}
-	want := []string{name, "Recording 2026-12-01 at 10.39.27 (2).mp4", "Recording 2026-12-01 at 10.39.27 (3).mp4"}
+	want := []string{name, "Recording 2026-12-01 at 10.39.27 2.mp4", "Recording 2026-12-01 at 10.39.27 3.mp4"}
 	if !slices.Equal(got, want) {
 		t.Errorf("names = %q, want %q", got, want)
 	}
@@ -86,7 +86,7 @@ func TestMoveNewNumbersTakenNames(t *testing.T) {
 
 func TestMoveNewSkipsAGap(t *testing.T) {
 	src, dir := t.TempDir(), t.TempDir()
-	name := FileName(at, ".gif")
+	name := FileName("", at, ".gif")
 	write(t, filepath.Join(dir, name), "first")
 	write(t, filepath.Join(dir, Numbered(name, 2)), "second")
 	p := filepath.Join(src, "rec.gif")
@@ -112,7 +112,7 @@ func TestMoveNewSucceedsWhenTheSourceStays(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(src, 0o755) })
-	path, err := moveNew(p, dir, FileName(at, ".mp4"))
+	path, err := moveNew(p, dir, FileName("", at, ".mp4"))
 	if err != nil {
 		t.Fatalf("moveNew reported %v once the file was saved", err)
 	}
@@ -154,7 +154,7 @@ func TestTempPathIsNewAndCleaned(t *testing.T) {
 	if err := os.MkdirAll(drag, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(drag, FileName(at, ".mp4"))
+	link := filepath.Join(drag, FileName("", at, ".mp4"))
 	write(t, link, "d")
 	if err := os.Chtimes(link, old, old); err != nil {
 		t.Fatal(err)
@@ -218,7 +218,7 @@ func TestSaveMovesAndReveals(t *testing.T) {
 		src := temp(t, o, ".mp4", content)
 		var got string
 		app.Post(func() {
-			o.Save(cx, src, made, s, func(path, token string, err error) {
+			o.Save(cx, src, made, "", s, func(path, token string, err error) {
 				if err != nil || token != "" {
 					t.Error(token, err)
 				}
@@ -234,7 +234,7 @@ func TestSaveMovesAndReveals(t *testing.T) {
 		}
 		paths = append(paths, got)
 	}
-	want := []string{filepath.Join(dir, FileName(made, ".mp4")), filepath.Join(dir, Numbered(FileName(made, ".mp4"), 2))}
+	want := []string{filepath.Join(dir, FileName("", made, ".mp4")), filepath.Join(dir, Numbered(FileName("", made, ".mp4"), 2))}
 	if !slices.Equal(paths, want) {
 		t.Errorf("saved %q, want %q", paths, want)
 	}
@@ -254,7 +254,7 @@ func TestSaveUsesTheDirectoryToken(t *testing.T) {
 		src := temp(t, o, ".gif", "gif")
 		done := false
 		app.Post(func() {
-			o.Save(cx, src, made, s, func(p, tok string, err error) {
+			o.Save(cx, src, made, "", s, func(p, tok string, err error) {
 				if err != nil {
 					t.Error(err)
 				}
@@ -265,7 +265,7 @@ func TestSaveUsesTheDirectoryToken(t *testing.T) {
 		return path, token
 	}
 	got, token := save()
-	if want := filepath.Join(granted, FileName(made, ".gif")); got != want || token != "" {
+	if want := filepath.Join(granted, FileName("", made, ".gif")); got != want || token != "" {
 		t.Errorf("saved %q with token %q, want %q and no new token", got, token, want)
 	}
 
@@ -280,7 +280,7 @@ func TestSaveAs(t *testing.T) {
 	app, cx, o := start(t)
 	dst := filepath.Join(t.TempDir(), "Mine.mp4")
 	app.SaveFile = func(r nsgotest.FileSave) string {
-		if r.Name != FileName(made, ".mp4") {
+		if r.Name != FileName("", made, ".mp4") {
 			t.Errorf("suggested %q", r.Name)
 		}
 		return dst
@@ -289,7 +289,7 @@ func TestSaveAs(t *testing.T) {
 	var got string
 	done := false
 	app.Post(func() {
-		o.SaveAs(cx, src, made, func(path string, err error) {
+		o.SaveAs(cx, src, made, "", func(path string, err error) {
 			if err != nil {
 				t.Error(err)
 			}
@@ -309,7 +309,7 @@ func TestSaveAs(t *testing.T) {
 	src = temp(t, o, ".mp4", "again")
 	done = false
 	app.Post(func() {
-		o.SaveAs(cx, src, made, func(path string, err error) {
+		o.SaveAs(cx, src, made, "", func(path string, err error) {
 			if path != "" || err != nil {
 				t.Errorf("cancel gave %q, %v", path, err)
 			}
@@ -327,7 +327,7 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 	src := temp(t, o, ".gif", "GIF89a")
 	done := false
 	app.Post(func() {
-		o.Copy(cx, src, made, func(err error) {
+		o.Copy(cx, src, made, "", func(err error) {
 			if err != nil {
 				t.Error(err)
 			}
@@ -339,7 +339,7 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	clip := o.ClipboardFile()
-	if filepath.Base(clip) != FileName(made, ".gif") || read(t, clip) != "GIF89a" {
+	if filepath.Base(clip) != FileName("", made, ".gif") || read(t, clip) != "GIF89a" {
 		t.Fatalf("clipboard file %q", clip)
 	}
 	if len(app.ClipboardItems) != 1 {
@@ -366,7 +366,7 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 	// The next copy replaces the clipboard's file; an MP4 goes as a file alone.
 	src = temp(t, o, ".mp4", "movie")
 	done = false
-	app.Post(func() { o.Copy(cx, src, made, func(error) { done = true }) })
+	app.Post(func() { o.Copy(cx, src, made, "", func(error) { done = true }) })
 	app.WaitUntil(5*time.Second, func() bool { return done })
 	if _, err := os.Stat(clip); !os.IsNotExist(err) {
 		t.Errorf("the previous clipboard file stayed: %v", err)
@@ -374,5 +374,59 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 	last := app.ClipboardItems[len(app.ClipboardItems)-1]
 	if len(last.Representations) != 1 || last.Representations[0].Type != typeFileURL {
 		t.Errorf("MP4 clipboard item = %+v", last)
+	}
+}
+
+// save saves a new temporary file holding content under name into dir and returns its path.
+func save(t *testing.T, app *nsgotest.App, cx *core.Scope, o *Output, dir, name, content string) string {
+	t.Helper()
+	s := settings.Defaults()
+	s.SaveDir = dir
+	src := temp(t, o, ".mp4", content)
+	var got string
+	app.Post(func() {
+		o.Save(cx, src, made, name, s, func(path, _ string, err error) {
+			if err != nil {
+				t.Error(err)
+			}
+			got = path
+		})
+	})
+	app.WaitUntil(5*time.Second, func() bool { return got != "" })
+	return got
+}
+
+func TestSaveUsesName(t *testing.T) {
+	app, cx, o := start(t)
+	dir := t.TempDir()
+	if got, want := save(t, app, cx, o, dir, "Bug repro", "one"), filepath.Join(dir, "Bug repro.mp4"); got != want || read(t, got) != "one" {
+		t.Fatalf("saved %q, want %q", got, want)
+	}
+	if got, want := save(t, app, cx, o, dir, "", "two"), filepath.Join(dir, FileName("", made, ".mp4")); got != want {
+		t.Fatalf("saved %q without a name, want %q", got, want)
+	}
+}
+
+func TestSaveNameSanitizedAndDeduped(t *testing.T) {
+	app, cx, o := start(t)
+	dir := t.TempDir()
+	var paths []string
+	for _, content := range []string{"one", "two", "three"} {
+		paths = append(paths, save(t, app, cx, o, dir, "  a/b: demo  ", content))
+	}
+	want := []string{filepath.Join(dir, "ab demo.mp4"), filepath.Join(dir, "ab demo 2.mp4"), filepath.Join(dir, "ab demo 3.mp4")}
+	if !slices.Equal(paths, want) {
+		t.Fatalf("saved %q, want %q", paths, want)
+	}
+	// A long title is cut to MaxNameBytes between characters; one of separators alone is no title.
+	long := strings.Repeat("é", MaxNameBytes)
+	if got := CleanName(long); len(got) != MaxNameBytes || got != strings.Repeat("é", MaxNameBytes/2) {
+		t.Fatalf("CleanName kept %d bytes", len(got))
+	}
+	if got := CleanName("x" + long); len(got) > MaxNameBytes || !strings.HasPrefix(got, "x") {
+		t.Fatalf("CleanName cut %q", got)
+	}
+	if got := FileName(" /: ", made, ".gif"); got != FileName("", made, ".gif") {
+		t.Fatalf("FileName of separators alone = %q", got)
 	}
 }

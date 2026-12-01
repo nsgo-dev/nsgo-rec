@@ -141,22 +141,6 @@ func TestShortcutFieldPausesTheShortcut(t *testing.T) {
 	}
 }
 
-func TestHotKeyText(t *testing.T) {
-	for key, want := range map[string]string{
-		"mod+shift+6":  "⇧⌘6",
-		"ctrl+alt+r":   "⌃⌥R",
-		"mod+space":    "⌘Space",
-		"f5":           "F5",
-		"mod+shift+up": "⇧⌘↑",
-		"mod++":        "⌘+",
-		"mod+left":     "⌘←",
-	} {
-		if got := hotKeyText(key); got != want {
-			t.Errorf("hotKeyText(%q) = %q, want %q", key, got, want)
-		}
-	}
-}
-
 func TestHotKeyOf(t *testing.T) {
 	for _, c := range []struct {
 		k    core.KeyEvent

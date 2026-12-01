@@ -235,7 +235,7 @@ func TestClock(t *testing.T) {
 
 func TestHotKeyRegistersTheSettingsKey(t *testing.T) {
 	u := startRecUI(t, noCountdown())
-	if k, s := core.Untracked(u.c.cx, u.hk.Key), core.Untracked(u.c.cx, u.hk.State); k != "mod+shift+6" || s != core.HotKeyRegistered {
+	if k, s := core.Untracked(u.c.cx, u.hk.Key), core.Untracked(u.c.cx, u.hk.State); k != "alt+shift+r" || s != core.HotKeyRegistered {
 		t.Fatalf("hot key %q %v", k, s)
 	}
 	s := u.c.Settings()
@@ -256,42 +256,12 @@ func TestHotKeyRegistersTheSettingsKey(t *testing.T) {
 }
 
 func TestATakenHotKeyShowsNoAlert(t *testing.T) {
-	u := startRecUI(t, noCountdown(), nsgotest.HotKeyTaken("mod+shift+6"))
+	u := startRecUI(t, noCountdown(), nsgotest.HotKeyTaken("alt+shift+r"))
 	if s := core.Untracked(u.c.cx, u.hk.State); s != core.HotKeyTaken {
 		t.Fatalf("state = %v, want taken", s)
 	}
 	// The settings window marks the shortcut; nothing interrupts the user at launch.
 	if e := core.Untracked(u.c.cx, u.c.Error); e != "" {
 		t.Fatalf("error = %q, want none", e)
-	}
-}
-
-func TestPermissionGuideThenRestart(t *testing.T) {
-	u := startRecUI(t, noCountdown())
-	u.app.Permissions[core.PermissionScreenRecording] = core.PermissionDenied
-	u.do(func() { u.c.StartSelect(recorder.TargetRegion) })
-	if s := u.state(); s != StateIdle {
-		t.Fatalf("state = %v without permission, want idle", s)
-	}
-	w := u.app.Surface("title:Screen Recording")
-	w.Press("Open System Settings")
-	if u.app.Guide != core.PermissionScreenRecording {
-		t.Fatalf("guide = %q", u.app.Guide)
-	}
-	u.app.GrantPermission(core.PermissionScreenRecording)
-	w.Press("Restart to Enable")
-	if u.app.Restarts != 1 {
-		t.Fatalf("restarts = %d", u.app.Restarts)
-	}
-	// Opening it again brings back the same window.
-	u.do(func() { u.c.Views.OpenPermission() })
-	n := 0
-	for _, s := range u.surfaces(nsgotest.SurfaceWindow) {
-		if s.Config().Title == "Screen Recording" {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Fatalf("%d permission windows", n)
 	}
 }

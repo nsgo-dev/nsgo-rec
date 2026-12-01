@@ -185,3 +185,51 @@ func TestLoadDefaultsWithoutStorage(t *testing.T) {
 		t.Fatalf("Load = %+v", got)
 	}
 }
+
+func TestAspectAndModeNormalize(t *testing.T) {
+	for _, a := range Aspects {
+		s := Defaults()
+		s.Aspect = a.Name
+		if got := s.Normalize().Aspect; got != a.Name {
+			t.Errorf("Normalize changed aspect %q to %q", a.Name, got)
+		}
+	}
+	s := Defaults()
+	s.Aspect, s.Mode = "21:9", recorder.TargetKind(7)
+	if got := s.Normalize(); got.Aspect != "" || got.Mode != recorder.TargetRegion {
+		t.Fatalf("Normalize = aspect %q mode %v, want free and region", got.Aspect, got.Mode)
+	}
+	s.Mode = recorder.TargetWindow
+	if got := s.Normalize().Mode; got != recorder.TargetWindow {
+		t.Fatalf("Normalize changed the window mode to %v", got)
+	}
+	if d := Defaults(); d.Mode != recorder.TargetRegion || d.Aspect != "" || d.OnboardingDone || d.HotKey != "alt+shift+r" {
+		t.Fatalf("Defaults = %+v", d)
+	}
+}
+
+func TestOnboardingMigration(t *testing.T) {
+	load := func(stored map[string]string) Settings {
+		t.Helper()
+		var cx *core.Scope
+		opts := []nsgotest.Option{}
+		if stored != nil {
+			opts = append(opts, nsgotest.Storage(stored))
+		}
+		app := nsgotest.Start(t, func(s *core.Scope) core.Node { cx = s; return core.View{} }, opts...)
+		var got Settings
+		app.Post(func() { got = Load(cx) })
+		app.Settle()
+		return got
+	}
+	// Settings an earlier version stored lack the key: their user has used Rec, so onboarding is skipped, and their shortcut is kept.
+	if got := load(map[string]string{Key: `{"hotKey":"mod+shift+6","countdown":5}`}); !got.OnboardingDone || got.HotKey != "mod+shift+6" {
+		t.Fatalf("old settings = %+v, want onboarding done and the old shortcut", got)
+	}
+	if got := load(map[string]string{Key: `{"onboardingDone":false}`}); got.OnboardingDone {
+		t.Fatal("stored onboardingDone false came back true")
+	}
+	if got := load(nil); got.OnboardingDone {
+		t.Fatal("a new install skips onboarding")
+	}
+}

@@ -213,7 +213,7 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 						return "Type a shortcut"
 					}
 					if k := current(); k != "" {
-						return "Shortcut " + hotKeyText(k)
+						return "Shortcut " + ShortcutText(k)
 					}
 					return "No shortcut"
 				},
@@ -252,7 +252,7 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 						return "Type a shortcut"
 					}
 					if k := current(); k != "" {
-						return hotKeyText(k)
+						return ShortcutText(k)
 					}
 					return "None"
 				}}},
@@ -295,39 +295,4 @@ func isFunctionKey(key string) bool {
 	var n int
 	_, err := fmt.Sscanf(key, "f%d", &n)
 	return err == nil && n >= 1 && n <= 20 && key == fmt.Sprintf("f%d", n)
-}
-
-// hotKeyText shows a shortcut as macOS's menus do: "⇧⌘6", modifiers in Control, Option, Shift, Command order.
-func hotKeyText(key string) string {
-	parts := splitKey(key)
-	mods := parts[:len(parts)-1]
-	var b strings.Builder
-	for _, m := range []struct{ name, symbol string }{{"ctrl", "⌃"}, {"alt", "⌥"}, {"shift", "⇧"}, {"mod", "⌘"}, {"meta", "⌘"}} {
-		if slices.Contains(mods, m.name) {
-			b.WriteString(m.symbol)
-		}
-	}
-	name := parts[len(parts)-1]
-	symbols := map[string]string{"space": "Space", "enter": "↩", "escape": "⎋", "tab": "⇥", "backspace": "⌫", "delete": "⌦",
-		"left": "←", "right": "→", "up": "↑", "down": "↓", "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟"}
-	if s, ok := symbols[name]; ok {
-		name = s
-	} else {
-		name = strings.ToUpper(name)
-	}
-	b.WriteString(name)
-	return b.String()
-}
-
-// splitKey splits a shortcut at its "+" signs, keeping a "+" key itself: "mod++" is "mod" and "+".
-func splitKey(key string) []string {
-	var parts []string
-	start := 0
-	for i := 0; i < len(key); i++ {
-		if key[i] == '+' && i > start {
-			parts = append(parts, key[start:i])
-			start = i + 1
-		}
-	}
-	return append(parts, key[start:])
 }

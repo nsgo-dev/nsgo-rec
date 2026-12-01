@@ -44,13 +44,19 @@ type harness struct {
 
 func newHarness(t *testing.T, countdown int) *harness {
 	t.Helper()
-	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 10*time.Second, 30), out: outputfake.New(t.TempDir())}
 	s := settings.Defaults()
 	s.Countdown = countdown
 	data, err := settings.Encode(s)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return newHarnessStored(t, map[string]string{settings.Key: string(data)})
+}
+
+// newHarnessStored runs a Controller over stored as the app's storage.
+func newHarnessStored(t *testing.T, stored map[string]string) *harness {
+	t.Helper()
+	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 10*time.Second, 30), out: outputfake.New(t.TempDir())}
 	gif := func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
 		return h.gif(ctx, m, master, r, fps, scale, out, progress)
 	}
@@ -63,10 +69,11 @@ func newHarness(t *testing.T, countdown int) *harness {
 			OpenEditor:     func(path string) { h.log("editor " + filepath.Base(path)) },
 			CloseEditor:    func() { h.log("close editor") },
 			OpenPermission: func() { h.log("permission") },
+			OpenOnboarding: func(step int) { h.log(fmt.Sprintf("onboarding %d", step)) },
 			OpenSettings:   func() { h.log("settings") },
 			ShowError:      func(msg string) { h.log("error " + msg) },
 		}
-	}, nsgotest.Storage(map[string]string{settings.Key: string(data)}))
+	}, nsgotest.Storage(stored))
 	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
 	return h
 }
@@ -642,4 +649,214 @@ func TestSettingsPersist(t *testing.T) {
 	}
 	h.do(func() { h.c.OpenSettings() })
 	h.expectViews("settings")
+}
+
+func TestSkipCountdownStartsNow(t *testing.T) {
+	h := newHarness(t, 5)
+	h.do(func() { h.c.SkipCountdown() })
+	h.expectState(StateIdle)
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.do(func() { h.c.Select(region) })
+	if total, left := h.c.total.GetUntracked(), h.c.left.GetUntracked(); total != 5 || left != 5 {
+		t.Fatalf("countdown total %d, left %d, want 5 and 5", total, left)
+	}
+	h.app.Advance(time.Second)
+	if total, left := h.c.total.GetUntracked(), h.c.left.GetUntracked(); total != 5 || left != 4 {
+		t.Fatalf("after 1 s: total %d, left %d, want 5 and 4", total, left)
+	}
+	h.do(func() { h.c.SkipCountdown() })
+	h.waitState(StateRecording)
+	if total := h.c.total.GetUntracked(); total != 0 {
+		t.Fatalf("CountdownTotal = %d while recording, want 0", total)
+	}
+	// The skipped countdown's timer is gone: nothing starts a second recording.
+	h.app.Advance(5 * time.Second)
+	if n := h.rec.Count(); n != 1 {
+		t.Fatalf("%d recordings, want 1", n)
+	}
+}
+
+// discard records, then discards the recording, and returns its file.
+func (h *harness) discard() string {
+	h.t.Helper()
+	sess := h.record()
+	sess.SetStats(recorder.Stats{Duration: 65 * time.Second})
+	h.app.Advance(pollInterval)
+	h.do(func() { h.c.DiscardRecording() })
+	h.waitState(StateIdle)
+	if sess.State() != recorderfake.Stopped {
+		h.t.Fatalf("session state = %v, want stopped", sess.State())
+	}
+	return sess.Options.OutPath
+}
+
+func TestDiscardRecordingKeepsFileForUndo(t *testing.T) {
+	h := newHarness(t, 0)
+	path := h.discard()
+	h.expectViews("close overlay")
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("the discarded recording is gone at once: %v", err)
+	}
+	n := h.c.notice.GetUntracked()
+	if n.ID == 0 || n.Text != "Discarded 01:05 recording" || n.Action != "Undo" || n.OnAction == nil {
+		t.Fatalf("notice = %+v", n)
+	}
+	if h.c.master.GetUntracked() != "" {
+		t.Fatal("the discarded recording became the master")
+	}
+}
+
+func TestUndoDiscardRecordingOpensEditor(t *testing.T) {
+	h := newHarness(t, 0)
+	old := h.edit()
+	h.do(func() { h.c.EditorClosed() })
+	path := h.discard()
+	h.takeViews()
+	h.app.Advance(UndoWindow / 2)
+	h.do(func() {
+		n, _ := h.c.Notice()
+		n.OnAction()
+	})
+	h.expectState(StateEditing)
+	h.expectViews("close overlay", "editor "+filepath.Base(path))
+	if got := h.c.master.GetUntracked(); got != path {
+		t.Fatalf("master = %q, want the discarded recording %q", got, path)
+	}
+	if h.c.notice.GetUntracked().ID != 0 {
+		t.Fatal("the notice stays after Undo")
+	}
+	// As after Stop, the recording closed unsaved before is replaced and deleted.
+	if _, err := os.Stat(old); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the older recording stayed: %v", err)
+	}
+	h.app.Advance(UndoWindow)
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("the undone recording was deleted: %v", err)
+	}
+}
+
+func TestDiscardRecordingRemovesAfterWindow(t *testing.T) {
+	h := newHarness(t, 0)
+	path := h.discard()
+	h.app.Advance(UndoWindow - time.Second)
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("deleted before the window ended: %v", err)
+	}
+	h.app.Advance(time.Second)
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the discarded recording stayed: %v", err)
+	}
+	if h.c.notice.GetUntracked().ID != 0 {
+		t.Fatal("the Undo notice stayed")
+	}
+	h.do(func() { h.c.UndoDiscardRecording() })
+	h.expectState(StateIdle)
+
+	// A new selection deletes a discarded recording at once.
+	path = h.discard()
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a new selection kept the discarded recording: %v", err)
+	}
+	if h.c.notice.GetUntracked().ID != 0 {
+		t.Fatal("the Undo notice outlived the discard")
+	}
+}
+
+func TestNoticeExpires(t *testing.T) {
+	h := newHarness(t, 0)
+	h.do(func() { h.c.Notify("Saved to Rec", "", nil) })
+	first := h.c.notice.GetUntracked()
+	if first.ID == 0 || first.Text != "Saved to Rec" {
+		t.Fatalf("notice = %+v", first)
+	}
+	h.app.Advance(noticeTime)
+	if n := h.c.notice.GetUntracked(); n.ID != 0 {
+		t.Fatalf("a plain notice stayed: %+v", n)
+	}
+	// A notice with an action stays UndoWindow; a newer one replaces it and keeps its own time.
+	h.do(func() { h.c.Notify("Discarded", "Undo", func() {}) })
+	h.app.Advance(UndoWindow - time.Second)
+	if n := h.c.notice.GetUntracked(); n.Text != "Discarded" {
+		t.Fatalf("notice = %+v before its window ended", n)
+	}
+	h.do(func() { h.c.Notify("Copied", "", nil) })
+	h.app.Advance(time.Second)
+	if n := h.c.notice.GetUntracked(); n.Text != "Copied" {
+		t.Fatalf("the older notice's timer took down %+v", n)
+	}
+	h.do(func() { h.c.DismissNotice() })
+	if n := h.c.notice.GetUntracked(); n.ID != 0 {
+		t.Fatalf("notice after DismissNotice = %+v", n)
+	}
+}
+
+func TestSaveAndCopyNotify(t *testing.T) {
+	h := newHarness(t, 0)
+	h.edit()
+	h.do(func() { h.c.Copy(Export{Format: settings.FormatMP4, Name: "Demo"}) })
+	h.waitState(StateEditing)
+	if n := h.c.notice.GetUntracked(); n.Text != "Copied" || n.Action != "" {
+		t.Fatalf("notice after Copy = %+v", n)
+	}
+	h.do(func() { h.c.Save(Export{Format: settings.FormatMP4, Name: "Demo"}) })
+	h.waitState(StateIdle)
+	if n := h.c.notice.GetUntracked(); n.Text != "Saved to saved" {
+		t.Fatalf("notice after Save = %+v", n)
+	}
+	if names := h.out.Names(); !slices.Equal(names, []string{"Demo", "Demo"}) {
+		t.Fatalf("names = %q", names)
+	}
+	if saved := h.out.Saved(); len(saved) != 1 || filepath.Base(saved[0]) != "Demo.mp4" {
+		t.Fatalf("saved %q", saved)
+	}
+}
+
+func TestSetModeAndAspectPersist(t *testing.T) {
+	h := newHarness(t, 0)
+	h.do(func() {
+		h.c.SetMode(recorder.TargetWindow)
+		h.c.SetAspect("16:9")
+	})
+	stored, _ := h.app.Storage().GetItem(settings.Key)
+	s, err := settings.Decode([]byte(stored))
+	if err != nil || s.Mode != recorder.TargetWindow || s.Aspect != "16:9" {
+		t.Fatalf("stored %+v, %v", s, err)
+	}
+	h.do(func() { h.c.SetAspect("2:1") })
+	if a := h.c.Settings().Aspect; a != "" {
+		t.Fatalf("an unknown aspect stored as %q, want free", a)
+	}
+}
+
+func TestFirstRunOpensOnboarding(t *testing.T) {
+	h := newHarnessStored(t, nil)
+	h.do(h.c.Start)
+	h.expectViews("onboarding 0")
+	h.do(func() {
+		h.c.SetMode(recorder.TargetDisplay)
+		h.c.FinishOnboarding(true)
+	})
+	h.expectState(StateSelecting)
+	h.expectViews("overlay display")
+	if !h.c.Settings().OnboardingDone {
+		t.Fatal("FinishOnboarding did not record it")
+	}
+	h.do(func() { h.c.Cancel() })
+	h.takeViews()
+	h.do(h.c.Start)
+	h.expectViews()
+}
+
+func TestExistingSettingsSkipOnboarding(t *testing.T) {
+	// Settings stored by a version before onboarding lack the key.
+	h := newHarnessStored(t, map[string]string{settings.Key: `{"hotKey":"mod+shift+6","countdown":0}`})
+	h.do(h.c.Start)
+	h.expectViews()
+	if s := h.c.Settings(); !s.OnboardingDone || s.HotKey != "mod+shift+6" {
+		t.Fatalf("settings = %+v, want onboarding done and the old shortcut", s)
+	}
+	h.do(func() { h.c.FinishOnboarding(false) })
+	h.expectState(StateIdle)
+	h.expectViews()
 }

@@ -56,6 +56,8 @@ func startApp(t *testing.T, s settings.Settings) *harness {
 	t.Helper()
 	skipOnTarget(t)
 	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 5*time.Second, 30), out: outputfake.New(t.TempDir())}
+	// The user has been through onboarding, so that only the views a test opens show.
+	s.OnboardingDone = true
 	data, err := settings.Encode(s)
 	if err != nil {
 		t.Fatal(err)
