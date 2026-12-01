@@ -48,7 +48,7 @@ type Options struct {
 	Workers int
 }
 
-// WriteFile writes the part r of the recording at path to out as a GIF, through a temporary file in out's directory that replaces out only when the GIF is complete. progress, when not nil, gets values from 0 to 1 on the calling goroutine.
+// WriteFile writes the part r of the recording at path to out as a GIF, through a temporary file in out's directory that replaces out only when the GIF is complete. progress, when not nil, gets increasing values from 0 to 1, one call at a time.
 func WriteFile(ctx context.Context, m media.Media, path string, r media.Range, o Options, out string, progress func(float64)) error {
 	f, err := os.CreateTemp(filepath.Dir(out), "."+filepath.Base(out)+".*.tmp")
 	if err != nil {
@@ -68,7 +68,7 @@ func WriteFile(ctx context.Context, m media.Media, path string, r media.Range, o
 	return err
 }
 
-// Export writes the part r of the recording at path to w as a GIF. It reads the frames twice through m: once small for the palette and once for the frames. progress, when not nil, gets values from 0 to 1 on the calling goroutine. It stops with ctx's error when ctx is done, leaving w with a partial GIF.
+// Export writes the part r of the recording at path to w as a GIF. It reads the frames twice through m: once small for the palette and once for the frames. progress, when not nil, gets increasing values from 0 to 1, one call at a time. It stops with ctx's error when ctx is done, leaving w with a partial GIF.
 func Export(ctx context.Context, m media.Media, path string, r media.Range, o Options, w io.Writer, progress func(float64)) error {
 	if o.FPS < 1 || o.FPS > MaxFPS {
 		return fmt.Errorf("gif: frame rate %d is out of range 1-%d", o.FPS, MaxFPS)
@@ -152,35 +152,34 @@ func makePalette(ctx context.Context, m media.Media, path string, r media.Range,
 	d := r.End - r.Start
 	var (
 		mosaic *image.RGBA
-		held   *image.RGBA // the newest frame, which shows until the next arrives
-		next   int         // the next sample to take
+		held   frame // the newest frame, which shows until the next arrives
+		next   int   // the next sample to take
 	)
 	take := func(upTo time.Duration) {
 		for ; next < PaletteSamples && sampleTime(next, d) < upTo; next++ {
 			if mosaic == nil {
-				b := held.Bounds()
-				mosaic = image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()*PaletteSamples))
+				mosaic = image.NewRGBA(image.Rect(0, 0, held.w, held.h*PaletteSamples))
 			}
-			copy(mosaic.Pix[next*len(held.Pix):], held.Pix)
+			dst := mosaic.Pix[next*len(held.pix):]
+			for i := 0; i < len(held.pix); i += 4 {
+				dst[i], dst[i+1], dst[i+2], dst[i+3] = held.pix[i+2], held.pix[i+1], held.pix[i], 0xff
+			}
 		}
 	}
 	err := m.Frames(ctx, path, r, sw, func(f media.Frame) error {
-		if held != nil {
+		if held.pix != nil {
 			take(f.PTS)
 		}
-		if held == nil {
-			held = image.NewRGBA(image.Rect(0, 0, f.W, f.H))
-		} else if b := held.Bounds(); b.Dx() != f.W || b.Dy() != f.H {
-			return fmt.Errorf("gif: frame size changed from %v to %dx%d", b.Size(), f.W, f.H)
+		if err := held.set(f); err != nil {
+			return err
 		}
-		toRGBA(held, f)
 		progress(float64(f.PTS) / float64(d))
 		return ctx.Err()
 	})
 	if err != nil {
 		return nil, err
 	}
-	if held == nil {
+	if held.pix == nil {
 		return nil, errors.New("gif: the range has no frames")
 	}
 	take(d + 1)
@@ -193,18 +192,23 @@ func sampleTime(i int, d time.Duration) time.Duration {
 	return time.Duration((2*int64(i) + 1) * int64(d) / (2 * PaletteSamples))
 }
 
-// toRGBA copies f into dst, which has f's size, as opaque RGBA.
-func toRGBA(dst *image.RGBA, f media.Frame) {
-	for y := range f.H {
-		src := f.BGRA[y*f.Stride : y*f.Stride+4*f.W]
-		row := dst.Pix[y*dst.Stride : y*dst.Stride+4*f.W]
-		for i := 0; i < len(src); i += 4 {
-			row[i+0] = src[i+2]
-			row[i+1] = src[i+1]
-			row[i+2] = src[i+0]
-			row[i+3] = 0xff
-		}
+// frame is a copy of a decoded frame: w×h BGRA pixels without row padding.
+type frame struct {
+	w, h int
+	pix  []byte
+}
+
+// set copies f, which must have the size of the frames before it.
+func (h *frame) set(f media.Frame) error {
+	if h.pix == nil {
+		h.w, h.h, h.pix = f.W, f.H, make([]byte, 4*f.W*f.H)
+	} else if h.w != f.W || h.h != f.H {
+		return fmt.Errorf("gif: frame size changed from %dx%d to %dx%d", h.w, h.h, f.W, f.H)
 	}
+	for y := range f.H {
+		copy(h.pix[4*f.W*y:4*f.W*(y+1)], f.BGRA[y*f.Stride:])
+	}
+	return nil
 }
 
 // encoder resamples decoded frames to the GIF's frame rate and writes the differences.
@@ -219,18 +223,21 @@ type encoder struct {
 	d           time.Duration
 	n, total    int // the next output frame, and how many the range has
 
-	held   *image.RGBA // the newest decoded frame at its decoded size
-	scaled *image.RGBA // held scaled to the canvas, when sizes differ
-	heldOK bool
-	dirty  bool // held arrived after the last output frame was made
+	held   frame       // the newest decoded frame
+	dirty  bool        // held arrived after the last output frame was made
+	scaled *image.RGBA // held scaled to the canvas when the sizes differ; its pixels stay in BGRA order
 
 	shown    []uint8 // palette index of every canvas pixel as the GIF shows it
-	shownRGB []uint8 // RGB of the source pixel each shown index came from
+	shownBGR []uint8 // color of the source pixel each shown index came from
 	fresh    []uint8 // palette index of every pixel of the frame being compared
+	boxes    []image.Rectangle
 
 	pending      *image.Paletted // the last changed frame, held back while its delay grows
 	pendingDelay int
 }
+
+// band is how many rows one goroutine compares.
+const band = 32
 
 func newEncoder(e *enc.Encoder, pal color.Palette, w, h, fps int, d time.Duration, tol int) *encoder {
 	total := int((int64(d)*int64(fps) + int64(time.Second) - 1) / int64(time.Second))
@@ -253,8 +260,9 @@ func newEncoder(e *enc.Encoder, pal color.Palette, w, h, fps int, d time.Duratio
 		d:           d,
 		total:       total,
 		shown:       make([]uint8, w*h),
-		shownRGB:    make([]uint8, 3*w*h),
+		shownBGR:    make([]uint8, 3*w*h),
 		fresh:       make([]uint8, w*h),
+		boxes:       make([]image.Rectangle, (h+band-1)/band),
 	}
 }
 
@@ -270,26 +278,23 @@ func centis(t time.Duration) int64 {
 
 // frame takes the next decoded frame: every output frame that starts before it shows the frame held so far.
 func (x *encoder) frame(f media.Frame) error {
-	if x.heldOK {
+	if x.held.pix != nil {
 		for x.n < x.total && x.outTime(x.n) < f.PTS {
 			if err := x.emit(); err != nil {
 				return err
 			}
 		}
 	}
-	if x.held == nil {
-		x.held = image.NewRGBA(image.Rect(0, 0, f.W, f.H))
-	} else if b := x.held.Bounds(); b.Dx() != f.W || b.Dy() != f.H {
-		return fmt.Errorf("gif: frame size changed from %v to %dx%d", b.Size(), f.W, f.H)
+	if err := x.held.set(f); err != nil {
+		return err
 	}
-	toRGBA(x.held, f)
-	x.heldOK, x.dirty = true, true
+	x.dirty = true
 	return nil
 }
 
 // finish writes the output frames left after the last decoded frame, and the pending one.
 func (x *encoder) finish() error {
-	if !x.heldOK {
+	if x.held.pix == nil {
 		return errors.New("gif: the range has no frames")
 	}
 	for x.n < x.total {
@@ -306,7 +311,8 @@ func (x *encoder) emit() error {
 	x.n++
 	end := min(x.outTime(i+1), x.d)
 	delay := int(centis(end) - centis(x.outTime(i)))
-	if delay <= 0 && x.pending != nil {
+	first := x.pending == nil
+	if delay <= 0 && !first {
 		// The frame lasts less than half a hundredth of a second, so it never shows.
 		return nil
 	}
@@ -314,34 +320,21 @@ func (x *encoder) emit() error {
 		return x.extend(delay)
 	}
 	x.dirty = false
-	src := x.held
-	if b := src.Bounds(); b.Dx() != x.w || b.Dy() != x.h {
+	pix := x.held.pix
+	if x.held.w != x.w || x.held.h != x.h {
+		// Bilinear scaling treats the channels alike, so BGRA scales as if it were RGBA; only alpha must be opaque for the premultiplied arithmetic.
+		for i := 3; i < len(pix); i += 4 {
+			pix[i] = 0xff
+		}
 		if x.scaled == nil {
 			x.scaled = image.NewRGBA(image.Rect(0, 0, x.w, x.h))
 		}
-		draw.ApproxBiLinear.Scale(x.scaled, x.scaled.Bounds(), src, b, draw.Src, nil)
-		src = x.scaled
+		src := &image.RGBA{Pix: pix, Stride: 4 * x.held.w, Rect: image.Rect(0, 0, x.held.w, x.held.h)}
+		draw.ApproxBiLinear.Scale(x.scaled, x.scaled.Bounds(), src, src.Rect, draw.Src, nil)
+		pix = x.scaled.Pix
 	}
 
-	if x.pending == nil {
-		// The first frame covers the whole canvas.
-		pm := image.NewPaletted(image.Rect(0, 0, x.w, x.h), x.pal)
-		for y := range x.h {
-			px := src.Pix[y*src.Stride:]
-			for xx := range x.w {
-				k := y*x.w + xx
-				r, g, b := px[4*xx], px[4*xx+1], px[4*xx+2]
-				idx := x.lut[lutKey(r, g, b)]
-				pm.Pix[k] = idx
-				x.shown[k] = idx
-				x.shownRGB[3*k], x.shownRGB[3*k+1], x.shownRGB[3*k+2] = r, g, b
-			}
-		}
-		x.pending, x.pendingDelay = pm, delay
-		return nil
-	}
-
-	box := x.diff(src)
+	box := x.diff(pix, first)
 	if box.Empty() {
 		return x.extend(delay)
 	}
@@ -351,7 +344,7 @@ func (x *encoder) emit() error {
 		for xx := box.Min.X; xx < box.Max.X; xx++ {
 			k := y*x.w + xx
 			idx := x.fresh[k]
-			if idx == x.shown[k] {
+			if idx == x.shown[k] && !first {
 				row[xx-box.Min.X] = x.transparent
 				continue
 			}
@@ -366,33 +359,39 @@ func (x *encoder) emit() error {
 	return nil
 }
 
-// diff maps src to palette indices in x.fresh and returns the bounding box of the pixels that changed: those whose color moved more than the tolerance from the shown one and whose index differs. In x.fresh, an unchanged pixel keeps its shown index; a changed pixel's color becomes the new reference.
-func (x *encoder) diff(src *image.RGBA) image.Rectangle {
-	box := image.Rectangle{Min: image.Pt(x.w, x.h)}
-	for y := range x.h {
-		px := src.Pix[y*src.Stride:]
-		for xx := range x.w {
-			k := y*x.w + xx
-			r, g, b := px[4*xx], px[4*xx+1], px[4*xx+2]
-			ref := x.shownRGB[3*k : 3*k+3]
-			if absDiff(r, ref[0]) <= x.tol && absDiff(g, ref[1]) <= x.tol && absDiff(b, ref[2]) <= x.tol {
-				x.fresh[k] = x.shown[k]
-				continue
+// diff maps the canvas-sized BGRA pixels pix to palette indices in x.fresh and returns the bounding box of the pixels that changed: those whose color moved more than the tolerance from the shown one and whose index differs. An unchanged pixel keeps its shown index in x.fresh; a changed one's color becomes the reference the next frames are compared with. For the first frame every pixel counts as changed.
+func (x *encoder) diff(pix []byte, first bool) image.Rectangle {
+	parallel(len(x.boxes), func(bi int) {
+		box := image.Rectangle{Min: image.Pt(x.w, x.h)}
+		for y := bi * band; y < min((bi+1)*band, x.h); y++ {
+			px := pix[4*x.w*y : 4*x.w*(y+1)]
+			for xx := range x.w {
+				k := y*x.w + xx
+				b, g, r := px[4*xx], px[4*xx+1], px[4*xx+2]
+				ref := x.shownBGR[3*k : 3*k+3 : 3*k+3]
+				if !first && absDiff(b, ref[0]) <= x.tol && absDiff(g, ref[1]) <= x.tol && absDiff(r, ref[2]) <= x.tol {
+					x.fresh[k] = x.shown[k]
+					continue
+				}
+				ref[0], ref[1], ref[2] = b, g, r
+				idx := x.lut[lutKey(r, g, b)]
+				x.fresh[k] = idx
+				if idx == x.shown[k] && !first {
+					continue
+				}
+				box.Min.X = min(box.Min.X, xx)
+				box.Min.Y = min(box.Min.Y, y)
+				box.Max.X = max(box.Max.X, xx+1)
+				box.Max.Y = max(box.Max.Y, y+1)
 			}
-			ref[0], ref[1], ref[2] = r, g, b
-			idx := x.lut[lutKey(r, g, b)]
-			x.fresh[k] = idx
-			if idx == x.shown[k] {
-				continue
-			}
-			box.Min.X = min(box.Min.X, xx)
-			box.Min.Y = min(box.Min.Y, y)
-			box.Max.X = max(box.Max.X, xx+1)
-			box.Max.Y = max(box.Max.Y, y+1)
 		}
-	}
-	if box.Max.X == 0 {
-		return image.Rectangle{}
+		x.boxes[bi] = box
+	})
+	var box image.Rectangle
+	for _, b := range x.boxes {
+		if b.Max.X > 0 {
+			box = box.Union(b)
+		}
 	}
 	return box
 }

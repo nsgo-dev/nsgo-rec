@@ -307,6 +307,46 @@ func TestScale(t *testing.T) {
 				t.Fatalf("scale %d: %dx%d, want %dx%d", tc.scale, g.Config.Width, g.Config.Height, tc.w, tc.h)
 			}
 		}
+		// Scaled pixels keep their color, red and blue included.
+		m := &imageMedia{d: time.Second, pts: []time.Duration{0}, frames: []*image.RGBA{img}}
+		g := run(t, m, media.Range{}, Options{FPS: 10, Scale: tc.scale})
+		if got := composite(t, g)[0].RGBAAt(tc.w/2, tc.h/2); got != img.RGBAAt(0, 0) {
+			t.Fatalf("scale %d: pixel %v, want %v", tc.scale, got, img.RGBAAt(0, 0))
+		}
+	}
+}
+
+func TestPaddedRows(t *testing.T) {
+	m := mediafake.New(65, 33, time.Second, 30)
+	m.Stride = 4*65 + 24
+	g := run(t, m, media.Range{}, Options{FPS: 10, Scale: 100, Tolerance: -1})
+	shown := composite(t, g)
+	for i, c := range shown {
+		// Every pixel of a mediafake frame has one color, so reading the row padding as pixels would leave the far corner different from the origin.
+		if got, want := c.RGBAAt(64, 32), c.RGBAAt(0, 0); got != want {
+			t.Fatalf("frame %d: corner %v differs from origin %v", i, got, want)
+		}
+	}
+	if got := sum(g.Delay); got != 100 {
+		t.Fatalf("delays add up to %d, want 100", got)
+	}
+}
+
+func TestParallelMatchesSerial(t *testing.T) {
+	m := newUIMedia()
+	m.d = 3 * time.Second
+	var serial, par bytes.Buffer
+	if err := Export(context.Background(), m, "", media.Range{}, Options{FPS: 15, Scale: 25, Workers: 1}, &serial, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := Export(context.Background(), m, "", media.Range{}, Options{FPS: 15, Scale: 25}, &par, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(serial.Bytes(), par.Bytes()) {
+		t.Fatalf("parallel output (%d bytes) differs from serial (%d bytes)", par.Len(), serial.Len())
+	}
+	if _, err := gif.DecodeAll(&par); err != nil {
+		t.Fatal(err)
 	}
 }
 

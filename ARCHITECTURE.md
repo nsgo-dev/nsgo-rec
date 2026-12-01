@@ -18,7 +18,7 @@ Documentation stays at the repository root; each app owns its own module, so app
 | `geom` | Rectangles in points, global and display-local coordinates, and even pixel sizes for the encoder. |
 | `recorder` | The capture interfaces (`Recorder`, `Session`, `Target`, `Options`); `recorder_darwin.go` implements them with ScreenCaptureKit's `SCRecordingOutput`, other platforms get `errors.ErrUnsupported`. |
 | `media` | `Probe`, `Trim` (passthrough, frame-exact through the edit list) and `Frames` (decoded BGRA with sample timestamps, as recordings are variable frame rate); AVFoundation on macOS. |
-| `gif` | The GIF encoder: resampling, global palette, frame differencing and a streaming writer. |
+| `gif/export`, `gif/enc` | Pure Go GIF export. `gif/export` reads frames through `media.Media`, resamples them by timestamp, builds one palette and writes only what changed; `export.WriteFile` does the work of a `ui.GIFEncoder`. `gif/enc` is the streaming writer, a fork of Go's `image/gif` that compresses frames in parallel. |
 | `output` | Temporary and saved file names, the save directory, the clipboard; implements `ui.Output`. |
 | `settings` | The preferences, stored as JSON under the storage key `settings.v1`; missing fields keep their defaults. |
 | `internal/objcx` | macOS only: frameworks, classes, Foundation and CoreMedia values, one-time class registration and dispatch queues, on top of purego and NSGo's `apple` package. |
