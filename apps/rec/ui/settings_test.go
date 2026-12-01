@@ -23,10 +23,8 @@ func TestSettingsRoundTrip(t *testing.T) {
 	h.rec.CodecList = []recorder.Codec{recorder.CodecH264, recorder.CodecHEVC}
 	s := h.openSettings()
 
-	s.Press("id:countdown")
-	s.Press("text:Off")
-	s.Press("id:fps")
-	s.Press("text:30 fps")
+	s.Press("id:countdown-0")
+	s.Press("id:fps-30")
 	s.Press("id:codec")
 	s.Press("text:HEVC")
 	s.Press("id:cursor")
@@ -73,10 +71,18 @@ func TestSettingsRoundTrip(t *testing.T) {
 		t.Fatal("the settings window did not close")
 	}
 	s = h.openSettings()
-	for _, text := range []string{"Off", "30 fps", "HEVC", "24 fps", "75%", "⌥⌘R", "Clips"} {
+	for _, text := range []string{"HEVC", "24 fps", "75%", "⌥⌘R", "Clips"} {
 		if !s.Exists("text:" + text) {
 			t.Errorf("the reopened settings do not show %q", text)
 		}
+	}
+	for _, id := range []string{"countdown-0", "fps-30", "default-format-gif", "clicks"} {
+		if !s.Find("id:" + id).Props.Checked {
+			t.Errorf("the reopened settings do not check %s", id)
+		}
+	}
+	if s.Find("id:cursor").Props.Checked {
+		t.Error("the reopened settings show the pointer")
 	}
 
 	// Default goes back to ~/Movies/Rec and releases the grant; the clear button removes the shortcut.
@@ -157,4 +163,14 @@ func TestHotKeyOf(t *testing.T) {
 			t.Errorf("hotKeyOf(%+v) = %q, want %q", c.k, got, c.want)
 		}
 	}
+}
+
+// TestSettingsShot saves the settings window under nsgo test -target macos, to compare with the design's app-prototype-settings.png; headless it only checks the window renders.
+func TestSettingsShot(t *testing.T) {
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		c := NewController(app, Deps{})
+		c.Views.OpenSettings = NewSettingsWindow(app, c, nil, nil).Open
+		c.OpenSettings()
+	}, desktopMac)
+	app.Surface("id:settings").Screenshot("settings/default")
 }

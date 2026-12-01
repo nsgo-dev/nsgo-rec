@@ -72,7 +72,7 @@ func startRecUIWith(t *testing.T, s settings.Settings, wrap func(*recorderfake.R
 		desktop.SetShutdownMode(app, desktop.ShutdownOnExplicit)
 		u.c = NewController(app, deps)
 		u.ov = NewOverlay(app, u.c)
-		u.c.Views = Views{OpenOverlay: u.ov.Open, CloseOverlay: u.ov.Close, OpenPermission: func() { OpenPermission(app) }}
+		u.c.Views = Views{OpenOverlay: u.ov.Open, CloseOverlay: u.ov.Close, OpenPermission: func() { OpenPermission(app, u.c) }}
 		u.hk = RegisterHotKey(app, u.c)
 		u.tr = NewTray(app, u.c)
 	}, opts...)

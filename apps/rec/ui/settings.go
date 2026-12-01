@@ -35,10 +35,40 @@ func NewSettingsWindow(cx *core.Scope, c *Controller, hotKey func() core.HotKeyS
 	return &SettingsWindow{cx: cx, c: c, hotKey: shortcut{state: hotKey, pause: pause}}
 }
 
+// The settings window's copy, in one place for its translation.
+const (
+	setTitle          = "Rec Settings"
+	setVideo          = "Video"
+	setFrameRate      = "Frame rate"
+	setCountdown      = "Countdown"
+	setCodec          = "Video codec"
+	setWhileRecording = "While recording"
+	setPointer        = "Show pointer"
+	setPointerSub     = "Include the pointer in recordings"
+	setClicks         = "Highlight clicks"
+	setClicksSub      = "A ring appears where you click"
+	setShortcut       = "Shortcut"
+	setStartStop      = "Start / stop recording"
+	setTypeShortcut   = "Type a shortcut"
+	setNoShortcut     = "None"
+	setRemoveShortcut = "Remove shortcut"
+	setShortcutTaken  = "Another app uses this shortcut"
+	setSaving         = "Saving"
+	setSaveTo         = "Save to"
+	setDefault        = "Default"
+	setChoose         = "Choose…"
+	setPickTitle      = "Save Recordings To"
+	setPickButton     = "Choose"
+	setFormat         = "Default format"
+	setGIFFPS         = "GIF frame rate"
+	setGIFSize        = "GIF size"
+	setCountdownOff   = "Off"
+)
+
 // Open shows the settings window, bringing it to the front when it is open already.
 func (w *SettingsWindow) Open() {
-	desktop.OpenWindow(w.cx, desktop.WindowOptions{Title: "Rec Settings", Key: "settings", Width: 480, Height: 600,
-		Constraints: core.WindowConstraints{MinWidth: 420, MinHeight: 360}},
+	desktop.OpenWindow(w.cx, desktop.WindowOptions{Title: setTitle, Key: "settings", Width: 560, Height: 640,
+		Constraints: core.WindowConstraints{MinWidth: 480, MinHeight: 360}},
 		func(cx *core.Scope) core.Node { return settingsView(cx, w.c, w.hotKey) })
 }
 
@@ -56,42 +86,91 @@ func (p prefsEditor) update(change func(s *settings.Settings)) error {
 	return err
 }
 
-// settingsView is every setting, in a recording section and a saving section.
+// settingsView is every setting, in groups of rows on cards; a change applies at once.
 func settingsView(cx *core.Scope, c *Controller, hotKey shortcut) core.Node {
 	p := prefsEditor{c}
 	get := func() settings.Settings { return c.Settings() }
-	return core.Scroll{TestID: "settings", Class: "flex-1 bg-white dark:bg-neutral-900", Children: []core.Node{
-		core.View{Class: "p-5 gap-5", Children: []core.Node{
-			ui.FormSection{Title: "Recording", Children: []core.Node{
-				ui.FormRow{Title: "Shortcut", Control: hotKeyField(cx, p, hotKey)},
-				ui.FormRow{Title: "Countdown", Control: choiceSelect(p, "countdown", "Countdown", settings.Countdowns, countdownLabel,
-					func() int { return get().Countdown }, func(s *settings.Settings, v int) { s.Countdown = v })},
-				ui.FormRow{Title: "Frame rate", Control: choiceSelect(p, "fps", "Frame rate", settings.FPSChoices, fpsLabel,
-					func() int { return get().FPS }, func(s *settings.Settings, v int) { s.FPS = v })},
-				ui.FormRow{Title: "Video codec", Control: codecField(cx, c, p)},
-				ui.FormRow{Title: "Show pointer", Control: ui.Switch{TestID: "cursor", Label: "Show pointer",
-					Checked: func() bool { return get().ShowCursor }, OnChange: func(on bool) { p.update(func(s *settings.Settings) { s.ShowCursor = on }) }}},
-				ui.FormRow{Title: "Highlight clicks", Control: ui.Switch{TestID: "clicks", Label: "Highlight clicks",
-					Checked: func() bool { return get().ShowClicks }, OnChange: func(on bool) { p.update(func(s *settings.Settings) { s.ShowClicks = on }) }}},
-			}},
-			ui.FormSection{Title: "Saving", Children: []core.Node{
-				ui.FormRow{Title: "Save to", Value: func() string { return saveDirText(get()) }, Control: saveDirField(cx, c, p)},
-				ui.FormRow{Title: "Default format", Control: ui.Tabs[settings.Format]{
-					TestID: "default-format", Label: "Default format", Size: ui.SizeSmall,
-					Options: []ui.Option[settings.Format]{
-						{Value: settings.FormatMP4, Label: "MP4", TestID: "default-format-mp4"},
-						{Value: settings.FormatGIF, Label: "GIF", TestID: "default-format-gif"},
-					},
-					Value:    func() settings.Format { return get().Format },
-					OnChange: func(f settings.Format) { p.update(func(s *settings.Settings) { s.Format = f }) },
-				}},
-				ui.FormRow{Title: "GIF frame rate", Control: choiceSelect(p, "settings-gif-fps", "GIF frame rate", settings.GIFFPSs, fpsLabel,
-					func() int { return get().GIFFPS }, func(s *settings.Settings, v int) { s.GIFFPS = v })},
-				ui.FormRow{Title: "GIF size", Control: choiceSelect(p, "settings-gif-scale", "GIF size", settings.GIFScales, func(v int) string { return fmt.Sprintf("%d%%", v) },
-					func() int { return get().GIFScale }, func(s *settings.Settings, v int) { s.GIFScale = v })},
-			}},
+	return core.Scroll{TestID: "settings", Style: core.Style{FlexGrow: 1, Background: card}, Children: []core.Node{
+		core.View{Style: core.Style{Padding: core.Symmetric(22, 24), Gap: 20, Color: ink, FontFamily: sans}, Children: []core.Node{
+			settingsGroup(setVideo, radiusS,
+				settingsRow(setFrameRate, nil, choiceSegments(p, "fps", setFrameRate, settings.FPSChoices, fpsLabel,
+					func() int { return get().FPS }, func(s *settings.Settings, v int) { s.FPS = v })),
+				settingsRow(setCountdown, nil, choiceSegments(p, "countdown", setCountdown, settings.Countdowns, countdownLabel,
+					func() int { return get().Countdown }, func(s *settings.Settings, v int) { s.Countdown = v })),
+				settingsRow(setCodec, nil, codecField(cx, c, p)),
+			),
+			settingsGroup(setWhileRecording, radiusS,
+				settingsRow(setPointer, setSub(setPointerSub), Switch("cursor", setPointer, func() bool { return get().ShowCursor },
+					func(on bool) { p.update(func(s *settings.Settings) { s.ShowCursor = on }) })),
+				settingsRow(setClicks, setSub(setClicksSub), Switch("clicks", setClicks, func() bool { return get().ShowClicks },
+					func(on bool) { p.update(func(s *settings.Settings) { s.ShowClicks = on }) })),
+			),
+			settingsGroup(setShortcut, radiusL,
+				settingsRow(setStartStop, core.Show{When: func() bool { return hotKey.state != nil && get().HotKey != "" && hotKey.state() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
+					return core.Text{TestID: "hotkey-taken", Content: setShortcutTaken, Style: core.Style{FontSize: 12, Color: rec}}
+				}}, hotKeyField(cx, p, hotKey)),
+			),
+			settingsGroup(setSaving, radiusS,
+				settingsRow(setSaveTo, core.Text{ContentFunc: func() string { return saveDirText(get()) }, Style: setSubStyle()}, saveDirField(cx, c, p)),
+				settingsRow(setFormat, nil, Segmented("default-format", setFormat, []Option[settings.Format]{
+					{Value: settings.FormatMP4, Label: "MP4", TestID: "default-format-mp4"},
+					{Value: settings.FormatGIF, Label: "GIF", TestID: "default-format-gif"},
+				}, func() settings.Format { return get().Format }, func(f settings.Format) { p.update(func(s *settings.Settings) { s.Format = f }) })),
+				settingsRow(setGIFFPS, nil, choiceSelect(p, "settings-gif-fps", setGIFFPS, settings.GIFFPSs, fpsLabel,
+					func() int { return get().GIFFPS }, func(s *settings.Settings, v int) { s.GIFFPS = v })),
+				settingsRow(setGIFSize, nil, choiceSelect(p, "settings-gif-scale", setGIFSize, settings.GIFScales, func(v int) string { return fmt.Sprintf("%d%%", v) },
+					func() int { return get().GIFScale }, func(s *settings.Settings, v int) { s.GIFScale = v })),
+			),
 		}},
 	}}
+}
+
+// settingsGroup is a titled card of rows, rounded by radius, with a line between rows.
+func settingsGroup(title string, radius core.Points, rows ...core.Node) core.Node {
+	items := make([]core.Node, 0, 2*len(rows))
+	for i, r := range rows {
+		if i > 0 {
+			items = append(items, Divider(false, 0))
+		}
+		items = append(items, r)
+	}
+	return core.View{Role: core.RoleGroup, Label: title, Style: core.Style{Gap: 8}, Children: []core.Node{
+		core.Text{Content: title, Style: core.Style{FontSize: 12, FontWeight: core.FontWeightSemibold, Color: muted, Padding: core.Edges{Left: 2}}},
+		core.View{Style: core.Style{CornerRadius: radius, Overflow: core.Hidden, Background: surface, BorderWidth: 1, BorderColor: line}, Children: items},
+	}}
+}
+
+// settingsRow is a setting's row: its title, with sub under it when not nil, and its control on the right.
+func settingsRow(title string, sub core.Node, control core.Node) core.Node {
+	text := []core.Node{core.Text{Content: title, Style: core.Style{FontSize: 14, Color: ink}}}
+	if sub != nil {
+		text = append(text, sub)
+	}
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, MinHeight: core.Pt(56), Padding: core.Edges{Left: 14, Right: 10, Top: 6, Bottom: 6}},
+		Children: []core.Node{
+			core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Gap: 2}, Children: text},
+			control,
+		}}
+}
+
+// setSubStyle is a row's second line: smaller and muted.
+func setSubStyle() core.Style { return core.Style{FontSize: 12, Color: muted} }
+
+// setSub is a row's second line saying text.
+func setSub(text string) core.Node { return core.Text{Content: text, Style: setSubStyle()} }
+
+// choiceSegments is a segmented control of values, labelled by label, showing value and storing a choice with set; each segment's test ID is id, "-" and its value.
+func choiceSegments(p prefsEditor, id, name string, values []int, label func(int) string, value func() int, set func(*settings.Settings, int)) core.Node {
+	options := make([]Option[int], len(values))
+	for i, v := range values {
+		options[i] = Option[int]{Value: v, Label: label(v), TestID: fmt.Sprintf("%s-%d", id, v)}
+	}
+	return Segmented(id, name, options, value, func(v int) { p.update(func(s *settings.Settings) { set(s, v) }) })
+}
+
+// setSelectStyle is a select's look in a settings row: as wide as the segmented controls, pill-shaped on the card.
+func setSelectStyle() core.Style {
+	return core.Style{Width: core.Pt(140), Height: core.Pt(34), CornerRadius: pill(34), Background: card, BorderColor: border, FontFamily: sans, FontSize: 13, Color: ink}
 }
 
 // choiceSelect is a select of values, labelled by label, showing value and storing a choice with set.
@@ -100,15 +179,15 @@ func choiceSelect(p prefsEditor, id, name string, values []int, label func(int) 
 	for i, v := range values {
 		options[i] = ui.Option[int]{Value: v, Label: label(v)}
 	}
-	return ui.Select[int]{TestID: id, Label: name, Options: options, Value: value, Style: core.Style{Width: core.Pt(140)},
+	return ui.Select[int]{TestID: id, Label: name, Options: options, Value: value, Style: setSelectStyle(),
 		OnChange: func(v int) { p.update(func(s *settings.Settings) { set(s, v) }) }}
 }
 
 func countdownLabel(v int) string {
 	if v == 0 {
-		return "Off"
+		return setCountdownOff
 	}
-	return fmt.Sprintf("%d seconds", v)
+	return fmt.Sprintf("%d s", v)
 }
 
 func fpsLabel(v int) string { return fmt.Sprintf("%d fps", v) }
@@ -128,7 +207,7 @@ func codecField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 	option := func(codec recorder.Codec, label string) ui.Option[recorder.Codec] {
 		return ui.Option[recorder.Codec]{Value: codec, Label: label, Disabled: func() bool { return !slices.Contains(available.Get(), codec) }}
 	}
-	return ui.Select[recorder.Codec]{TestID: "codec", Label: "Video codec", Style: core.Style{Width: core.Pt(140)},
+	return ui.Select[recorder.Codec]{TestID: "codec", Label: setCodec, Style: setSelectStyle(),
 		Options:  []ui.Option[recorder.Codec]{option(recorder.CodecH264, "H.264"), option(recorder.CodecHEVC, "HEVC")},
 		Value:    func() recorder.Codec { return c.Settings().Codec },
 		OnChange: func(codec recorder.Codec) { p.update(func(s *settings.Settings) { s.Codec = codec }) }}
@@ -157,7 +236,7 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 		if start == "" {
 			start, _ = output.DefaultDir(cx)
 		}
-		cx.PickDirectories(core.PickDirectoriesOptions{Title: "Save Recordings To", Button: "Choose", Start: start, Persist: true}, func(dirs []core.Directory, err error) {
+		cx.PickDirectories(core.PickDirectoriesOptions{Title: setPickTitle, Button: setPickButton, Start: start, Persist: true}, func(dirs []core.Directory, err error) {
 			if err != nil {
 				c.ShowError(err)
 				return
@@ -185,17 +264,17 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 			release(old)
 		}
 	}
-	return core.View{Class: "flex-row items-center gap-2", Children: []core.Node{
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
 		core.Show{When: func() bool { return c.Settings().SaveDir != "" }, Then: func(*core.Scope) core.Node {
-			return ui.Button{TestID: "save-dir-default", Text: "Default", Variant: ui.ButtonGhost, Size: ui.SizeSmall, OnPress: reset}
+			return Button(BtnSpec{TestID: "save-dir-default", Text: setDefault, Kind: btnGhost, Height: 36, OnPress: reset})
 		}},
-		ui.Button{TestID: "save-dir", Text: "Choose…", Variant: ui.ButtonSecondary, Size: ui.SizeSmall, OnPress: choose},
+		Button(BtnSpec{TestID: "save-dir", Text: setChoose, Kind: btnSecondary, Height: 36, OnPress: choose}),
 	}}
 }
 
 // ---- Shortcut ----
 
-// hotKeyField records the shortcut: pressed, it takes the next key combination with a modifier; Escape gives up, Delete removes the shortcut. The shortcut is unregistered while it records, so that typing it again reaches the field. It says when another app holds the shortcut.
+// hotKeyField records the shortcut: pressed, it takes the next key combination with a modifier; Escape gives up, Delete removes the shortcut. The shortcut is unregistered while it records, so that typing it again reaches the field. It shows the shortcut on a key chip, outlined in the accent while it records.
 func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 	recording := core.NewSignal(cx, false)
 	if hotKey.pause != nil {
@@ -204,66 +283,62 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 	}
 	ref := &core.Ref{}
 	current := func() string { return p.c.Settings().HotKey }
-	return core.View{Class: "items-end gap-1", Children: []core.Node{
-		core.View{Class: "flex-row items-center gap-1", Children: []core.Node{
-			core.View{
-				TestID: "hotkey", Ref: ref, Role: core.RoleButton,
-				LabelFunc: func() string {
-					if recording.Get() {
-						return "Type a shortcut"
-					}
-					if k := current(); k != "" {
-						return "Shortcut " + ShortcutText(k)
-					}
-					return "No shortcut"
-				},
-				Class: "min-w-[120px] h-7 px-3 items-center justify-center rounded-md border border-neutral-300 dark:border-neutral-600 focus-visible:ring-2 focus-visible:ring-blue-500",
-				ClassFunc: func() string {
-					if recording.Get() {
-						return "border-blue-500 bg-blue-500/10"
-					}
-					return ""
-				},
-				OnPress: func(core.PressEvent) {
-					recording.Set(true)
-					ref.Focus()
-				},
-				OnBlur: func() { recording.Set(false) },
-				OnKeyDown: func(k core.KeyEvent) bool {
-					if !recording.GetUntracked() {
-						return false
-					}
-					switch k.Key {
-					case "escape":
-						recording.Set(false)
-					case "backspace", "delete":
-						recording.Set(false)
-						p.update(func(s *settings.Settings) { s.HotKey = "" })
-					default:
-						if key := hotKeyOf(k); key != "" {
-							recording.Set(false)
-							p.update(func(s *settings.Settings) { s.HotKey = key })
-						}
-					}
-					return true
-				},
-				Children: []core.Node{core.Text{Class: "text-sm text-neutral-900 dark:text-neutral-100", ContentFunc: func() string {
-					if recording.Get() {
-						return "Type a shortcut"
-					}
-					if k := current(); k != "" {
-						return ShortcutText(k)
-					}
-					return "None"
-				}}},
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
+		core.View{
+			TestID: "hotkey", Ref: ref, Role: core.RoleButton, HitSlop: hitSlop(0, 30),
+			LabelFunc: func() string {
+				if recording.Get() {
+					return setTypeShortcut
+				}
+				if k := current(); k != "" {
+					return "Shortcut " + ShortcutText(k)
+				}
+				return "No shortcut"
 			},
-			core.Show{When: func() bool { return current() != "" && !recording.Get() }, Then: func(*core.Scope) core.Node {
-				return ui.IconButton{TestID: "hotkey-clear", Icon: lucide.X, Label: "Remove shortcut", Variant: ui.IconButtonGhost, Size: 20,
-					OnPress: func() { p.update(func(s *settings.Settings) { s.HotKey = "" }) }}
-			}},
-		}},
-		core.Show{When: func() bool { return hotKey.state != nil && current() != "" && hotKey.state() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
-			return core.Text{TestID: "hotkey-taken", Class: "text-xs text-red-600 dark:text-red-400", Content: "Another app uses this shortcut"}
+			StyleFunc: func() core.Style {
+				s := core.Style{MinWidth: core.Pt(56), Height: core.Pt(30), Padding: core.Symmetric(0, 10), CornerRadius: radiusXS, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+					Background: line, BorderWidth: 1, BorderColor: line, Color: text2, FontFamily: mono, FontSize: 12, FontWeight: core.FontWeightSemibold,
+					Hover: &core.Style{Shadows: []core.BoxShadow{hoverShade()}}, FocusVisible: focusRing()}
+				if recording.Get() {
+					s.Background, s.BorderColor, s.Color, s.FontFamily = accentSoft, accent, accent, sans
+				}
+				return s
+			},
+			OnPress: func(core.PressEvent) {
+				recording.Set(true)
+				ref.Focus()
+			},
+			OnBlur: func() { recording.Set(false) },
+			OnKeyDown: func(k core.KeyEvent) bool {
+				if !recording.GetUntracked() {
+					return false
+				}
+				switch k.Key {
+				case "escape":
+					recording.Set(false)
+				case "backspace", "delete":
+					recording.Set(false)
+					p.update(func(s *settings.Settings) { s.HotKey = "" })
+				default:
+					if key := hotKeyOf(k); key != "" {
+						recording.Set(false)
+						p.update(func(s *settings.Settings) { s.HotKey = key })
+					}
+				}
+				return true
+			},
+			Children: []core.Node{core.Text{ContentFunc: func() string {
+				if recording.Get() {
+					return setTypeShortcut
+				}
+				if k := current(); k != "" {
+					return ShortcutText(k)
+				}
+				return setNoShortcut
+			}}},
+		},
+		core.Show{When: func() bool { return current() != "" && !recording.Get() }, Then: func(*core.Scope) core.Node {
+			return IconBtn("hotkey-clear", setRemoveShortcut, "", lucide.X(), 36, toneNeutral, func() { p.update(func(s *settings.Settings) { s.HotKey = "" }) })
 		}},
 	}}
 }

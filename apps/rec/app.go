@@ -54,7 +54,7 @@ func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 		CloseOverlay:   overlay.Close,
 		OpenEditor:     editor.Open,
 		CloseEditor:    editor.Close,
-		OpenPermission: func() { ui.OpenPermission(app) },
+		OpenPermission: func() { ui.OpenPermission(app, c) },
 		OpenOnboarding: func(step int) { ui.OpenOnboarding(app, c, step) },
 		OpenSettings:   ui.NewSettingsWindow(app, c, hotKey.State, hotKey.Pause).Open,
 		ShowError:      func(msg string) { showError(app, c, msg) },
