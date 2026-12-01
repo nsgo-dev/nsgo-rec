@@ -1,9 +1,12 @@
 package ui
 
 import (
+	"context"
 	"errors"
+	"math"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -42,6 +45,12 @@ type recUI struct {
 // startRecUI starts the views with s as the stored settings and Screen Recording granted.
 func startRecUI(t *testing.T, s settings.Settings, opts ...nsgotest.Option) *recUI {
 	t.Helper()
+	return startRecUIWith(t, s, nil, opts...)
+}
+
+// startRecUIWith is startRecUI with the recorder wrap returns around the fake, or the fake itself when wrap is nil.
+func startRecUIWith(t *testing.T, s settings.Settings, wrap func(*recorderfake.Recorder) recorder.Recorder, opts ...nsgotest.Option) *recUI {
+	t.Helper()
 	if nsgotest.Target() != "" {
 		t.Skip("drives panels on fake displays and the tray, which nsgotest models headless only")
 	}
@@ -50,7 +59,11 @@ func startRecUI(t *testing.T, s settings.Settings, opts ...nsgotest.Option) *rec
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := Deps{Recorder: u.rec, Media: mediafake.New(640, 480, 5*time.Second, 30), Output: outputfake.New(t.TempDir())}
+	var rec recorder.Recorder = u.rec
+	if wrap != nil {
+		rec = wrap(u.rec)
+	}
+	deps := Deps{Recorder: rec, Media: mediafake.New(640, 480, 5*time.Second, 30), Output: outputfake.New(t.TempDir())}
 	opts = append([]nsgotest.Option{
 		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Displays: testDisplays}),
 		nsgotest.Storage(map[string]string{settings.Key: string(data)}),
@@ -142,7 +155,7 @@ func TestDragThenReturnRecordsTheRegion(t *testing.T) {
 	u.selectKind(recorder.TargetRegion)
 	p := u.panel("1")
 	p.DragAt("id:overlay-1", core.Point{X: 100.25, Y: 80}, core.Point{X: 300, Y: 200})
-	if txt := strings.Join(p.Texts(), " "); !strings.Contains(txt, "300 × 200") {
+	if txt := strings.Join(p.Texts(), " "); !strings.Contains(txt, "600 × 400") {
 		t.Fatalf("size label missing: %q", txt)
 	}
 	if !p.Exists("id:overlay-record") {
@@ -254,15 +267,17 @@ func TestClickPicksTheWindowUnderThePointer(t *testing.T) {
 	if h := u.ov.hover.GetUntracked(); h.window != 7 {
 		t.Fatalf("hover = %+v, want the front window", h)
 	}
+	if !p.Exists("text:Notes") {
+		t.Fatalf("no label on the window: %q", p.Texts())
+	}
+	// Choosing a window, the click records it.
 	p.PressAt("id:overlay-1", core.Point{X: 300, Y: 250})
-	p.Key("enter")
 	want := recorder.Target{Kind: recorder.TargetWindow, DisplayID: "1", WindowID: 7, Scale: 2}
 	if got := u.recorded(); got != want {
 		t.Fatalf("target = %+v, want %+v", got, want)
 	}
-	// The capture follows the window, so no border is drawn where it was.
-	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
-		t.Fatalf("%d panels while recording a window, want none", n)
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 1 || !u.surfaces(nsgotest.SurfacePanel)[0].Exists("id:recording-border") {
+		t.Fatalf("%d panels while recording a window, want its frame alone", n)
 	}
 }
 
@@ -318,8 +333,11 @@ func TestCountdownShowsInTheSelection(t *testing.T) {
 	if !slices.Contains(p.Texts(), "3") {
 		t.Fatalf("countdown shows %q", p.Texts())
 	}
-	if p.Exists("id:overlay-record") {
-		t.Fatal("the bar shows during the countdown")
+	if p.Exists("id:overlay-record") || p.Exists("id:overlay-cancel") {
+		t.Fatal("the toolbar or the hint shows during the countdown")
+	}
+	if !p.Exists("id:overlay-start-now") || !p.Exists("text:Recording · Region") {
+		t.Fatalf("countdown controls missing: %q", p.Texts())
 	}
 	u.app.Advance(time.Second)
 	if !slices.Contains(p.Texts(), "2") {
@@ -388,16 +406,22 @@ func TestWindowListErrorFailsWindowSelection(t *testing.T) {
 }
 
 func TestBarPlace(t *testing.T) {
+	const bw = 600
 	for _, tc := range []struct {
 		r    geom.Rect
 		want geom.Point
 	}{
-		{geom.Rect{X: 100, Y: 100, W: 400, H: 300}, geom.Point{X: 500 - barWidth, Y: 408}},
-		{geom.Rect{X: 100, Y: 500, W: 400, H: 390}, geom.Point{X: 500 - barWidth, Y: 500 - barHeight - barMargin}},
-		{geom.Rect{X: 0, Y: 0, W: 1440, H: 900}, geom.Point{X: 1440 - barWidth - barMargin, Y: 900 - barHeight - barMargin}},
-		{geom.Rect{X: 0, Y: 100, W: 50, H: 50}, geom.Point{X: barMargin, Y: 158}},
+		// Centred 18 points under the selection.
+		{geom.Rect{X: 400, Y: 100, W: 400, H: 300}, geom.Point{X: 300, Y: 418}},
+		// No room under it: 18 points above it.
+		{geom.Rect{X: 400, Y: 500, W: 400, H: 390}, geom.Point{X: 300, Y: 500 - 18 - 52}},
+		// No room either side: no higher than under the hint pill, over the selection.
+		{geom.Rect{X: 0, Y: 0, W: 1440, H: 900}, geom.Point{X: 420, Y: 56}},
+		// Kept inside the display's edges.
+		{geom.Rect{X: 0, Y: 100, W: 50, H: 50}, geom.Point{X: barMargin, Y: 168}},
+		{geom.Rect{X: 1400, Y: 100, W: 40, H: 50}, geom.Point{X: 1440 - bw - barMargin, Y: 168}},
 	} {
-		if got := barPlace(tc.r, 1440, 900); got != tc.want {
+		if got := barPlace(tc.r, bw, 1440, 900); got != tc.want {
 			t.Errorf("barPlace(%+v) = %+v, want %+v", tc.r, got, tc.want)
 		}
 	}
@@ -434,4 +458,339 @@ func TestOverlayClosesWithEachSelection(t *testing.T) {
 	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
 		t.Fatalf("%d panels in the editor", n)
 	}
+}
+
+// region returns the chosen region's rectangle.
+func (u *recUI) region() geom.Rect { return u.ov.choice.GetUntracked().rect }
+
+func TestHintPillVisibleWithNothingChosen(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	if !p.Exists("id:overlay-cancel") || !p.Exists("text:"+hintRegionNew) {
+		t.Fatalf("no hint or Cancel on the main display with nothing chosen: %q", p.Texts())
+	}
+	if u.panel("2").Exists("id:overlay-cancel") {
+		t.Fatal("the hint shows on two displays")
+	}
+	p.Press("id:overlay-cancel")
+	if s := u.state(); s != StateIdle {
+		t.Fatalf("state = %v, want idle", s)
+	}
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
+		t.Fatalf("%d panels after Cancel", n)
+	}
+	u.selectKind(recorder.TargetWindow)
+	if p := u.panel("1"); !p.Exists("text:"+hintWindow) || !p.Exists("id:overlay-cancel") {
+		t.Fatalf("window hint missing: %q", p.Texts())
+	}
+}
+
+func TestHintFollowsThePointer(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	u.panel("2").HoverAt("id:overlay-2", core.Point{X: 100, Y: 100})
+	if u.panel("1").Exists("id:overlay-cancel") || !u.panel("2").Exists("id:overlay-cancel") {
+		t.Fatal("the hint did not move to the display under the pointer")
+	}
+}
+
+func TestToolbarCancel(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 300, Y: 200})
+	p.Press("id:overlay-cancel-bar")
+	if s := u.state(); s != StateIdle {
+		t.Fatalf("state = %v, want idle", s)
+	}
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 || u.rec.Count() != 0 {
+		t.Fatalf("%d panels, %d recordings after the toolbar's Cancel", n, u.rec.Count())
+	}
+}
+
+func TestDragInsideMovesRegion(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 300, Y: 200})
+	p.DragAt("id:overlay-1", core.Point{X: 200, Y: 200}, core.Point{X: 50, Y: 30})
+	if r := u.region(); r != (geom.Rect{X: 150, Y: 130, W: 300, H: 200}) {
+		t.Fatalf("moved = %+v", r)
+	}
+	// It stops at the display's edge.
+	p.DragAt("id:overlay-1", core.Point{X: 200, Y: 200}, core.Point{X: -500, Y: 0})
+	if r := u.region(); r != (geom.Rect{X: 0, Y: 130, W: 300, H: 200}) {
+		t.Fatalf("moved past the edge = %+v", r)
+	}
+}
+
+func TestCornerHandleResizes(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 300, Y: 200})
+	// The bottom-right handle keeps the top-left corner.
+	p.DragAt("id:overlay-1", core.Point{X: 402, Y: 298}, core.Point{X: 100, Y: 50})
+	if r := u.region(); r != (geom.Rect{X: 100, Y: 100, W: 400, H: 250}) {
+		t.Fatalf("resized = %+v", r)
+	}
+	// The top-left one keeps the bottom-right corner.
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: -50, Y: 20})
+	if r := u.region(); r != (geom.Rect{X: 50, Y: 120, W: 450, H: 230}) {
+		t.Fatalf("resized from the top left = %+v", r)
+	}
+}
+
+func TestAspectRatioLocksDrag(t *testing.T) {
+	s := noCountdown()
+	s.Aspect = "16:9"
+	u := startRecUI(t, s)
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 320, Y: 50})
+	if r := u.region(); r != (geom.Rect{X: 100, Y: 100, W: 320, H: 180}) {
+		t.Fatalf("16:9 drag = %+v", r)
+	}
+	// A corner keeps the ratio too.
+	p.DragAt("id:overlay-1", core.Point{X: 420, Y: 280}, core.Point{X: 0, Y: 90})
+	if r := u.region(); r != (geom.Rect{X: 100, Y: 100, W: 480, H: 270}) {
+		t.Fatalf("16:9 resize = %+v", r)
+	}
+	// Past the display's edge it shrinks, keeping the ratio.
+	p.DragAt("id:overlay-1", core.Point{X: 1200, Y: 700}, core.Point{X: 600, Y: 10})
+	if r := u.region(); r.W != 240 || r.H != 135 || r.MaxX() != 1440 {
+		t.Fatalf("16:9 drag at the edge = %+v", r)
+	}
+}
+
+func TestChoosingRatioKeepsCenter(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 400, Y: 400})
+	p.Press("id:overlay-ratio-16x9")
+	r := u.region()
+	if c := r.Center(); math.Abs(c.X-300) > 1e-6 || math.Abs(c.Y-300) > 1e-6 {
+		t.Fatalf("center moved to %+v", c)
+	}
+	if math.Abs(r.W*r.H-160000) > 1e-6 || math.Abs(r.W/r.H-16.0/9) > 1e-9 {
+		t.Fatalf("16:9 = %+v, want the same area at 16:9", r)
+	}
+	stored, _ := u.app.Storage().GetItem(settings.Key)
+	if s, err := settings.Decode([]byte(stored)); err != nil || s.Aspect != "16:9" {
+		t.Fatalf("stored aspect %q, %v", s.Aspect, err)
+	}
+	// A ratio too large for the display is capped to it.
+	p.DragAt("id:overlay-1", core.Point{X: 600, Y: 50}, core.Point{X: 200, Y: 800})
+	p.Press("id:overlay-ratio-1x1")
+	// The fixed ratio holds the new drag as 16:9 before 1:1 reshapes it.
+	if r := u.region(); math.Abs(r.W-r.H) > 1e-9 || r.H > 900 || r.Y < 0 || r.MaxY() > 900 {
+		t.Fatalf("1:1 = %+v", r)
+	}
+	p.Press("id:overlay-ratio-free")
+	if a := u.c.Settings().Aspect; a != "" {
+		t.Fatalf("aspect after Free = %q", a)
+	}
+}
+
+func TestReshape(t *testing.T) {
+	bounds := geom.Rect{W: 1440, H: 900}
+	if r := reshape(geom.Rect{X: 0, Y: 0, W: 1440, H: 900}, 1, bounds); r != (geom.Rect{X: 270, Y: 0, W: 900, H: 900}) {
+		t.Fatalf("1:1 of the display = %+v", r)
+	}
+	if r := reshape(geom.Rect{X: 0, Y: 0, W: 100, H: 100}, 4, bounds); r != (geom.Rect{X: 0, Y: 25, W: 200, H: 50}) {
+		t.Fatalf("4:1 at the corner = %+v", r)
+	}
+}
+
+func TestSizeTagShowsPixels(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 300, Y: 200})
+	if !p.Exists("text:600 × 400") {
+		t.Fatalf("size tag at 2x = %q", p.Texts())
+	}
+	q := u.panel("2")
+	q.DragAt("id:overlay-2", core.Point{X: 100, Y: 100}, core.Point{X: 300, Y: 200})
+	if !q.Exists("text:300 × 200") {
+		t.Fatalf("size tag at 1x = %q", q.Texts())
+	}
+}
+
+// countingDown drags a region and confirms it, with the default 3 second countdown.
+func (u *recUI) countingDown() *nsgotest.Surface {
+	u.t.Helper()
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 400, Y: 300})
+	p.Key("enter")
+	if s := u.state(); s != StateCountdown {
+		u.t.Fatalf("state = %v, want countdown", s)
+	}
+	return p
+}
+
+func TestSpaceSkipsCountdown(t *testing.T) {
+	u := startRecUI(t, settings.Defaults())
+	p := u.countingDown()
+	p.Key("space")
+	if got := u.recorded(); got.Kind != recorder.TargetRegion {
+		t.Fatalf("Space recorded %+v", got)
+	}
+}
+
+func TestStartNowButton(t *testing.T) {
+	u := startRecUI(t, settings.Defaults())
+	u.countingDown().Press("id:overlay-start-now")
+	if got := u.recorded(); got.Kind != recorder.TargetRegion {
+		t.Fatalf("Start now recorded %+v", got)
+	}
+	u.do(u.c.Cancel)
+	// The region recorded comes back chosen.
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.Key("enter")
+	p.Press("id:overlay-countdown-cancel")
+	if s := u.state(); s != StateIdle || u.rec.Count() != 1 {
+		t.Fatalf("after the countdown's Cancel: state %v, %d recordings", s, u.rec.Count())
+	}
+}
+
+// movingWindows is a recorder whose windows the test moves while it records.
+type movingWindows struct {
+	*recorderfake.Recorder
+	mu   sync.Mutex
+	list []recorder.WindowInfo
+}
+
+func (m *movingWindows) Windows(ctx context.Context) ([]recorder.WindowInfo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.list), ctx.Err()
+}
+
+func (m *movingWindows) set(list ...recorder.WindowInfo) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.list = list
+}
+
+func TestWindowTargetGetsFrameAndFollowsWindow(t *testing.T) {
+	notes := recorder.WindowInfo{ID: 7, App: "Notes", Frame: geom.Rect{X: 200, Y: 150, W: 400, H: 300}, DisplayID: "1"}
+	mw := &movingWindows{list: []recorder.WindowInfo{notes}}
+	u := startRecUIWith(t, noCountdown(), func(r *recorderfake.Recorder) recorder.Recorder {
+		mw.Recorder = r
+		return mw
+	})
+	u.selectKind(recorder.TargetWindow)
+	u.app.WaitUntil(wait, func() bool { return len(u.ov.windows) == 1 })
+	u.panel("1").PressAt("id:overlay-1", core.Point{X: 300, Y: 250})
+	u.recorded()
+	panels := u.surfaces(nsgotest.SurfacePanel)
+	if len(panels) != 1 || !panels[0].Exists("id:recording-border") {
+		t.Fatalf("%d panels while recording a window, want its frame", len(panels))
+	}
+	if cfg := panels[0].Config(); cfg.PointerEvents != desktop.WindowPointerNone || !cfg.NoActivate || !cfg.ExcludeFromCapture {
+		t.Fatalf("frame panel: %+v", cfg)
+	}
+	if at := u.ov.borderAt.GetUntracked(); at != (geom.Rect{X: 199, Y: 149, W: 402, H: 302}) {
+		t.Fatalf("frame at %+v, want just outside the window", at)
+	}
+	moved := notes
+	moved.Frame = geom.Rect{X: 500, Y: 300, W: 400, H: 300}
+	mw.set(moved)
+	u.app.WaitUntil(wait, func() bool { return u.ov.borderAt.GetUntracked() == geom.Rect{X: 499, Y: 299, W: 402, H: 302} })
+	// A window that goes hides the frame, which comes back with it.
+	mw.set()
+	u.app.WaitUntil(wait, func() bool { return !u.ov.borderShown.GetUntracked() })
+	mw.set(notes)
+	u.app.WaitUntil(wait, func() bool {
+		return u.ov.borderShown.GetUntracked() && u.ov.borderAt.GetUntracked() == geom.Rect{X: 199, Y: 149, W: 402, H: 302}
+	})
+}
+
+func TestRecordingFrameHasCornerBrackets(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	p.Key("space")
+	p.Key("enter")
+	u.recorded()
+	panels := u.surfaces(nsgotest.SurfacePanel)
+	if len(panels) != 1 {
+		t.Fatalf("%d panels while recording a display", len(panels))
+	}
+	if cfg := panels[0].Config(); cfg.Width != 1440 || cfg.Height != 900 {
+		t.Fatalf("display frame %vx%v", cfg.Width, cfg.Height)
+	}
+	if n := len(panels[0].Find("id:recording-border").Children); n != 8 {
+		t.Fatalf("%d bracket bars, want two in each corner", n)
+	}
+}
+
+// TestOverlayShots captures the overlay's states for comparison with the design: on a target over the real displays, headless over the fake ones, where it only checks the states come up.
+func TestOverlayShots(t *testing.T) {
+	s := settings.Defaults()
+	s.Aspect = "16:9"
+	data, err := settings.Encode(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorderfake.Recorder{}
+	opts := []nsgotest.Option{nsgotest.Storage(map[string]string{settings.Key: string(data)})}
+	if nsgotest.Target() == "" {
+		opts = append(opts, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Displays: testDisplays}))
+	}
+	var c *Controller
+	var ov *Overlay
+	var main core.DisplayInfo
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		desktop.SetShutdownMode(app, desktop.ShutdownOnExplicit)
+		c = NewController(app, Deps{Recorder: rec, Media: mediafake.New(640, 480, 5*time.Second, 30), Output: outputfake.New(t.TempDir())})
+		ov = NewOverlay(app, c)
+		c.Views = Views{OpenOverlay: ov.Open, CloseOverlay: ov.Close}
+		for _, d := range desktop.Monitors(app) {
+			if d.Main || main.ID == "" {
+				main = d
+			}
+		}
+	}, opts...)
+	if main.ID == "" {
+		t.Fatal("no display")
+	}
+	w, h := float64(main.Frame.Size.Width), float64(main.Frame.Size.Height)
+	origin := geom.Point{X: float64(main.Frame.Origin.X), Y: float64(main.Frame.Origin.Y)}
+	rec.WindowList = []recorder.WindowInfo{{ID: 1, App: "Kanban", DisplayID: main.ID,
+		Frame: geom.Rect{X: origin.X + w*0.1, Y: origin.Y + h*0.12, W: w * 0.8, H: h * 0.76}}}
+	// The test selects directly, as the permission a target's real Screen Recording status would ask for is not what it captures.
+	open := func(kind recorder.TargetKind) *nsgotest.Surface {
+		app.Post(func() {
+			c.kind.Set(kind)
+			c.state.Set(StateSelecting)
+			ov.Open(kind)
+		})
+		app.Settle()
+		return app.Surface("id:overlay-" + main.ID)
+	}
+	id := "id:overlay-" + main.ID
+
+	p := open(recorder.TargetRegion)
+	p.DragAt(id, core.Point{X: core.Points(w * 0.22), Y: core.Points(h * 0.2)}, core.Point{X: core.Points(w * 0.5), Y: core.Points(h * 0.3)})
+	p.WaitFor("id:overlay-record", wait)
+	p.Screenshot("overlay/region-16x9")
+
+	p.Key("enter")
+	p.WaitFor("id:overlay-start-now", wait)
+	p.Screenshot("overlay/countdown")
+	p.Key("escape")
+	app.WaitUntil(wait, func() bool { return c.state.GetUntracked() == StateIdle })
+
+	p = open(recorder.TargetWindow)
+	app.WaitUntil(wait, func() bool { return len(ov.windows) == 1 })
+	p.HoverAt(id, core.Point{X: core.Points(w / 2), Y: core.Points(h / 2)})
+	p.WaitFor("text:Kanban", wait)
+	p.Screenshot("overlay/window-pick")
+	p.Key("escape")
 }
