@@ -372,8 +372,8 @@ func TestProgress(t *testing.T) {
 		t.Fatalf("progress %v, want many steps ending at 1", got)
 	}
 	for i := 1; i < len(got); i++ {
-		if got[i] < got[i-1] || got[i] > 1 {
-			t.Fatalf("progress %v is not increasing within [0, 1]", got)
+		if got[i] <= got[i-1] || got[i] > 1 {
+			t.Fatalf("progress %v is not strictly increasing within [0, 1]", got)
 		}
 	}
 }
@@ -395,14 +395,38 @@ func TestWriteFile(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "rec.gif")
 	m := mediafake.New(64, 48, time.Second, 30)
-	if err := WriteFile(context.Background(), m, master(t), media.Range{}, Options{FPS: 15, Scale: 50}, out, nil); err != nil {
+	var got []float64
+	progress := func(p float64) {
+		if p == 1 {
+			if _, err := os.Stat(out); err != nil {
+				t.Errorf("progress reached 1 before the GIF was in place: %v", err)
+			}
+		}
+		got = append(got, p)
+	}
+	if err := WriteFile(context.Background(), m, master(t), media.Range{}, Options{FPS: 15, Scale: 50}, out, progress); err != nil {
 		t.Fatal(err)
+	}
+	if len(got) == 0 || got[len(got)-1] != 1 {
+		t.Fatalf("progress %v, want it to end at 1", got)
+	}
+	for i := 1; i < len(got); i++ {
+		if got[i] <= got[i-1] {
+			t.Fatalf("progress %v is not strictly increasing", got)
+		}
 	}
 	f, err := os.Open(out)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := st.Mode().Perm(); mode != 0o644 {
+		t.Fatalf("GIF mode %v, want 0644", mode)
+	}
 	if _, err := gif.DecodeAll(f); err != nil {
 		t.Fatal(err)
 	}

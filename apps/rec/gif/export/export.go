@@ -48,14 +48,30 @@ type Options struct {
 	Workers int
 }
 
-// WriteFile writes the part r of the recording at path to out as a GIF, through a temporary file in out's directory that replaces out only when the GIF is complete. progress, when not nil, gets increasing values from 0 to 1, one call at a time.
+// WriteFile writes the part r of the recording at path to out as a GIF, through a temporary file in out's directory that replaces out only when the GIF is complete and on disk. The file is readable by everyone, like the recordings. progress, when not nil, gets increasing values from 0 to 1, one call at a time, and gets 1 only once out is in place.
 func WriteFile(ctx context.Context, m media.Media, path string, r media.Range, o Options, out string, progress func(float64)) error {
 	f, err := os.CreateTemp(filepath.Dir(out), "."+filepath.Base(out)+".*.tmp")
 	if err != nil {
 		return err
 	}
 	tmp := f.Name()
-	err = Export(ctx, m, path, r, o, f, progress)
+	// CreateTemp makes the file 0600; the exported GIF is meant to be shared like any other file the user saves.
+	err = f.Chmod(0o644)
+	if err == nil {
+		var exportProgress func(float64)
+		if progress != nil {
+			exportProgress = func(p float64) {
+				if p < 1 {
+					progress(p)
+				}
+			}
+		}
+		err = Export(ctx, m, path, r, o, f, exportProgress)
+	}
+	if err == nil {
+		// Without the sync a crash right after the rename could leave out empty or truncated.
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -64,8 +80,12 @@ func WriteFile(ctx context.Context, m media.Media, path string, r media.Range, o
 	}
 	if err != nil {
 		os.Remove(tmp)
+		return err
 	}
-	return err
+	if progress != nil {
+		progress(1)
+	}
+	return nil
 }
 
 // Export writes the part r of the recording at path to w as a GIF. It reads the frames twice through m: once small for the palette and once for the frames. progress, when not nil, gets increasing values from 0 to 1, one call at a time. It stops with ctx's error when ctx is done, leaving w with a partial GIF.
@@ -118,7 +138,8 @@ func Export(ctx context.Context, m media.Media, path string, r media.Range, o Op
 		if err := x.frame(f); err != nil {
 			return err
 		}
-		rep.report(paletteShare + (1-paletteShare)*float64(x.n)/float64(x.total))
+		// 1 is kept for when the GIF is complete: the last frames and the trailer are written by Close, which can still fail.
+		rep.report(min(paletteShare+(1-paletteShare)*float64(x.n)/float64(x.total), 0.99))
 		return ctx.Err()
 	})
 	if err == nil {
@@ -133,14 +154,14 @@ func Export(ctx context.Context, m media.Media, path string, r media.Range, o Op
 	return err
 }
 
-// reporter passes progress on in steps of at least 1%.
+// reporter passes progress on in strictly increasing steps of at least 1%, except that 1 always passes once.
 type reporter struct {
 	fn   func(float64)
 	last float64
 }
 
 func (r *reporter) report(p float64) {
-	if r.fn == nil || (p < 1 && p-r.last < 0.01) {
+	if r.fn == nil || p <= r.last || (p < 1 && p-r.last < 0.01) {
 		return
 	}
 	r.last = p
