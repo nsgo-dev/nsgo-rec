@@ -85,7 +85,7 @@ type Options struct {
 	SystemAudio, Microphone bool
 	// OutPath is the MP4 file to write. Its directory must exist; the file must not.
 	OutPath string
-	// Input records the pointer's moves and clicks, where Caps.Input reports that the Recorder can, to the sidecar at input.Path(OutPath), which Stop completes and Cancel deletes. Failing to record them is logged and never fails the recording.
+	// Input records the pointer's moves and clicks, where Caps.Input reports that the Recorder can, to the sidecar at input.Path(OutPath), which Stop completes and Cancel deletes; Session.Mark adds zoom marks to it. Failing to record them is logged and never fails the recording.
 	Input bool
 }
 
@@ -153,8 +153,10 @@ type Session interface {
 	Stats() Stats
 	// Stop ends the recording and blocks until the file is complete, returning its path, Options.OutPath.
 	Stop() (path string, err error)
-	// Cancel ends the recording and deletes its file.
+	// Cancel ends the recording and deletes its file, and its pointer sidecar when it records one.
 	Cancel() error
+	// Mark records a zoom mark at the pointer's position now in the pointer sidecar, for the zoom-marker shortcut; a session that records no sidecar (Options.Input unset, or Caps.Input false) ignores it. It does not block.
+	Mark()
 	// Done delivers one value and then closes: nil after Stop or Cancel has ended the recording; an error wrapping ErrStoppedBySystem when the recording was stopped outside the app and its file is complete; or the error that ended it when it failed, as when the permission is revoked or the display is unplugged, whose file is incomplete and which Cancel removes.
 	Done() <-chan error
 }

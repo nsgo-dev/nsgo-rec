@@ -241,3 +241,17 @@ func TestDefaultHotKeyOnEveryPlatform(t *testing.T) {
 		t.Errorf("default hot key on %s = %q, want alt+shift+r", runtime.GOOS, got)
 	}
 }
+
+func TestZoomMarkKey(t *testing.T) {
+	if got := Defaults().ZoomMarkKey; got != "alt+shift+z" {
+		t.Fatalf("default zoom-marker shortcut = %q", got)
+	}
+	old, err := Decode([]byte(`{"hotKey":"alt+shift+r"}`))
+	if err != nil || old.ZoomMarkKey != Defaults().ZoomMarkKey {
+		t.Fatalf("settings stored before the zoom marker decode to %q, %v; want the default", old.ZoomMarkKey, err)
+	}
+	cleared, err := Decode([]byte(`{"zoomMarkKey":""}`))
+	if err != nil || cleared.ZoomMarkKey != "" {
+		t.Fatalf("a cleared zoom-marker shortcut decodes to %q, %v", cleared.ZoomMarkKey, err)
+	}
+}
