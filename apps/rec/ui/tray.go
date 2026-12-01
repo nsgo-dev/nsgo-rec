@@ -2,32 +2,45 @@ package ui
 
 import (
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
-	"github.com/nsgo-dev/nsgo/icons/lucide"
 	nsui "github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
-	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 )
 
 // trayIconWidth is the width of the drawn menu bar icon, a standard icon's; the time of a running recording is the icon's title beside it, which the menu bar sizes.
 const trayIconWidth = 22
 
-// NewTray adds Rec's menu bar icon for c under app. The icon draws the state: a record mark when idle, a red stop button with the elapsed time beside it while recording, the countdown's seconds before it, and a progress ring while exporting. A click toggles (Controller.Toggle), stops a recording, and brings the editor to the front while one is open; a secondary click shows the menu for the state.
+// NewTray adds Rec's menu bar icon for c under app. The icon draws the state: the brand mark when idle, the mark with a red dot and the elapsed time beside it while recording, the countdown's seconds before it, and a progress ring while exporting. A primary click opens the quick panel under the icon when idle (QuickPanel), and otherwise toggles (Controller.Toggle): it stops a recording, cancels a selection and brings the editor to the front while one is open. A secondary click shows the menu for the state.
 func NewTray(app *core.Scope, c *Controller) *desktop.Tray {
-	tr := desktop.NewTray(app, desktop.TrayOptions{
+	panel := NewQuickPanel(app, c)
+	var tr *desktop.Tray
+	tr = desktop.NewTray(app, desktop.TrayOptions{
 		Tooltip: "Rec",
 		Width:   trayIconWidth,
 		View:    func(cx *core.Scope) core.Node { return trayIcon(cx, c) },
-		OnClick: func() { pressed(c) },
+		// The quick panel is not TrayOptions.Panel, which would take every primary click: one must still stop a recording.
+		OnClick: func() { clicked(c, panel, tr) },
 		Menu:    func() []desktop.MenuItem { return TrayMenu(app, c) },
 	})
 	app.Run(func() { app.Effect(func() { tr.SetTitle(trayTitle(c)) }) })
 	return tr
+}
+
+// clicked is a primary click on the icon: while idle it shows or hides the quick panel under the icon, as long as c has the backends a recording needs; otherwise it toggles, as the shortcut does.
+func clicked(c *Controller, panel *QuickPanel, tr *desktop.Tray) {
+	if c.state.GetUntracked() != StateIdle {
+		c.Toggle()
+		return
+	}
+	if !c.canRecord() {
+		return
+	}
+	anchor, _ := tr.ClickBounds()
+	panel.Toggle(anchor)
 }
 
 // canRecord reports whether c has what a recording needs.
@@ -35,7 +48,7 @@ func (c *Controller) canRecord() bool {
 	return c.deps.Recorder != nil && c.deps.Media != nil && c.deps.Output != nil
 }
 
-// pressed is a primary click on the icon and a press of the shortcut: Controller.Toggle, except that when idle it starts nothing without the backends a recording needs.
+// pressed is a press of the shortcut: Controller.Toggle, which starts selecting a region when idle, except that it starts nothing without the backends a recording needs.
 func pressed(c *Controller) {
 	if c.state.GetUntracked() == StateIdle && !c.canRecord() {
 		return
@@ -66,21 +79,28 @@ func Clock(d time.Duration) string {
 	return fmt.Sprintf("%02d:%02d", s/60, s%60)
 }
 
-// trayIcon draws the icon for c's state.
+// trayIcon draws the icon for c's state: the brand mark in the menu bar's text color, its dot red while a recording starts, runs or stops, and a progress ring while exporting.
 func trayIcon(cx *core.Scope, c *Controller) core.Node {
 	ink := func() core.Color {
 		if cx.Dark() {
-			return core.RGB(0xffffff)
+			return card
 		}
 		return core.RGB(0x000000)
 	}
+	busy := func() bool { s := c.State(); return s == StateStarting || s == StateRecording || s == StateStopping }
 	return core.View{Class: "flex-1 items-center justify-center", Children: []core.Node{
 		core.Show{
-			When: func() bool { s := c.State(); return s == StateStarting || s == StateRecording || s == StateStopping },
+			When: busy,
 			Then: func(cx *core.Scope) core.Node {
-				return core.View{TestID: "tray-recording", Label: "Stop recording",
-					Style:    core.Style{Width: core.Pt(16), Height: core.Pt(16), CornerRadius: 8, Background: recordingRed, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
-					Children: []core.Node{core.View{Style: core.Style{Width: core.Pt(6), Height: core.Pt(6), CornerRadius: 1, Background: core.RGB(0xffffff)}}}}
+				return core.View{TestID: "tray-recording", Label: "Stop recording", Children: []core.Node{
+					core.Dynamic(func(cx *core.Scope) core.Node {
+						dot := rec
+						if cx.Dark() {
+							dot = recOnDark
+						}
+						return BrandMark(16, ink(), dot)
+					}),
+				}}
 			},
 			Else: func(cx *core.Scope) core.Node {
 				return core.Show{
@@ -90,8 +110,8 @@ func trayIcon(cx *core.Scope, c *Controller) core.Node {
 							Value: func() float32 { return float32(c.Progress() * 100) }}
 					},
 					Else: func(cx *core.Scope) core.Node {
-						return core.Icon{SVG: lucide.CircleDot(), Label: "Rec", StyleFunc: func() core.Style {
-							return core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: ink()}
+						return core.View{TestID: "tray-idle", Label: "Rec", Children: []core.Node{
+							core.Dynamic(func(cx *core.Scope) core.Node { return BrandMark(16, ink(), ink()) }),
 						}}
 					},
 				}
@@ -100,7 +120,7 @@ func trayIcon(cx *core.Scope, c *Controller) core.Node {
 	}}
 }
 
-// TrayMenu is the icon's menu for c's state: Stop, Restart and Cancel while recording; Cancel while selecting or counting down; else the record actions, the recording whose editor was closed unsaved, the recordings saved last, the format and the settings.
+// TrayMenu is the icon's menu for c's state: Stop, Restart, Discard and Cancel while recording; Cancel while selecting, counting down or starting; else the record actions and the recording whose editor was closed unsaved. The settings and Quit end every menu but the recording's. The format and the recent recordings are in the settings and the quick panel.
 func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 	tail := []desktop.MenuItem{
 		{Separator: true},
@@ -113,6 +133,7 @@ func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 		return []desktop.MenuItem{
 			{Label: "Stop", OnSelect: c.Stop},
 			{Label: "Restart", OnSelect: c.Restart},
+			{Label: "Discard", OnSelect: c.DiscardRecording},
 			{Label: "Cancel", OnSelect: c.Cancel},
 		}
 	case StateSelecting, StateCountdown, StateStarting:
@@ -120,16 +141,6 @@ func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 	}
 	idle := state == StateIdle && c.canRecord()
 	record := func(kind recorder.TargetKind) func() { return func() { c.StartSelect(kind) } }
-	prefs := c.prefs.GetUntracked()
-	format := func(f settings.Format) func() {
-		return func() {
-			s := c.prefs.GetUntracked()
-			s.Format = f
-			if err := c.SetSettings(s); err != nil {
-				c.ShowError(err)
-			}
-		}
-	}
 	items := []desktop.MenuItem{
 		{Label: "Record Region", Disabled: !idle, OnSelect: record(recorder.TargetRegion)},
 		{Label: "Record Screen", Disabled: !idle, OnSelect: record(recorder.TargetDisplay)},
@@ -138,38 +149,5 @@ func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 	if master := c.master.GetUntracked(); state == StateIdle && master != "" {
 		items = append(items, desktop.MenuItem{Label: "Open Last Recording", OnSelect: func() { c.OpenEditor(master) }})
 	}
-	items = append(items,
-		desktop.MenuItem{Separator: true},
-		recentMenu(app, c, prefs.Recent),
-		desktop.MenuItem{Label: "Format", Items: []desktop.MenuItem{
-			{Label: "MP4", Radio: true, Checked: prefs.Format == settings.FormatMP4, OnSelect: format(settings.FormatMP4)},
-			{Label: "GIF", Radio: true, Checked: prefs.Format == settings.FormatGIF, OnSelect: format(settings.FormatGIF)},
-		}},
-	)
 	return append(items, tail...)
-}
-
-// recentMenu is the submenu of the recordings saved last, each revealed in Finder when chosen.
-func recentMenu(app *core.Scope, c *Controller, recent []string) desktop.MenuItem {
-	if len(recent) == 0 {
-		return desktop.MenuItem{Label: "Recent Recordings", Disabled: true}
-	}
-	items := make([]desktop.MenuItem, 0, len(recent)+2)
-	for _, path := range recent {
-		items = append(items, desktop.MenuItem{Label: filepath.Base(path), OnSelect: func() {
-			desktop.RevealFile(app, path, func(err error) {
-				if err != nil {
-					c.ShowError(err)
-				}
-			})
-		}})
-	}
-	items = append(items, desktop.MenuItem{Separator: true}, desktop.MenuItem{Label: "Clear Menu", OnSelect: func() {
-		s := c.prefs.GetUntracked()
-		s.Recent = nil
-		if err := c.SetSettings(s); err != nil {
-			c.ShowError(err)
-		}
-	}})
-	return desktop.MenuItem{Label: "Recent Recordings", Items: items}
 }
