@@ -69,7 +69,7 @@ jobs:
           go-version-file: apps/reel/go.mod
           cache-dependency-path: apps/reel/go.sum
       - name: Install X11 and PipeWire
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libxtst6 libxcomposite1 libxfixes3 libxrandr2 libxi6 dbus pipewire pipewire-bin wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-base
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libxtst6 libxcomposite1 libxfixes3 libxrandr2 libxi6 openbox x11-apps dbus pipewire pipewire-bin wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-base
       - name: Test capture
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"
@@ -81,7 +81,7 @@ jobs:
             wireplumber & sleep 2
             gst-launch-1.0 -q videotestsrc pattern=ball is-live=true ! video/x-raw,format=BGRx,width=320,height=240,framerate=30/1 ! pipewiresink mode=provide stream-properties="props,media.class=Video/Source,node.name=reel-test-source" &
             sleep 2
-            xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/recorder.test" -test.v -test.run "Linux|X11|PipeWire"
+            xvfb-run -a -s "-screen 0 1280x720x24" sh -c "openbox & sleep 1; xeyes -geometry 300x200+40+50 & sleep 1; \"\$RUNNER_TEMP/recorder.test\" -test.v -test.run \"Linux|X11|PipeWire\""
             xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/input.test" -test.v -test.run "Monitor"
             kill $(jobs -p) 2>/dev/null || true
           '

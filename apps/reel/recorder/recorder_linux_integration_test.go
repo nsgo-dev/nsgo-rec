@@ -129,7 +129,23 @@ func TestX11Windows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("%d windows", len(ws))
+	if len(ws) == 0 {
+		t.Skip("no window is open")
+	}
+	w := ws[0]
+	if w.ID == 0 || w.Frame.Empty() || w.App == "" {
+		t.Fatalf("front window %+v lacks an id, a frame or an application", w)
+	}
+	for _, o := range ws {
+		if strings.Contains(o.App, "recorder.test") {
+			t.Errorf("Windows lists this process's window %+v", o)
+		}
+	}
+	// The window target follows the window's own size, from its redirected pixmap.
+	sink := recordX11(t, Target{Kind: TargetWindow, WindowID: w.ID, DisplayID: w.DisplayID, Scale: 1})
+	if sink.w != int(w.Frame.W) || sink.h != int(w.Frame.H) {
+		t.Fatalf("window frames are %dx%d, want the window's %vx%v", sink.w, sink.h, w.Frame.W, w.Frame.H)
+	}
 }
 
 // pipeWireSource finds the node id of the test source, the first Video/Source node pw-dump lists.
