@@ -13,7 +13,7 @@ Documentation stays at the repository root; each app owns its own module, so app
 
 | Package | What it holds |
 | --- | --- |
-| `.` (`app.go`) | `main` and `App(deps)`: the menu bar app, a `ui.Controller` over the platform's dependencies, and the wiring of the views into `Controller.Views`. |
+| `.` (`app.go`) | `main` and `App(deps)`: the menu bar app with no Dock icon that runs until the user quits, a `ui.Controller` over the platform's `recorder.New()` and `media.New()`, an `output.Output` in the app's cache (made at start, which removes what earlier runs left there) and the `gif/export` encoder, the wiring of the views into `Controller.Views`, and the alert that shows errors. Tests pass fakes in `deps`. |
 | `ui` | `state.go`: the `Controller`, the state machine from selection to saved file (idle, selecting, countdown, starting, recording, stopping, editing, exporting), its signals and actions, and the `Deps`, `Views`, `Output` and `GIFEncoder` it works with. The views (tray, hot key, overlay, editor, settings, permission) live beside it, each in its own file. |
 | `geom` | Rectangles in points, global and display-local coordinates, and even pixel sizes for the encoder. |
 | `recorder` | The capture interfaces (`Recorder`, `Session`, `Target`, `Options`); `recorder_darwin.go` implements them with ScreenCaptureKit's `SCRecordingOutput`, other platforms get `errors.ErrUnsupported`. |
@@ -25,6 +25,8 @@ Documentation stays at the repository root; each app owns its own module, so app
 | `fakes/*` | Deterministic `recorder`, `media` and `ui.Output` implementations for tests only. |
 
 The UI depends only on interfaces: `app.go` passes the platform's implementations in `ui.Deps`, and tests pass `fakes`. Platform code sits in `_darwin.go` files with an `_other.go` counterpart returning `errors.ErrUnsupported`, so the module vets for every GOOS.
+
+Tests that need the real screen and AVFoundation are tagged `darwin && integration` (`recorder/*_integration_test.go`, `media/media_darwin_integration_test.go`); `recorder/pipeline_integration_test.go` runs the whole path from a region recording through a trim to a GIF. `app_test.go` drives the whole app headless over `fakes` and the real GIF exporter.
 
 ## Views
 
