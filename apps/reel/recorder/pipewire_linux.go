@@ -256,20 +256,8 @@ type portalCapture struct {
 
 // startPortalCapture connects a PipeWire stream to the session's node over the portal's PipeWire connection, and returns once the stream is connecting; frames go to offer from the stream's thread, cropped to t.Rect for a Region target. Ending the session from outside Reel, as from the desktop's screen sharing indicator, ends the capture with ErrStoppedBySystem.
 func startPortalCapture(cs *castSession, t Target, fps int, offer func(w, h int, f pixFormat, fill func(dst []byte))) (capture, error) {
-	l, err := loadPipeWire()
+	s, err := startPipeWire(cs.fd, cs.stream.Node, int(cs.stream.Width), t, fps, offer)
 	if err != nil {
-		return nil, err
-	}
-	s := &pwStream{
-		l: l, id: pwNextID.Add(1), region: t.Kind == TargetRegion, target: t, logicalW: float64(cs.stream.Width),
-		buffers: spa.Buffers(), offer: offer, failed: make(chan error, 1), stopped: make(chan struct{}),
-	}
-	pwStreams.Store(s.id, s)
-	ready := make(chan error, 1)
-	go s.run(cs.fd, cs.stream.Node, uint32(fps), ready)
-	if err := <-ready; err != nil {
-		<-s.stopped
-		pwStreams.Delete(s.id)
 		return nil, err
 	}
 	c := &portalCapture{cs: cs, s: s, done: make(chan error, 1), stop: make(chan struct{})}
@@ -285,6 +273,36 @@ func startPortalCapture(cs *castSession, t Target, fps int, offer func(w, h int,
 		c.done <- err
 	}()
 	return c, nil
+}
+
+// startPipeWire connects a stream to node over the PipeWire connection fd, which it takes over, and returns once the stream is connecting. logicalW is the node's width in logical pixels when known, for cropping a Region target.
+func startPipeWire(fd int, node uint32, logicalW int, t Target, fps int, offer func(w, h int, f pixFormat, fill func(dst []byte))) (*pwStream, error) {
+	l, err := loadPipeWire()
+	if err != nil {
+		return nil, err
+	}
+	s := &pwStream{
+		l: l, id: pwNextID.Add(1), region: t.Kind == TargetRegion, target: t, logicalW: float64(logicalW),
+		buffers: spa.Buffers(), offer: offer, failed: make(chan error, 1), stopped: make(chan struct{}),
+	}
+	pwStreams.Store(s.id, s)
+	ready := make(chan error, 1)
+	go s.run(fd, node, uint32(fps), ready)
+	if err := <-ready; err != nil {
+		<-s.stopped
+		pwStreams.Delete(s.id)
+		return nil, err
+	}
+	return s, nil
+}
+
+// stop quits the stream's loop and returns once its callbacks have ended.
+func (s *pwStream) stop() {
+	s.quitOnce.Do(func() {
+		s.l.mainLoopQuit(s.loop)
+		<-s.stopped
+		pwStreams.Delete(s.id)
+	})
 }
 
 func (s *pwStream) run(fd int, node, fps uint32, ready chan<- error) {
@@ -332,9 +350,7 @@ func (s *pwStream) run(fd int, node, fps uint32, ready chan<- error) {
 func (c *portalCapture) Stop() {
 	c.once.Do(func() {
 		close(c.stop)
-		c.s.l.mainLoopQuit(c.s.loop)
-		<-c.s.stopped
-		pwStreams.Delete(c.s.id)
+		c.s.stop()
 		c.cs.close()
 	})
 }

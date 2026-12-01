@@ -55,3 +55,33 @@ jobs:
         run: GOOS=windows go vet ./...
       - name: Vet for Linux
         run: GOOS=linux go vet ./...
+
+  # Captures a real X server (Xvfb) and a real PipeWire stream on Linux: the MIT-SHM, RandR, XFixes and XInput 2 bindings, and the SPA pods and stream callbacks the portal recorder uses, fed by a GStreamer test source. The ScreenCast portal itself needs a desktop session and is checked by hand.
+  integration-linux:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/reel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/reel/go.mod
+          cache-dependency-path: apps/reel/go.sum
+      - name: Install X11 and PipeWire
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libxtst6 libxcomposite1 libxfixes3 libxrandr2 libxi6 dbus pipewire pipewire-bin wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-base
+      - name: Test capture
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          go test -tags integration -c -o "$RUNNER_TEMP/recorder.test" ./recorder/
+          go test -tags integration -c -o "$RUNNER_TEMP/input.test" ./input/
+          dbus-run-session -- bash -euo pipefail -c '
+            pipewire & sleep 1
+            wireplumber & sleep 2
+            gst-launch-1.0 -q videotestsrc pattern=ball is-live=true ! video/x-raw,format=BGRx,width=320,height=240,framerate=30/1 ! pipewiresink mode=provide stream-properties="props,media.class=Video/Source,node.name=reel-test-source" &
+            sleep 2
+            xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/recorder.test" -test.v -test.run "Linux|X11|PipeWire"
+            xvfb-run -a -s "-screen 0 1280x720x24" "$RUNNER_TEMP/input.test" -test.v -test.run "Monitor"
+            kill $(jobs -p) 2>/dev/null || true
+          '
