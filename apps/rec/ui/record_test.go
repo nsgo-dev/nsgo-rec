@@ -196,6 +196,24 @@ func TestShiftKeepsTheAspectRatio(t *testing.T) {
 	}
 }
 
+func TestShiftDuringADragKeepsItsShape(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.selectKind(recorder.TargetRegion)
+	p := u.panel("1")
+	// A display chosen first must not lend the drag its ratio.
+	p.Key("space")
+	f := p.Touch("id:overlay-1", core.Point{X: 100, Y: 100})
+	f.Move(core.Point{X: 300, Y: 200})
+	p.KeyDown("shift")
+	f.Move(core.Point{X: 400, Y: 200})
+	f.Move(core.Point{X: 400, Y: 300})
+	f.Lift()
+	p.KeyUp("shift")
+	if c := u.ov.choice.GetUntracked().rect; c != (geom.Rect{X: 100, Y: 100, W: 600, H: 200}) {
+		t.Fatalf("drag = %+v, want the 3:1 shape it had as Shift went down", c)
+	}
+}
+
 func TestArrowsNudgeTheRegion(t *testing.T) {
 	u := startRecUI(t, noCountdown())
 	u.selectKind(recorder.TargetRegion)
@@ -241,6 +259,26 @@ func TestClickPicksTheWindowUnderThePointer(t *testing.T) {
 	want := recorder.Target{Kind: recorder.TargetWindow, DisplayID: "1", WindowID: 7, Scale: 2}
 	if got := u.recorded(); got != want {
 		t.Fatalf("target = %+v, want %+v", got, want)
+	}
+	// The capture follows the window, so no border is drawn where it was.
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
+		t.Fatalf("%d panels while recording a window, want none", n)
+	}
+}
+
+func TestClickInsideAChosenDisplayPicksAWindow(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.rec.WindowList = []recorder.WindowInfo{{ID: 7, App: "Notes", Frame: geom.Rect{X: 200, Y: 150, W: 400, H: 300}, DisplayID: "1"}}
+	u.selectKind(recorder.TargetRegion)
+	u.app.WaitUntil(wait, func() bool { return len(u.ov.windows) == 1 })
+	p := u.panel("1")
+	p.Key("space")
+	if c := u.ov.choice.GetUntracked(); c.kind != recorder.TargetDisplay {
+		t.Fatalf("choice = %+v, want the display", c)
+	}
+	p.PressAt("id:overlay-1", core.Point{X: 300, Y: 250})
+	if c := u.ov.choice.GetUntracked(); c.kind != recorder.TargetWindow || c.window != 7 {
+		t.Fatalf("choice = %+v, want window 7", c)
 	}
 }
 

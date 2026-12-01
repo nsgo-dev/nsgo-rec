@@ -166,6 +166,36 @@ func TestTrayWithoutBackendsDoesNotRecord(t *testing.T) {
 	app.ClosePopup()
 }
 
+func TestHotKeyWithoutBackendsDoesNotRecord(t *testing.T) {
+	if nsgotest.Target() != "" {
+		t.Skip("runs the shortcut's callback, which nsgotest cannot press headless or on a target")
+	}
+	var c *Controller
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		c = NewController(app, Deps{})
+		RegisterHotKey(app, c)
+	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
+	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
+	// nsgotest has no step that presses a registered global shortcut, so the test runs its callback.
+	app.Post(func() { hotKeyPressed(c) })
+	app.Settle()
+	if s := c.state.GetUntracked(); s != StateIdle {
+		t.Fatalf("state = %v, want idle", s)
+	}
+}
+
+func TestHotKeyTogglesTheSelection(t *testing.T) {
+	u := startRecUI(t, noCountdown())
+	u.do(func() { hotKeyPressed(u.c) })
+	if s := u.state(); s != StateSelecting {
+		t.Fatalf("state = %v, want selecting", s)
+	}
+	u.do(func() { hotKeyPressed(u.c) })
+	if s := u.state(); s != StateIdle {
+		t.Fatalf("state = %v, want idle", s)
+	}
+}
+
 func TestClock(t *testing.T) {
 	for d, want := range map[time.Duration]string{
 		0:                                     "00:00",

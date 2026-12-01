@@ -32,7 +32,7 @@ func (h *HotKey) register(app *core.Scope, c *Controller) {
 			h.reg.Set(nil)
 			return
 		}
-		h.reg.Set(desktop.RegisterHotKey(app, key, c.Toggle))
+		h.reg.Set(desktop.RegisterHotKey(app, key, func() { hotKeyPressed(c) }))
 	})
 	reported := ""
 	app.Effect(func() {
@@ -43,6 +43,14 @@ func (h *HotKey) register(app *core.Scope, c *Controller) {
 		reported = key
 		c.ShowError(fmt.Errorf("Another app uses %s. Choose another shortcut in Settings.", ShortcutLabel(key)))
 	})
+}
+
+// hotKeyPressed runs c.Toggle for the shortcut, except that when idle it starts nothing without the backends a recording needs, as a tray click does.
+func hotKeyPressed(c *Controller) {
+	if c.state.GetUntracked() == StateIdle && !c.canRecord() {
+		return
+	}
+	c.Toggle()
 }
 
 // Key returns the shortcut registered, in NSGo's key syntax, "" for none; it subscribes the computation reading it.
@@ -57,7 +65,7 @@ func (h *HotKey) State() desktop.HotKeyState {
 	return reg.State()
 }
 
-// ShortcutLabel spells a shortcut in NSGo's key syntax, such as "mod+shift+6", the way macOS menus do, "⌘⇧6".
+// ShortcutLabel spells a shortcut in NSGo's key syntax, such as "mod+shift+6", the way macOS menus do, "⇧⌘6".
 func ShortcutLabel(key string) string {
 	var mods, rest string
 	for _, part := range splitKey(key) {

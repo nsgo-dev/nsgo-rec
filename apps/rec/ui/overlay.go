@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -134,7 +135,9 @@ func (o *Overlay) loadWindows() {
 		return
 	}
 	s := o.s
-	ctx := s.Context()
+	// Scope.Context is the context of the owner running, so it is read under the session for Close to cancel the listing.
+	var ctx context.Context
+	s.Run(func() { ctx = s.Context() })
 	go func() {
 		windows, err := rec.Windows(ctx)
 		s.Post(func() {
@@ -184,12 +187,13 @@ func (o *Overlay) showBorder() {
 		return
 	}
 	p := o.chosen.GetUntracked()
-	if p.empty() {
+	// A window needs no border: the window itself shows what is recorded, and the capture follows it where a border drawn once would not.
+	if p.empty() || p.kind == recorder.TargetWindow {
 		return
 	}
-	// A region's or a window's border goes just outside it; a display's along its edges.
+	// A region's border goes just outside it; a display's along its edges.
 	frame := p.rect
-	if p.kind != recorder.TargetDisplay {
+	if p.kind == recorder.TargetRegion {
 		frame = geom.Rect{X: frame.X - 1, Y: frame.Y - 1, W: frame.W + 2, H: frame.H + 2}
 	}
 	var cx *core.Scope
@@ -508,13 +512,14 @@ func (o *Overlay) moved(d core.DisplayInfo, at core.Point) {
 	o.hover.Set(o.pickAt(p, d))
 }
 
-// clicked picks what is under a click on display d's panel, unless it lands in the choice.
+// clicked picks what is under a click on display d's panel, unless it lands in a chosen region.
 func (o *Overlay) clicked(d core.DisplayInfo, at core.Point) {
 	if !o.selecting() {
 		return
 	}
 	p := global(d, at)
-	if c := o.choice.GetUntracked(); !c.empty() && c.rect.Contains(p) {
+	// A click inside a chosen region leaves it be; one inside a chosen display or window picks again, such as a window on the display.
+	if c := o.choice.GetUntracked(); c.kind == recorder.TargetRegion && !c.empty() && c.rect.Contains(p) {
 		return
 	}
 	if pk := o.pickAt(p, d); !pk.empty() {
@@ -551,8 +556,8 @@ func (o *Overlay) panned(cx *core.Scope, d core.DisplayInfo, e core.PanEvent) {
 	if core.KeyHeld(cx, "shift") {
 		if o.aspect == 0 {
 			o.aspect = 1
-			if c := o.choice.GetUntracked(); !c.empty() {
-				o.aspect = c.rect.W / c.rect.H
+			if dx != 0 && dy != 0 {
+				o.aspect = math.Abs(dx) / math.Abs(dy)
 			}
 		}
 		dx, dy = holdAspect(dx, dy, o.aspect)
