@@ -1,0 +1,503 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/fakes/mediafake"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/fakes/outputfake"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/fakes/recorderfake"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/geom"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/media"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+func TestMain(m *testing.M) { nsgotest.Main(m) }
+
+const wait = 5 * time.Second
+
+var region = recorder.Target{Kind: recorder.TargetRegion, DisplayID: "1", Rect: geom.Rect{X: 10, Y: 20, W: 320, H: 240}, Scale: 2}
+
+// harness runs a Controller with fakes and logs the views it opens.
+type harness struct {
+	t   *testing.T
+	app *nsgotest.App
+	c   *Controller
+	rec *recorderfake.Recorder
+	med *mediafake.Media
+	out *outputfake.Output
+	gif GIFEncoder
+
+	mu    sync.Mutex
+	views []string
+}
+
+func newHarness(t *testing.T, countdown int) *harness {
+	t.Helper()
+	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 10*time.Second, 30), out: outputfake.New(t.TempDir())}
+	s := settings.Defaults()
+	s.Countdown = countdown
+	data, err := settings.Encode(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gif := func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+		return h.gif(ctx, m, master, r, fps, scale, out, progress)
+	}
+	h.gif = writeGIF
+	h.app = nsgotest.StartApp(t, func(app *core.Scope) {
+		h.c = NewController(app, Deps{Recorder: h.rec, Media: h.med, Output: h.out, GIF: gif})
+		h.c.Views = Views{
+			OpenOverlay:    func(k recorder.TargetKind) { h.log("overlay " + k.String()) },
+			CloseOverlay:   func() { h.log("close overlay") },
+			OpenEditor:     func(path string) { h.log("editor " + filepath.Base(path)) },
+			CloseEditor:    func() { h.log("close editor") },
+			OpenPermission: func() { h.log("permission") },
+			OpenSettings:   func() { h.log("settings") },
+			ShowError:      func(msg string) { h.log("error " + msg) },
+		}
+	}, nsgotest.Storage(map[string]string{settings.Key: string(data)}))
+	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
+	return h
+}
+
+// writeGIF is a GIF encoder that writes a placeholder and reports progress.
+func writeGIF(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+	progress(0.5)
+	return os.WriteFile(out, []byte("GIF89a"), 0o644)
+}
+
+func (h *harness) log(s string) {
+	h.mu.Lock()
+	h.views = append(h.views, s)
+	h.mu.Unlock()
+}
+
+// takeViews returns and clears the views opened so far.
+func (h *harness) takeViews() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	v := h.views
+	h.views = nil
+	return v
+}
+
+func (h *harness) expectViews(want ...string) {
+	h.t.Helper()
+	if got := h.takeViews(); !slices.Equal(got, want) {
+		h.t.Fatalf("views = %q, want %q", got, want)
+	}
+}
+
+// do runs fn on the graph goroutine and settles.
+func (h *harness) do(fn func()) {
+	h.app.Post(fn)
+	h.app.Settle()
+}
+
+func (h *harness) state() State { return h.c.state.GetUntracked() }
+
+func (h *harness) expectState(want State) {
+	h.t.Helper()
+	if got := h.state(); got != want {
+		h.t.Fatalf("state = %v, want %v", got, want)
+	}
+}
+
+func (h *harness) waitState(want State) {
+	h.t.Helper()
+	h.app.WaitUntil(wait, func() bool { return h.state() == want })
+}
+
+// record selects region and waits for the recording to run.
+func (h *harness) record() *recorderfake.Session {
+	h.t.Helper()
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.do(func() { h.c.Select(region) })
+	if h.state() == StateCountdown {
+		h.do(func() { h.c.StartRecording() })
+	}
+	h.waitState(StateRecording)
+	h.takeViews()
+	return h.rec.Last()
+}
+
+// edit records and stops, leaving the editor open.
+func (h *harness) edit() string {
+	h.t.Helper()
+	h.record()
+	h.do(func() { h.c.Stop() })
+	h.waitState(StateEditing)
+	h.takeViews()
+	return h.c.master.GetUntracked()
+}
+
+func TestCountdownRecordStop(t *testing.T) {
+	h := newHarness(t, 3)
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.expectState(StateSelecting)
+	h.expectViews("overlay region")
+
+	h.do(func() { h.c.Select(region) })
+	h.expectState(StateCountdown)
+	if left := h.c.left.GetUntracked(); left != 3 {
+		t.Fatalf("countdown starts at %d", left)
+	}
+	if last := h.c.prefs.GetUntracked().LastRegion; last == nil || last.Rect != region.Rect || last.DisplayID != "1" {
+		t.Fatalf("LastRegion = %+v", last)
+	}
+	if h.rec.Count() != 0 {
+		t.Fatal("recording started before the countdown ended")
+	}
+	h.app.Advance(time.Second)
+	if left := h.c.left.GetUntracked(); left != 2 {
+		t.Fatalf("after 1 s the countdown shows %d", left)
+	}
+	h.app.Advance(2 * time.Second)
+	h.waitState(StateRecording)
+	sess := h.rec.Last()
+	if sess.Target != region {
+		t.Fatalf("recorded %+v, want %+v", sess.Target, region)
+	}
+	if o := sess.Options; o.FPS != 60 || o.Codec != recorder.CodecH264 || !o.ShowCursor || filepath.Ext(o.OutPath) != ".mp4" {
+		t.Fatalf("options = %+v", o)
+	}
+
+	sess.SetStats(recorder.Stats{Duration: 3 * time.Second, Bytes: 4096})
+	h.app.Advance(pollInterval)
+	if st := h.c.stats.GetUntracked(); st.Duration != 3*time.Second || st.Bytes != 4096 {
+		t.Fatalf("stats = %+v", st)
+	}
+
+	h.do(func() { h.c.Stop() })
+	h.waitState(StateEditing)
+	if sess.State() != recorderfake.Stopped {
+		t.Fatalf("session state = %v", sess.State())
+	}
+	master := h.c.master.GetUntracked()
+	if master != sess.Options.OutPath {
+		t.Fatalf("master = %q, want %q", master, sess.Options.OutPath)
+	}
+	h.expectViews("close overlay", "editor "+filepath.Base(master))
+}
+
+func TestZeroCountdownStartsAtOnce(t *testing.T) {
+	h := newHarness(t, 0)
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.do(func() { h.c.Select(region) })
+	if s := h.state(); s != StateStarting && s != StateRecording {
+		t.Fatalf("state after selecting = %v, want starting or recording", s)
+	}
+	h.waitState(StateRecording)
+}
+
+func TestPermissionDeniedOpensPermission(t *testing.T) {
+	h := newHarness(t, 0)
+	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionDenied
+	h.do(func() { h.c.StartSelect(recorder.TargetDisplay) })
+	h.expectState(StateIdle)
+	h.expectViews("permission")
+}
+
+func TestStartPermissionErrorOpensPermission(t *testing.T) {
+	h := newHarness(t, 0)
+	h.rec.StartErr = fmt.Errorf("start: %w", recorder.ErrPermission)
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.do(func() { h.c.Select(region) })
+	h.waitState(StateIdle)
+	h.expectViews("overlay region", "close overlay", "permission")
+	if msg := h.c.errMsg.GetUntracked(); msg != "" {
+		t.Fatalf("error = %q, want none", msg)
+	}
+}
+
+func TestStartErrorShowsError(t *testing.T) {
+	h := newHarness(t, 0)
+	h.rec.StartErr = errors.New("no display")
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.do(func() { h.c.Select(region) })
+	h.waitState(StateIdle)
+	h.expectViews("overlay region", "close overlay", "error no display")
+}
+
+func TestSystemEndGoesIdleWithError(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	sess.Fail(errors.New("display unplugged"))
+	h.waitState(StateIdle)
+	if msg := h.c.errMsg.GetUntracked(); msg != "display unplugged" {
+		t.Fatalf("error = %q", msg)
+	}
+	h.app.WaitUntil(wait, func() bool { return sess.State() == recorderfake.Canceled })
+	h.expectViews("close overlay", "error display unplugged")
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	if msg := h.c.errMsg.GetUntracked(); msg != "" {
+		t.Fatalf("a new selection kept the error %q", msg)
+	}
+}
+
+func TestSystemPermissionEndOpensPermission(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	sess.Fail(fmt.Errorf("stream stopped: %w", recorder.ErrPermission))
+	h.waitState(StateIdle)
+	h.expectViews("close overlay", "permission")
+}
+
+func TestCancelCountdown(t *testing.T) {
+	h := newHarness(t, 3)
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.do(func() { h.c.Select(region) })
+	h.do(func() { h.c.Cancel() })
+	h.expectState(StateIdle)
+	h.app.Advance(5 * time.Second)
+	h.expectState(StateIdle)
+	if h.rec.Count() != 0 {
+		t.Fatal("a cancelled countdown started recording")
+	}
+	h.expectViews("overlay region", "close overlay")
+}
+
+func TestCancelRecordingDeletes(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	h.do(func() { h.c.Cancel() })
+	h.expectState(StateIdle)
+	h.app.WaitUntil(wait, func() bool { return sess.State() == recorderfake.Canceled })
+	h.expectViews("close overlay")
+}
+
+func TestRestartRecordsSameTarget(t *testing.T) {
+	h := newHarness(t, 3)
+	first := h.record()
+	h.do(func() { h.c.Restart() })
+	h.expectState(StateCountdown)
+	h.app.WaitUntil(wait, func() bool { return first.State() == recorderfake.Canceled })
+	h.app.Advance(3 * time.Second)
+	h.waitState(StateRecording)
+	second := h.rec.Last()
+	if second == first || second.Target != region || h.rec.Count() != 2 {
+		t.Fatalf("restart recorded %+v (%d sessions)", second.Target, h.rec.Count())
+	}
+}
+
+func TestToggle(t *testing.T) {
+	h := newHarness(t, 0)
+	h.do(func() { h.c.Toggle() })
+	h.expectState(StateSelecting)
+	h.do(func() { h.c.Toggle() })
+	h.expectState(StateIdle)
+	h.record()
+	h.do(func() { h.c.Toggle() })
+	h.waitState(StateEditing)
+}
+
+func TestSaveWholeMP4MovesMaster(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	h.do(func() { h.c.Save(Export{Format: settings.FormatMP4}) })
+	h.waitState(StateIdle)
+	saved := h.out.Saved()
+	if len(saved) != 1 || len(h.med.Trims()) != 0 {
+		t.Fatalf("saved %v with trims %v", saved, h.med.Trims())
+	}
+	if _, err := os.Stat(master); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("master still exists: %v", err)
+	}
+	if recent := h.c.prefs.GetUntracked().Recent; len(recent) != 1 || recent[0] != saved[0] {
+		t.Fatalf("Recent = %v", recent)
+	}
+	if h.c.master.GetUntracked() != "" {
+		t.Fatal("master kept after saving")
+	}
+	h.expectViews("close editor")
+}
+
+func TestSaveTrimmedMP4(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	r := media.Range{Start: time.Second, End: 4 * time.Second}
+	h.do(func() { h.c.Save(Export{Format: settings.FormatMP4, Range: r}) })
+	h.waitState(StateIdle)
+	trims := h.med.Trims()
+	if len(trims) != 1 || trims[0].Range != r || trims[0].In != master {
+		t.Fatalf("trims = %+v", trims)
+	}
+	if !slices.Contains(h.out.Removed(), master) {
+		t.Fatalf("master not removed: %v", h.out.Removed())
+	}
+	if saved := h.out.Saved(); len(saved) != 1 || filepath.Ext(saved[0]) != ".mp4" {
+		t.Fatalf("saved %v", saved)
+	}
+}
+
+func TestSaveAsCancelKeepsEditor(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	h.do(func() { h.c.SaveAs(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
+	h.waitState(StateEditing)
+	if len(h.out.Saved()) != 0 {
+		t.Fatal("a cancelled Save As saved")
+	}
+	if _, err := os.Stat(master); err != nil {
+		t.Fatalf("master gone after a cancelled Save As: %v", err)
+	}
+	removed := h.out.Removed()
+	if len(removed) != 1 || filepath.Ext(removed[0]) != ".gif" {
+		t.Fatalf("removed %v, want the GIF export", removed)
+	}
+	h.out.SaveAsPath = filepath.Join(t.TempDir(), "mine.gif")
+	h.do(func() { h.c.SaveAs(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
+	h.waitState(StateIdle)
+	if saved := h.out.Saved(); len(saved) != 1 || saved[0] != h.out.SaveAsPath {
+		t.Fatalf("saved %v", saved)
+	}
+}
+
+func TestCopyGIFStaysInEditor(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	var got struct {
+		r          media.Range
+		fps, scale int
+	}
+	h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+		if in != master {
+			return fmt.Errorf("encoding %s, want the master", in)
+		}
+		got.r, got.fps, got.scale = r, fps, scale
+		return writeGIF(ctx, m, in, r, fps, scale, out, progress)
+	}
+	r := media.Range{Start: 2 * time.Second}
+	h.do(func() { h.c.Copy(Export{Format: settings.FormatGIF, Range: r, GIFFPS: 10, GIFScale: 25}) })
+	h.waitState(StateEditing)
+	if got.r != r || got.fps != 10 || got.scale != 25 {
+		t.Fatalf("encoder got %+v", got)
+	}
+	copied := h.out.Copied()
+	if len(copied) != 1 || filepath.Ext(copied[0]) != ".gif" || !slices.Contains(h.out.Removed(), copied[0]) {
+		t.Fatalf("copied %v, removed %v", copied, h.out.Removed())
+	}
+	if h.c.master.GetUntracked() != master || h.c.errMsg.GetUntracked() != "" {
+		t.Fatalf("master %q, error %q", h.c.master.GetUntracked(), h.c.errMsg.GetUntracked())
+	}
+}
+
+func TestExportErrorReturnsToEditor(t *testing.T) {
+	h := newHarness(t, 0)
+	h.edit()
+	h.gif = func(context.Context, media.Media, string, media.Range, int, int, string, func(float64)) error {
+		return errors.New("encoder failed")
+	}
+	h.do(func() { h.c.Save(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
+	h.waitState(StateEditing)
+	if msg := h.c.errMsg.GetUntracked(); msg != "encoder failed" {
+		t.Fatalf("error = %q", msg)
+	}
+}
+
+func TestCancelExport(t *testing.T) {
+	h := newHarness(t, 0)
+	h.edit()
+	started := make(chan string, 1)
+	h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+		progress(0.25)
+		if err := os.WriteFile(out, []byte("partial"), 0o644); err != nil {
+			return err
+		}
+		started <- out
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	h.do(func() { h.c.Save(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
+	var out string
+	select {
+	case out = <-started:
+	case <-time.After(wait):
+		t.Fatal("the encoder did not start")
+	}
+	h.app.WaitUntil(wait, func() bool { return h.c.progress.GetUntracked() == 0.25 })
+	h.expectState(StateExporting)
+	h.do(func() { h.c.Cancel() })
+	h.expectState(StateEditing)
+	h.app.WaitUntil(wait, func() bool { _, err := os.Stat(out); return errors.Is(err, os.ErrNotExist) })
+	if len(h.out.Saved()) != 0 || h.c.errMsg.GetUntracked() != "" {
+		t.Fatalf("saved %v, error %q", h.out.Saved(), h.c.errMsg.GetUntracked())
+	}
+}
+
+func TestDiscardUndo(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	h.do(func() { h.c.Discard() })
+	if !h.c.discarding.GetUntracked() {
+		t.Fatal("not discarding")
+	}
+	h.do(func() { h.c.Save(Export{Format: settings.FormatMP4}) })
+	h.expectState(StateEditing)
+	h.app.Advance(UndoWindow / 2)
+	h.do(func() { h.c.Undo() })
+	h.app.Advance(UndoWindow)
+	h.expectState(StateEditing)
+	if _, err := os.Stat(master); err != nil {
+		t.Fatalf("undone master gone: %v", err)
+	}
+	h.expectViews()
+
+	h.do(func() { h.c.Discard() })
+	h.app.Advance(UndoWindow)
+	h.expectState(StateIdle)
+	if _, err := os.Stat(master); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("discarded master still exists: %v", err)
+	}
+	h.expectViews("close editor")
+}
+
+func TestEditorClosedKeepsMaster(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	h.do(func() { h.c.EditorClosed() })
+	h.expectState(StateIdle)
+	if h.c.master.GetUntracked() != master {
+		t.Fatal("closing the editor forgot the master")
+	}
+	h.do(func() { h.c.OpenEditor(master) })
+	h.expectState(StateEditing)
+	h.do(func() { h.c.Discard() })
+	h.do(func() { h.c.EditorClosed() })
+	h.expectState(StateIdle)
+	if _, err := os.Stat(master); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("closing a discarded editor kept the master: %v", err)
+	}
+}
+
+func TestSettingsPersist(t *testing.T) {
+	h := newHarness(t, 0)
+	var err error
+	h.do(func() {
+		s := h.c.prefs.GetUntracked()
+		s.Format = settings.FormatGIF
+		s.Countdown = 9
+		err = h.c.SetSettings(s)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, _ := h.app.Storage().GetItem(settings.Key)
+	s, err := settings.Decode([]byte(stored))
+	if err != nil || s.Format != settings.FormatGIF || s.Countdown != 3 {
+		t.Fatalf("stored %+v, %v", s, err)
+	}
+	h.do(func() { h.c.OpenSettings() })
+	h.expectViews("settings")
+}
