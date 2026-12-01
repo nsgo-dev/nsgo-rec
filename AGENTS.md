@@ -13,7 +13,7 @@ Rec is a lightweight screen recorder built with NSGo: pick a region, a window or
 
 ## Verification
 
-From `apps/rec`, run `go vet ./...`, `go tool nsgo test .` and `go tool nsgo test -target macos .`. A green headless run does not prove native behavior: review UI changes, and anything that captures the screen, in a real window.
+From `apps/rec`, run `go vet ./...`, `GOOS=linux go vet ./...` (platform code must stay behind build tags), `go tool nsgo test ./...` and `go tool nsgo test -target macos .`. A green headless run does not prove native behavior: review UI changes, and anything that captures the screen, in a real window. Screen capture works only from the signed app bundle: ScreenCaptureKit does not list an unbundled process.
 
 ## Documentation
 
