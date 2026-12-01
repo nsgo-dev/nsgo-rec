@@ -199,7 +199,7 @@ func TestHotKeyWithoutBackendsDoesNotRecord(t *testing.T) {
 		RegisterHotKey(app, c)
 	}, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop}))
 	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
-	// nsgotest has no step that presses a registered global shortcut, so the test runs its callback.
+	// nsgotest has no step that presses a registered global shortcut, so the test runs its callback (https://github.com/nsgo-dev/nsgo/issues/2855).
 	app.Post(func() { pressed(c) })
 	app.Settle()
 	if s := c.state.GetUntracked(); s != StateIdle {
