@@ -2,57 +2,78 @@
 package main
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/nsgo-dev/nsgo"
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/gif/export"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/media"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/output"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/ui"
 )
 
-// main runs Rec with the dependencies this build has. The capture, media, output and GIF backends join deps as their packages provide them; until then the tray offers no recording.
-func main() { nsgo.Run(App(ui.Deps{}), nsgo.HideDock()) }
+// main runs Rec on this platform's recorder and media reader, with no Dock icon.
+func main() {
+	nsgo.Run(App(ui.Deps{Recorder: recorder.New(), Media: media.New()}), nsgo.HideDock())
+}
 
-// App returns the app's function: a menu bar icon driving a ui.Controller over deps. It records only when deps has a Recorder, a Media and an Output.
+// App returns the app's function: the menu bar icon, the global shortcut and the views over a ui.Controller working with deps. A nil deps.Output becomes an output.Output in the app's cache directory and a nil deps.GIF the pure Go exporter; the app records only when it has a Recorder, a Media and an Output.
 func App(deps ui.Deps) func(app *core.Scope) {
 	return func(app *core.Scope) { start(app, deps) }
 }
 
-// start opens the app in its scope and returns its Controller.
+// start opens the app in its scope and returns its Controller. The app runs until the user quits from the menu, whatever windows close.
 func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 	desktop.SetShutdownMode(app, desktop.ShutdownOnExplicit)
+	if deps.GIF == nil {
+		deps.GIF = writeGIF
+	}
+	// output.New also deletes what earlier runs left in the cache. Without an Output the tray offers no recording, and the error says why once the views are wired.
+	var outErr error
+	if deps.Output == nil {
+		out, err := output.New(app)
+		if err == nil {
+			deps.Output = out
+		}
+		outErr = err
+	}
 	c := ui.NewController(app, deps)
-	canRecord := deps.Recorder != nil && deps.Media != nil && deps.Output != nil
-	desktop.NewTray(app, desktop.TrayOptions{
-		Title:   "Rec",
-		Tooltip: "Rec",
-		OnClick: func() {
-			if canRecord {
-				c.Toggle()
-			}
-		},
-		Menu: func() []desktop.MenuItem { return trayMenu(c, canRecord) },
-	})
+	overlay := ui.NewOverlay(app, c)
+	editor := ui.NewEditorWindow(app, c)
+	hotKey := ui.RegisterHotKey(app, c)
+	c.Views = ui.Views{
+		OpenOverlay:    overlay.Open,
+		CloseOverlay:   overlay.Close,
+		OpenEditor:     editor.Open,
+		CloseEditor:    editor.Close,
+		OpenPermission: func() { ui.OpenPermission(app) },
+		OpenSettings:   ui.NewSettingsWindow(app, c, hotKey.State).Open,
+		ShowError:      func(msg string) { showError(app, c, msg) },
+	}
+	ui.NewTray(app, c)
+	if outErr != nil {
+		c.ShowError(fmt.Errorf("Rec cannot keep recordings: %w", outErr))
+	}
 	return c
 }
 
-// trayMenu is the tray icon's menu for the Controller's state.
-func trayMenu(c *ui.Controller, canRecord bool) []desktop.MenuItem {
-	if c.State() == ui.StateRecording {
-		return []desktop.MenuItem{
-			{Label: "Stop", OnSelect: c.Stop},
-			{Label: "Restart", OnSelect: c.Restart},
-			{Label: "Cancel", OnSelect: c.Cancel},
-		}
-	}
-	idle := canRecord && c.State() == ui.StateIdle
-	record := func(kind recorder.TargetKind) func() { return func() { c.StartSelect(kind) } }
-	return []desktop.MenuItem{
-		{Label: "Record Region", Disabled: !idle, OnSelect: record(recorder.TargetRegion)},
-		{Label: "Record Screen", Disabled: !idle, OnSelect: record(recorder.TargetDisplay)},
-		{Label: "Record Window", Disabled: !idle, OnSelect: record(recorder.TargetWindow)},
-		{Separator: true},
-		{Label: "Settings…", OnSelect: c.OpenSettings},
-		{Label: "Quit Rec", Role: desktop.MenuQuit},
-	}
+// writeGIF is the ui.GIFEncoder: export.WriteFile at the frame rate and size the editor asks for.
+func writeGIF(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+	return export.WriteFile(ctx, m, master, r, export.Options{FPS: fps, Scale: scale}, out, progress)
+}
+
+// showError tells the user msg in an alert owned by the app's scope, so it outlives the view that failed, and clears the Controller's error once dismissed unless a newer one replaced it.
+func showError(app *core.Scope, c *ui.Controller, msg string) {
+	app.Run(func() {
+		base.ShowAlertDialog(app, base.AlertDialog{Title: "Rec", Description: msg, Actions: []core.AlertAction{{Label: "OK"}}}, func(string) {
+			if c.Error() == msg {
+				c.DismissError()
+			}
+		})
+	})
 }

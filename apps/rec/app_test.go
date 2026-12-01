@@ -1,6 +1,12 @@
 package main
 
 import (
+	"errors"
+	"image/gif"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/fakes/mediafake"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/fakes/outputfake"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/fakes/recorderfake"
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/geom"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/recorder"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
 	"github.com/nsgo-dev/nsgo-rec/apps/rec/ui"
@@ -18,67 +25,225 @@ import (
 // TestMain gives the platform the main thread under nsgo test -target.
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
-var desktopMac = nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop})
+const wait = 5 * time.Second
 
-// startApp runs the app with fakes, a granted Screen Recording permission and no countdown.
-func startApp(t *testing.T) (*nsgotest.App, *ui.Controller, *recorderfake.Recorder) {
+// One display at 2x, the size of a 14-inch MacBook Pro's default.
+var display = core.DisplayInfo{ID: "1", Frame: core.Bounds{Size: core.Size{Width: 1512, Height: 982}},
+	VisibleFrame: core.Bounds{Origin: core.Point{Y: 33}, Size: core.Size{Width: 1512, Height: 949}}, Scale: 2, Main: true}
+
+var macDesktop = nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Displays: []core.DisplayInfo{display}})
+
+// harness is the whole app over fakes: a fake recorder and media reader, an Output in a temporary directory, and the real GIF exporter.
+type harness struct {
+	t   *testing.T
+	app *nsgotest.App
+	c   *ui.Controller
+	rec *recorderfake.Recorder
+	med *mediafake.Media
+	out *outputfake.Output
+}
+
+// skipOnTarget skips tests that drive the tray and panels on a fake display, which nsgotest models headless only.
+func skipOnTarget(t *testing.T) {
 	t.Helper()
 	if nsgotest.Target() != "" {
-		t.Skip("drives the tray, which nsgotest clicks headless only")
+		t.Skip("drives the tray and panels on a fake display, which nsgotest models headless only")
 	}
-	rec := &recorderfake.Recorder{}
-	deps := ui.Deps{Recorder: rec, Media: mediafake.New(640, 480, 5*time.Second, 30), Output: outputfake.New(t.TempDir())}
-	s := settings.Defaults()
-	s.Countdown = 0
+}
+
+// startApp runs the app with s stored as the settings and Screen Recording granted.
+func startApp(t *testing.T, s settings.Settings) *harness {
+	t.Helper()
+	skipOnTarget(t)
+	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 5*time.Second, 30), out: outputfake.New(t.TempDir())}
 	data, err := settings.Encode(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var c *ui.Controller
-	app := nsgotest.StartApp(t, func(app *core.Scope) { c = start(app, deps) }, desktopMac,
+	deps := ui.Deps{Recorder: h.rec, Media: h.med, Output: h.out}
+	h.app = nsgotest.StartApp(t, func(app *core.Scope) { h.c = start(app, deps) }, macDesktop,
 		nsgotest.Storage(map[string]string{settings.Key: string(data)}))
-	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
-	return app, c, rec
+	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
+	return h
 }
 
-func TestTrayClickTogglesSelection(t *testing.T) {
-	app, c, _ := startApp(t)
-	app.ClickTrayTitle("Rec", core.MouseButtonLeft)
-	if s := c.State(); s != ui.StateSelecting {
-		t.Fatalf("state after a click = %v, want selecting", s)
+func (h *harness) waitState(want ui.State) {
+	h.t.Helper()
+	h.app.WaitUntil(wait, func() bool { return h.c.State() == want })
+}
+
+// click clicks the menu bar icon with button.
+func (h *harness) click(button core.MouseButton) { h.app.ClickTrayIndex(0, button) }
+
+// selectDisplay starts selecting from the tray icon, picks the whole display with Space, confirms it with Return and lets the countdown run out.
+func (h *harness) selectDisplay() {
+	h.t.Helper()
+	h.click(core.MouseButtonLeft)
+	h.waitState(ui.StateSelecting)
+	p := h.app.Surface("id:overlay-1")
+	p.Key("space")
+	p.Key("enter")
+	h.app.Advance(3 * time.Second)
+}
+
+// record selects a region by dragging on the display's overlay after a click on the tray icon, records it through the default countdown, stops it with another click and returns the editor.
+func (h *harness) record() *nsgotest.Surface {
+	h.t.Helper()
+	h.click(core.MouseButtonLeft)
+	h.waitState(ui.StateSelecting)
+	p := h.app.Surface("id:overlay-1")
+	p.DragAt("id:overlay-1", core.Point{X: 100, Y: 100}, core.Point{X: 640, Y: 360})
+	p.Key("enter")
+	if s := h.c.State(); s != ui.StateCountdown {
+		h.t.Fatalf("state after Return = %v, want countdown", s)
 	}
-	app.ClickTrayTitle("Rec", core.MouseButtonLeft)
-	if s := c.State(); s != ui.StateIdle {
-		t.Fatalf("state after a second click = %v, want idle", s)
+	h.app.Advance(3 * time.Second)
+	h.waitState(ui.StateRecording)
+	want := recorder.Target{Kind: recorder.TargetRegion, DisplayID: "1", Rect: geom.Rect{X: 100, Y: 100, W: 640, H: 360}, Scale: 2}
+	if got := h.rec.Last().Target; got != want {
+		h.t.Fatalf("recording %+v, want %+v", got, want)
+	}
+	h.click(core.MouseButtonLeft)
+	h.waitState(ui.StateEditing)
+	if st := h.rec.Last().State(); st != recorderfake.Stopped {
+		h.t.Fatalf("session %v after the tray click, want stopped", st)
+	}
+	s := h.app.Surface("id:editor")
+	s.WaitFor("text:0:00.0 – 0:05.0", wait)
+	return s
+}
+
+func TestRecordTrimAndSaveMP4(t *testing.T) {
+	h := startApp(t, settings.Defaults())
+	ed := h.record()
+	w := float64(ed.Find("id:timeline").Bounds().Size.Width)
+	ed.Pan("id:trim-start", core.Point{X: core.Points(w * 0.2)})
+	ed.Pan("id:trim-end", core.Point{X: core.Points(-w * 0.2)})
+	ed.WaitFor("text:0:01.0 – 0:04.0", wait)
+	ed.Press("id:save")
+	h.waitState(ui.StateIdle)
+
+	trims := h.med.Trims()
+	if len(trims) != 1 || trims[0].Range.Start != time.Second || trims[0].Range.End != 4*time.Second {
+		t.Fatalf("trims = %+v, want one of 1 s to 4 s", trims)
+	}
+	saved := h.out.Saved()
+	if len(saved) != 1 || filepath.Ext(saved[0]) != ".mp4" {
+		t.Fatalf("saved %q", saved)
+	}
+	if recent := h.c.Settings().Recent; !slices.Equal(recent, saved) {
+		t.Errorf("recent = %q, want the saved file", recent)
+	}
+	if n := len(h.app.Surfaces()); n != 1 {
+		t.Errorf("%d surfaces after saving, want the tray icon alone", n)
 	}
 }
 
-func TestTrayMenuRecordsAndStops(t *testing.T) {
-	app, c, rec := startApp(t)
-	app.ClickTrayTitle("Rec", core.MouseButtonRight)
-	app.ChoosePopup("Record Screen")
-	if s, k := c.State(), c.Kind(); s != ui.StateSelecting || k != recorder.TargetDisplay {
-		t.Fatalf("after Record Screen: %v %v", s, k)
+func TestRecordAndSaveGIF(t *testing.T) {
+	s := settings.Defaults()
+	s.Format = settings.FormatGIF
+	s.GIFFPS, s.GIFScale = 10, 25
+	h := startApp(t, s)
+	ed := h.record()
+	ed.Press("id:save")
+	h.waitState(ui.StateIdle)
+
+	saved := h.out.Saved()
+	if len(saved) != 1 || filepath.Ext(saved[0]) != ".gif" {
+		t.Fatalf("saved %q", saved)
 	}
-	target := recorder.Target{Kind: recorder.TargetDisplay, DisplayID: "1", Scale: 2}
-	app.Post(func() { c.Select(target) })
-	app.WaitUntil(5*time.Second, func() bool { return c.State() == ui.StateRecording })
-	if got := rec.Last().Target; got != target {
-		t.Fatalf("recorded %+v", got)
+	f, err := os.Open(saved[0])
+	if err != nil {
+		t.Fatal(err)
 	}
-	app.ClickTrayTitle("Rec", core.MouseButtonRight)
-	app.ChoosePopup("Stop")
-	app.WaitUntil(5*time.Second, func() bool { return c.State() == ui.StateEditing })
+	defer f.Close()
+	g, err := gif.DecodeAll(f)
+	if err != nil {
+		t.Fatalf("the saved GIF does not decode: %v", err)
+	}
+	if g.Config.Width != 160 || g.Config.Height != 120 {
+		t.Errorf("GIF is %dx%d, want 25%% of 640x480", g.Config.Width, g.Config.Height)
+	}
+	total := 0
+	for _, d := range g.Delay {
+		total += d
+	}
+	if total < 495 || total > 505 {
+		t.Errorf("GIF lasts %d hundredths of a second, want 5 s", total)
+	}
 }
 
-func TestTrayWithoutBackendsDoesNotRecord(t *testing.T) {
-	if nsgotest.Target() != "" {
-		t.Skip("drives the tray, which nsgotest clicks headless only")
+func TestPermissionDeniedOpensTheGuide(t *testing.T) {
+	h := startApp(t, settings.Defaults())
+	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionDenied
+	h.click(core.MouseButtonLeft)
+	w := h.app.Surface("title:Screen Recording")
+	if !w.Exists("text:Open System Settings") {
+		t.Fatalf("permission window shows %q", w.Texts())
 	}
+	if s := h.c.State(); s != ui.StateIdle {
+		t.Fatalf("state = %v without permission, want idle", s)
+	}
+	if h.rec.Count() != 0 {
+		t.Fatal("recorded without permission")
+	}
+}
+
+func TestPermissionErrorFromTheRecorderOpensTheGuide(t *testing.T) {
+	h := startApp(t, settings.Defaults())
+	h.rec.StartErr = recorder.ErrPermission
+	h.selectDisplay()
+	h.waitState(ui.StateIdle)
+	h.app.Surface("title:Screen Recording")
+	if alerts := h.app.Alerts(); len(alerts) != 0 {
+		t.Errorf("a permission error also showed alerts %+v", alerts)
+	}
+}
+
+func TestSessionErrorShowsAnAlertAndGoesIdle(t *testing.T) {
+	h := startApp(t, settings.Defaults())
+	h.selectDisplay()
+	h.waitState(ui.StateRecording)
+	h.rec.Last().Fail(errors.New("the display was disconnected"))
+	h.waitState(ui.StateIdle)
+	alerts := h.app.Alerts()
+	if len(alerts) != 1 || !strings.Contains(alerts[0].Message, "the display was disconnected") {
+		t.Fatalf("alerts = %+v", alerts)
+	}
+	if n := len(h.app.Surfaces()); n != 1 {
+		t.Errorf("%d surfaces after the failure, want the tray icon alone", n)
+	}
+}
+
+func TestTrayMenuOpensSettings(t *testing.T) {
+	h := startApp(t, settings.Defaults())
+	h.click(core.MouseButtonRight)
+	h.app.ChoosePopup("Settings…")
+	h.app.Surface("title:Rec Settings")
+}
+
+func TestTheAppKeepsRecordingsInItsCache(t *testing.T) {
+	skipOnTarget(t)
 	var c *ui.Controller
-	app := nsgotest.StartApp(t, func(app *core.Scope) { c = start(app, ui.Deps{}) }, desktopMac)
+	app := nsgotest.StartApp(t, func(app *core.Scope) {
+		c = start(app, ui.Deps{Recorder: &recorderfake.Recorder{}, Media: mediafake.New(640, 480, time.Second, 30)})
+	}, macDesktop)
 	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
-	app.ClickTrayTitle("Rec", core.MouseButtonLeft)
+	if alerts := app.Alerts(); len(alerts) != 0 {
+		t.Fatalf("alerts at start: %+v", alerts)
+	}
+	app.ClickTrayIndex(0, core.MouseButtonLeft)
+	if s := c.State(); s != ui.StateSelecting {
+		t.Fatalf("state = %v after a click, want selecting", s)
+	}
+}
+
+func TestWithoutBackendsTheTrayDoesNotRecord(t *testing.T) {
+	skipOnTarget(t)
+	var c *ui.Controller
+	app := nsgotest.StartApp(t, func(app *core.Scope) { c = start(app, ui.Deps{}) }, macDesktop)
+	app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
+	app.ClickTrayIndex(0, core.MouseButtonLeft)
 	if s := c.State(); s != ui.StateIdle {
 		t.Fatalf("state = %v, want idle", s)
 	}

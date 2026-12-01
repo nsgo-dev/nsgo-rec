@@ -56,9 +56,9 @@ func settingsView(cx *core.Scope, c *Controller, hotKey func() core.HotKeyState)
 		core.View{Class: "p-5 gap-5", Children: []core.Node{
 			ui.FormSection{Title: "Recording", Children: []core.Node{
 				ui.FormRow{Title: "Shortcut", Control: hotKeyField(cx, p, hotKey)},
-				ui.FormRow{Title: "Countdown", Control: pick(p, "countdown", "Countdown", settings.Countdowns, countdownLabel,
+				ui.FormRow{Title: "Countdown", Control: choiceSelect(p, "countdown", "Countdown", settings.Countdowns, countdownLabel,
 					func() int { return get().Countdown }, func(s *settings.Settings, v int) { s.Countdown = v })},
-				ui.FormRow{Title: "Frame rate", Control: pick(p, "fps", "Frame rate", settings.FPSChoices, fpsLabel,
+				ui.FormRow{Title: "Frame rate", Control: choiceSelect(p, "fps", "Frame rate", settings.FPSChoices, fpsLabel,
 					func() int { return get().FPS }, func(s *settings.Settings, v int) { s.FPS = v })},
 				ui.FormRow{Title: "Video codec", Control: codecField(cx, c, p)},
 				ui.FormRow{Title: "Show pointer", Control: ui.Switch{TestID: "cursor", Label: "Show pointer",
@@ -77,17 +77,17 @@ func settingsView(cx *core.Scope, c *Controller, hotKey func() core.HotKeyState)
 					Value:    func() settings.Format { return get().Format },
 					OnChange: func(f settings.Format) { p.update(func(s *settings.Settings) { s.Format = f }) },
 				}},
-				ui.FormRow{Title: "GIF frame rate", Control: pick(p, "settings-gif-fps", "GIF frame rate", settings.GIFFPSs, fpsLabel,
+				ui.FormRow{Title: "GIF frame rate", Control: choiceSelect(p, "settings-gif-fps", "GIF frame rate", settings.GIFFPSs, fpsLabel,
 					func() int { return get().GIFFPS }, func(s *settings.Settings, v int) { s.GIFFPS = v })},
-				ui.FormRow{Title: "GIF size", Control: pick(p, "settings-gif-scale", "GIF size", settings.GIFScales, func(v int) string { return fmt.Sprintf("%d%%", v) },
+				ui.FormRow{Title: "GIF size", Control: choiceSelect(p, "settings-gif-scale", "GIF size", settings.GIFScales, func(v int) string { return fmt.Sprintf("%d%%", v) },
 					func() int { return get().GIFScale }, func(s *settings.Settings, v int) { s.GIFScale = v })},
 			}},
 		}},
 	}}
 }
 
-// pick is a select of values, labelled by label, showing value and storing a choice with set.
-func pick(p prefsEditor, id, name string, values []int, label func(int) string, value func() int, set func(*settings.Settings, int)) core.Node {
+// choiceSelect is a select of values, labelled by label, showing value and storing a choice with set.
+func choiceSelect(p prefsEditor, id, name string, values []int, label func(int) string, value func() int, set func(*settings.Settings, int)) core.Node {
 	options := make([]ui.Option[int], len(values))
 	for i, v := range values {
 		options[i] = ui.Option[int]{Value: v, Label: label(v)}
