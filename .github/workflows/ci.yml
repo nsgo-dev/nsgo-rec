@@ -39,13 +39,14 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go tool nsgo test ./...
-      # Windows Graphics Capture needs an interactive desktop, which a hosted runner may not have, so this step reports without failing the job.
+      # The hosted Windows runner has an interactive desktop, so the real Windows Graphics Capture and mouse hook run here; the capture tests run three times as their failures can be intermittent, and the binary runs directly so its exit code is reported even when it ends without output.
       - name: Capture integration
         if: runner.os == 'Windows'
-        continue-on-error: true
         run: |
           go test -tags integration -v ./input/
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test -c -tags integration -o recorder-integration.exe ./recorder/
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./recorder-integration.exe '-test.v' '-test.count=3'
           "recorder integration exited with $LASTEXITCODE"
           exit $LASTEXITCODE

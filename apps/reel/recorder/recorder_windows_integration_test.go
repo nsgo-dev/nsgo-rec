@@ -93,7 +93,6 @@ func record(t *testing.T, enc *countingEncoder, target Target, o Options, d time
 		t.Fatalf("Start: %v", err)
 	}
 	time.Sleep(d)
-	t.Log("stopping")
 	if st := s.Stats(); st.Duration <= 0 {
 		t.Errorf("Stats while recording = %+v", st)
 	}
