@@ -188,7 +188,7 @@ func (b *Builder) PopObject() {
 	b.pad()
 }
 
-// EnumFormat builds the EnumFormat parameter of a video capture stream: raw video in one of the packed 32-bit formats, BGRx first as GNOME and KDE produce it, of any size up to 16384 pixels square, with no fixed frame rate and a maximum around fps. It carries no modifier, so the producer offers shared-memory buffers, not DMA-BUFs.
+// EnumFormat builds the EnumFormat parameter of a video capture stream: raw video in one of the packed 32-bit formats, BGRx first as GNOME and KDE produce it, of any size up to 16384 pixels square, at any frame rate from 0/1 to 360/1 preferring fps: a range that holds both the 0/1 (variable rate) that GNOME and KDE screen casts announce and a fixed rate such as a test source's. It carries no modifier, so the producer offers shared-memory buffers, not DMA-BUFs.
 func EnumFormat(def Rectangle, fps uint32) []byte {
 	var b Builder
 	b.PushObject(TypeObjectFormat, ParamEnumFormat)
@@ -201,8 +201,6 @@ func EnumFormat(def Rectangle, fps uint32) []byte {
 	b.Prop(FormatVideoSize)
 	b.RectangleRange(def, Rectangle{1, 1}, Rectangle{16384, 16384})
 	b.Prop(FormatVideoFramerate)
-	b.Fraction(Fraction{0, 1})
-	b.Prop(FormatVideoMaxFramerate)
 	b.FractionRange(Fraction{fps, 1}, Fraction{0, 1}, Fraction{360, 1})
 	b.PopObject()
 	return b.Bytes()
