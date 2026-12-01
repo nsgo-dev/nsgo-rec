@@ -9,28 +9,31 @@ It sits between the macOS screenshot toolbar, which only saves `.mov` and hides 
 ## Features
 
 - Records a region you drag, a whole display or a single window to MP4 (H.264, or HEVC where the Mac has it), at 30 or 60 fps, with or without the pointer and click highlights.
-- Lives in the menu bar: the icon shows the countdown and the elapsed time, and a click stops the recording.
-- An editor opens when you stop: trim the start and end, then save as MP4 or as a GIF at 10, 15 or 24 fps and 100, 75, 50 or 25% of the size. Save puts the file in `~/Movies/Rec` (or the folder you choose) and shows it in Finder; you can also Save As, copy the file, or drag it out of the editor.
-- Remembers the last region, and lists recent recordings in the menu.
+- Lives in the menu bar: a click opens a quick panel to start a recording of the screen, a window or a region, with your last three recordings to show in Finder or copy. The icon shows the countdown and the elapsed time.
+- Pick a region with an aspect ratio (free, 16:9, 9:16, 1:1 or 4:3), move and resize it, or click the window to record; a hint bar says what to do and offers Cancel.
+- While recording, a floating bar shows the time and stops, restarts or discards the recording (with Undo); collapse it to a capsule or drag it to the top of the screen.
+- A processing panel opens when you stop: name the recording, trim the start and end, then save as MP4 or as a GIF at 10, 15 or 24 fps and 100, 75, 50 or 25% of the size. Save puts the file in `~/Movies/Rec` (or the folder you choose) and shows it in Finder, numbering a taken name " 2", " 3"; you can also Save As, copy the file, or drag it out.
+- Remembers the last region and the last mode.
 
 ## Requirements
 
 - macOS 15 or later on Apple silicon.
-- The Screen Recording permission. The first recording opens a window that takes you to System Settings; macOS applies the permission after Rec restarts, which the same window does for you.
+- The Screen Recording permission. The onboarding on first launch takes you to System Settings; macOS applies the permission after Rec restarts, which the onboarding does for you.
 
 ## Shortcuts
 
 | Where | Key | What it does |
 | --- | --- | --- |
-| Anywhere | ⇧⌘6 (change it in Settings) | Start selecting a region; stop the recording |
-| Selection | Drag | Select a region; hold Shift to keep its shape |
+| Anywhere | ⌥⇧R (change it in Settings) | Start selecting a region; stop the recording |
+| Selection | Drag | Select a region; drag inside it to move it, drag a corner to resize it; hold Shift to keep its shape |
 | Selection | Click a window / Space | Select that window / the whole display |
 | Selection | Arrow keys, Shift-arrow keys | Move the region by 1 or 10 points |
 | Selection | Return / Esc | Record / cancel |
-| Editor | Return or ⌘S, ⇧⌘S | Save, Save As |
-| Editor | ⌘C | Copy the file |
-| Editor | Space | Play or pause the preview |
-| Editor | Esc, then ⌘Z | Discard, then bring the recording back within 5 seconds |
+| Countdown | Space / Esc | Start now / cancel |
+| Processing panel | Return or ⌘S, ⇧⌘S | Save, Save As |
+| Processing panel | ⌘C | Copy the file |
+| Processing panel | Space | Play or pause the preview |
+| Processing panel | Esc, then ⌘Z | Discard, then bring the recording back within 6 seconds |
 
 ## Build and run
 

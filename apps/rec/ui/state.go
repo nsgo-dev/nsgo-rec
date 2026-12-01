@@ -71,7 +71,7 @@ const UndoWindow = 6 * time.Second
 // noticeTime is how long a notice without an action stays.
 const noticeTime = 3 * time.Second
 
-// excludeFromCapture is what Rec's own windows and panels (overlay, recording frame, HUD, toast, editor) pass as ExcludeFromCapture, keeping them out of recordings and screenshots. It is always true in the app; only the screenshot tests turn it off before opening them, because a window excluded from capture comes out blank in nsgotest's screenshots.
+// excludeFromCapture is what Rec's own windows and panels (overlay, recording frame, HUD, toast, editor) pass as ExcludeFromCapture, keeping them out of recordings and screenshots. It is always true in the app; only the screenshot tests turn it off before opening them, because a window excluded from capture comes out blank in nsgotest's screenshots (https://github.com/nsgo-dev/nsgo/issues/2879).
 var excludeFromCapture = true
 
 // Export says what to make of the recording being edited.

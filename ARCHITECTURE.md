@@ -14,13 +14,13 @@ Documentation stays at the repository root; each app owns its own module, so app
 | Package | What it holds |
 | --- | --- |
 | `.` (`app.go`) | `main` and `App(deps)`: the menu bar app with no Dock icon that runs until the user quits, a `ui.Controller` over the platform's `recorder.New()` and `media.New()`, an `output.Output` in the app's cache (made at start, which deletes the files earlier runs left there more than 24 hours ago, `output.StaleAge`) and the `gif/export` encoder, the wiring of the views into `Controller.Views`, and the alert that shows errors. Tests pass fakes in `deps`. |
-| `ui` | `state.go`: the `Controller`, the state machine from selection to saved file (idle, selecting, countdown, starting, recording, stopping, editing, exporting), its signals and actions, and the `Deps`, `Views`, `Output` and `GIFEncoder` it works with. The views (tray, hot key, overlay, editor, settings, permission) live beside it, each in its own file. |
+| `ui` | `state.go`: the `Controller`, the state machine from selection to saved file (idle, selecting, countdown, starting, recording, stopping, editing, exporting), its signals, notices and actions, and the `Deps`, `Views`, `Output` and `GIFEncoder` it works with. The design lives in `theme.go` (colors, radii, shadows, motion and fonts), `kit.go` (the shared controls: buttons, switches, segmented controls, toasts, the floating surface, the recording dot) and `brand.go` (the mark and the menu bar icon from `brand/*.svg`). The views live beside them, each in its own file: `tray.go` (the menu bar icon and its menu), `panel.go` (the quick panel under the icon), `hotkey.go`, `overlay.go` (selection, countdown and recording frame), `hud.go` (the floating recording bar, its capsule and the toast panel), `editor.go` (the processing panel), `settings.go`, `onboarding.go` (the three-step first run) and `permission.go` (its Screen Recording step). |
 | `geom` | Rectangles in points, global and display-local coordinates, and even pixel sizes for the encoder. |
 | `recorder` | The capture interfaces (`Recorder`, `Session`, `Target`, `Options`); `recorder_darwin.go` implements them with ScreenCaptureKit's `SCRecordingOutput`, other platforms get `errors.ErrUnsupported`. |
 | `media` | `Probe`, `Trim` (passthrough, frame-exact through the edit list) and `Frames` (decoded BGRA with sample timestamps, as recordings are variable frame rate); AVFoundation on macOS. |
 | `gif/export`, `gif/enc` | Pure Go GIF export. `gif/export` reads frames through `media.Media`, resamples them by timestamp, builds one palette and writes only what changed; `export.WriteFile` does the work of a `ui.GIFEncoder`. `gif/enc` is the streaming writer, a fork of Go's `image/gif` that compresses frames in parallel. |
-| `output` | Temporary and saved file names, the save directory, the clipboard; implements `ui.Output`. |
-| `settings` | The preferences, stored as JSON under the storage key `settings.v1`; missing fields keep their defaults. |
+| `output` | Temporary and saved file names (the user's title, or the recording's time, numbered " 2", " 3" when taken), the save directory, the clipboard; implements `ui.Output`. |
+| `settings` | The preferences, stored as JSON under the storage key `settings.v1`; missing fields keep their defaults, except that settings stored before onboarding existed count as onboarded. |
 | `internal/objcx` | macOS only: frameworks, classes, Foundation and CoreMedia values, one-time class registration and dispatch queues, on top of purego and NSGo's `apple` package. |
 | `fakes/*` | Deterministic `recorder`, `media` and `ui.Output` implementations for tests only. |
 
@@ -30,7 +30,7 @@ Tests that need the real screen and AVFoundation are tagged `darwin && integrati
 
 ## Views
 
-`ui.Controller` holds the state; views read it through its getters (`State`, `CountdownLeft`, `Stats`, `Master`, `Progress`, ...), which subscribe the computation reading them, and act through its methods (`StartSelect`, `Select`, `Stop`, `Save`, ...). Views never call each other. `app.go` builds the Controller, then fills `Controller.Views` with the functions that open and close each view (`OpenOverlay`, `OpenEditor`, `OpenPermission`, `OpenSettings`, ...), so every view file compiles and tests on its own.
+`ui.Controller` holds the state; views read it through its getters (`State`, `CountdownLeft`, `Stats`, `Master`, `Progress`, ...), which subscribe the computation reading them, and act through its methods (`StartSelect`, `Select`, `Stop`, `Save`, ...). Views never call each other. `app.go` builds the Controller, then fills `Controller.Views` with the functions that open and close each view (`OpenOverlay`, `OpenEditor`, `OpenPermission`, `OpenOnboarding`, `OpenSettings`, ...), so every view file compiles and tests on its own, and calls `Controller.Start`, which opens the onboarding on first launch. The tray opens its quick panel itself, and the HUD opens and closes its panels as the Controller's state changes.
 
 ## Threads
 

@@ -120,7 +120,7 @@ func (u *hudUI) panels() []*nsgotest.Surface {
 	return out
 }
 
-// barFrame and toastFrame return where the HUD put the bar's and the toast's panels last. nsgotest keeps a panel's window commands in the panel's own model, which tests cannot read, so the HUD's record of them stands in (an NSGo limit reported upstream).
+// barFrame and toastFrame return where the HUD put the bar's and the toast's panels last. nsgotest keeps a panel's window commands in the panel's own model, which tests cannot read, so the HUD's record of them stands in (https://github.com/nsgo-dev/nsgo/issues/2876).
 func (u *hudUI) barFrame() core.WindowFrame {
 	return u.frame(func() *hudPanel {
 		if u.hud.bar == nil {

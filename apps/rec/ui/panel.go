@@ -53,7 +53,7 @@ const (
 	caretMargin = radiusL + caretSize
 	// panelRecentRows is how many recent recordings the panel lists.
 	panelRecentRows = 3
-	// panelReopenGuard is how soon after the panel hid on losing the focus a click on the icon counts as the click that hid it, which closes rather than reopens it.
+	// panelReopenGuard is how soon after the panel hid on losing the focus a click on the icon counts as the click that hid it, which closes rather than reopens it (https://github.com/nsgo-dev/nsgo/issues/2875).
 	panelReopenGuard = 400 * time.Millisecond
 	// modeMotion is how long a mode pill takes to change color.
 	modeMotion = 200 * time.Millisecond
@@ -141,7 +141,7 @@ func (p *QuickPanel) open(anchor core.Bounds) {
 	})
 }
 
-// place returns the rectangle ShowAt centres the panel under, chosen so that the caret points at anchor's center, and the caret's offset from the card's left edge; placed is false where no display is known, and the panel goes to its platform's default spot. The panel is kept inside the display's visible frame, the caret following the icon.
+// place returns the rectangle ShowAt centres the panel under, chosen so that the caret points at anchor's center, and the caret's offset from the card's left edge; placed is false where no display is known, and the panel goes to its platform's default spot. The panel is kept inside the display's visible frame, the caret following the icon. ShowAt only centres a panel along its anchor and does not report where it put it, so the anchor and the caret are worked out here (https://github.com/nsgo-dev/nsgo/issues/2874).
 func (p *QuickPanel) place(anchor core.Bounds) (at core.Bounds, caret core.Points, placed bool) {
 	displays := core.Untracked(p.app, p.app.Env().Displays)
 	if len(displays) == 0 {

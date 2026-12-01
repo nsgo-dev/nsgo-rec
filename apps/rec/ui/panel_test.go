@@ -308,6 +308,7 @@ func TestQuickPanelShot(t *testing.T) {
 	s := settings.Defaults()
 	s.Recent = paths
 	h, p := startPanelShot(t, s)
+	// nsgotest cannot click the tray on a desktop target, so the test opens the panel itself (https://github.com/nsgo-dev/nsgo/issues/2880).
 	h.do(func() { p.Toggle(core.Bounds{}) })
 	panel := h.app.Surface("id:panel")
 	panel.WaitFor("text:00:10 · Just now", wait)

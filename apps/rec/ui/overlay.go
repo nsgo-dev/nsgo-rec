@@ -26,7 +26,7 @@ var (
 	countdownLine = core.RGBA(0xE11D48, 0.8)
 	countdownTint = core.RGBA(0x08090C, 0.25)
 	frameLine     = core.RGBA(0xE11D48, 0.55)
-	// pillFill is the hint pill's and the label card's fill.
+	// pillFill is the hint pill's and the label card's fill, near-solid in place of the design's blurred material, which a transparent panel cannot draw behind a rounded view (https://github.com/nsgo-dev/nsgo/issues/2862).
 	pillFill = core.RGBA(0xFFFFFF, 0.96)
 	// captionShadow lifts the countdown's caption off any screen.
 	captionShadow = core.RGBA(0x0A2832, 0.5)
@@ -127,7 +127,7 @@ type Overlay struct {
 	pointerDisplay *core.Signal[string]
 	// barWidth is the toolbar's laid-out width.
 	barWidth *core.Signal[float64]
-	// borderAt is where the recording frame is, in global points, and borderShown whether it shows.
+	// borderAt is where the recording frame is, in global points, and borderShown whether it shows. Tests read them, as nsgotest keeps the frame panel's window commands in the panel's own model, out of their reach (https://github.com/nsgo-dev/nsgo/issues/2876).
 	borderAt    *core.Signal[geom.Rect]
 	borderShown *core.Signal[bool]
 
@@ -297,7 +297,7 @@ func frameAround(p pick) geom.Rect {
 	return geom.Rect{X: p.rect.X - 1, Y: p.rect.Y - 1, W: p.rect.W + 2, H: p.rect.H + 2}
 }
 
-// recordingFrame is the recording frame's content: a dashed line with a red bracket in each corner, fading in unless the user asks for reduced motion.
+// recordingFrame is the recording frame's content: a dashed line with a red bracket in each corner, fading in unless the user asks for reduced motion. The fade runs on an AnimatedValue, as NSGo offers no custom keyframe stops for the design's entry animation (https://github.com/nsgo-dev/nsgo/issues/2873).
 func recordingFrame(cx *core.Scope) core.Node {
 	style := core.Style{FlexGrow: 1, BorderWidth: 1, BorderStyle: core.BorderDashed, BorderColor: frameLine}
 	if !cx.Env().ReduceMotion() {
@@ -754,7 +754,7 @@ func (o *Overlay) countdownView(cx *core.Scope) []core.Node {
 	frac := core.NewSignal(cx, 0.0)
 	var run *core.AnimationRun
 	shown := false
-	// pop scales and fades each new digit in.
+	// pop scales and fades each new digit in, on AnimatedValues, as NSGo offers no custom keyframe stops for the design's pop (https://github.com/nsgo-dev/nsgo/issues/2873).
 	scale, fade := core.NewAnimatedValue(cx, 1), core.NewAnimatedValue(cx, 1)
 	cx.Effect(func() {
 		left, total := o.c.CountdownLeft(), o.c.CountdownTotal()

@@ -382,6 +382,8 @@ func FloatingSurface(radius core.Points, children ...core.Node) core.Node {
 }
 
 // RecDot is the recording dot, size points wide: recDot beating while recording, or amber and still while isPaused returns true; nil is never paused.
+//
+// The beat is NSGo's KeyframesPulse, which fades to half opacity, as NSGo offers no custom keyframe stops for the design's own pulse (https://github.com/nsgo-dev/nsgo/issues/2873).
 func RecDot(size core.Points, isPaused func() bool) core.Node {
 	return core.Func(func(cx *core.Scope) core.Node {
 		reduce := cx.Env().ReduceMotion()

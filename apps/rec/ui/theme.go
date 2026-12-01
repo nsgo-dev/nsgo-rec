@@ -51,7 +51,7 @@ var (
 	// scrim covers what is behind a panel, dim the screen outside a selection.
 	scrim = core.RGBA(0x0A2832, 0.28)
 	dim   = core.RGBA(0x0A2832, 0.42)
-	// hudFill is a floating bar's fill, opaque enough to read over any screen; hoverTint darkens what the pointer is over.
+	// hudFill is a floating bar's, card's or panel's fill, opaque enough to read over any screen; hoverTint darkens what the pointer is over. The design blurs the desktop behind these surfaces with a material, which a transparent panel cannot do around a rounded view, so they use this near-solid fill (https://github.com/nsgo-dev/nsgo/issues/2862).
 	hudFill   = core.RGBA(0xFFFFFF, 0.97)
 	hoverTint = core.RGBA(0x0A2832, 0.05)
 

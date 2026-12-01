@@ -46,7 +46,7 @@ const (
 	dockTop
 )
 
-// HUD is the floating recording bar: the elapsed time, a stop button and the recording's controls, shown while a recording runs whether or not the menu bar shows Rec's icon. It also shows the Controller's notices as a toast while the editor is not open.
+// HUD is the floating recording bar: the elapsed time, a stop button and the recording's controls, shown while a recording runs whether or not the menu bar shows Rec's icon, as NSGo cannot tell whether the icon is visible (a notch or a crowded menu bar can hide it), so the HUD cannot show only when it is hidden (https://github.com/nsgo-dev/nsgo/issues/2863). It also shows the Controller's notices as a toast while the editor is not open.
 type HUD struct {
 	app *core.Scope
 	c   *Controller
@@ -68,7 +68,7 @@ type hudPanel struct {
 	size   *core.Signal[core.Size]
 	opened *core.Signal[bool]
 	placed *core.Signal[bool]
-	// frame is where the panel was put last.
+	// frame is where the panel was put last, which tests read: nsgotest keeps a panel's window commands in the panel's own model, out of their reach (https://github.com/nsgo-dev/nsgo/issues/2876).
 	frame desktop.WindowFrame
 }
 
@@ -380,7 +380,7 @@ func (h *HUD) grip(b *hudBar) core.Node {
 
 // panned moves the bar with the grip's drag and docks it as the drag ends: at the top when its centre is in the upper half of the display's visible frame, else at the bottom.
 //
-// NSGo measures a pan's translation in the window, which moves as the bar follows the drag, so the bar follows the pointer's global position from desktop.CursorPoint instead (an NSGo limit reported upstream). Where that is unavailable, as headless, the bar stays put until the drag ends, and the translation, measured in a window that did not move, places it.
+// NSGo measures a pan's translation in the window, which moves as the bar follows the drag, so the bar follows the pointer's global position from desktop.CursorPoint instead, as a pan reports no screen position (https://github.com/nsgo-dev/nsgo/issues/2877). Where that is unavailable, as headless, the bar stays put until the drag ends, and the translation, measured in a window that did not move, places it.
 func (h *HUD) panned(b *hudBar, e core.PanEvent) {
 	if h.bar != b || b.cx == nil {
 		return
