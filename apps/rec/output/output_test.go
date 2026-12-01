@@ -1,0 +1,346 @@
+package output
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/nsgo-rec/apps/rec/settings"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+)
+
+func TestMain(m *testing.M) { nsgotest.Main(m) }
+
+var at = time.Date(2026, 12, 1, 10, 39, 27, 0, time.Local)
+
+func TestFileName(t *testing.T) {
+	if got, want := FileName(at, ".mp4"), "Recording 2026-12-01 at 10.39.27.mp4"; got != want {
+		t.Errorf("FileName = %q, want %q", got, want)
+	}
+	if got, want := FileName(at, ".gif"), "Recording 2026-12-01 at 10.39.27.gif"; got != want {
+		t.Errorf("FileName = %q, want %q", got, want)
+	}
+}
+
+func TestNumbered(t *testing.T) {
+	name := FileName(at, ".mp4")
+	for n, want := range map[int]string{
+		0: name,
+		1: name,
+		2: "Recording 2026-12-01 at 10.39.27 (2).mp4",
+		3: "Recording 2026-12-01 at 10.39.27 (3).mp4",
+	} {
+		if got := Numbered(name, n); got != want {
+			t.Errorf("Numbered(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func write(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestMoveNewNumbersTakenNames(t *testing.T) {
+	src, dir := t.TempDir(), filepath.Join(t.TempDir(), "Movies", "Rec")
+	name := FileName(at, ".mp4")
+	var got []string
+	for i := range 3 {
+		p := filepath.Join(src, "rec.mp4")
+		write(t, p, strings.Repeat("x", i+1))
+		path, err := moveNew(p, dir, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("source %d still exists: %v", i, err)
+		}
+		if c := read(t, path); c != strings.Repeat("x", i+1) {
+			t.Errorf("file %d holds %q", i, c)
+		}
+		got = append(got, filepath.Base(path))
+	}
+	want := []string{name, "Recording 2026-12-01 at 10.39.27 (2).mp4", "Recording 2026-12-01 at 10.39.27 (3).mp4"}
+	if !slices.Equal(got, want) {
+		t.Errorf("names = %q, want %q", got, want)
+	}
+}
+
+func TestMoveNewSkipsAGap(t *testing.T) {
+	src, dir := t.TempDir(), t.TempDir()
+	name := FileName(at, ".gif")
+	write(t, filepath.Join(dir, name), "first")
+	write(t, filepath.Join(dir, Numbered(name, 2)), "second")
+	p := filepath.Join(src, "rec.gif")
+	write(t, p, "third")
+	path, err := moveNew(p, dir, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(path) != Numbered(name, 3) {
+		t.Errorf("path = %q, want the third name", path)
+	}
+	if read(t, filepath.Join(dir, name)) != "first" || read(t, filepath.Join(dir, Numbered(name, 2))) != "second" {
+		t.Error("an existing file was replaced")
+	}
+}
+
+func TestTempPathIsNewAndCleaned(t *testing.T) {
+	dir := t.TempDir()
+	now := at
+	o, err := NewIn(dir, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := o.TempPath(".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, a, "a")
+	b, err := o.TempPath(".mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a == b || filepath.Dir(a) != filepath.Join(dir, "recordings") || !strings.HasPrefix(filepath.Base(a), "rec-") || filepath.Ext(b) != ".mp4" {
+		t.Fatalf("temp paths %q and %q", a, b)
+	}
+	if _, err := os.Stat(b); !os.IsNotExist(err) {
+		t.Fatalf("TempPath returned an existing file: %v", err)
+	}
+
+	// A file older than StaleAge goes when the next Output starts; a newer one stays.
+	write(t, b, "b")
+	old := at.Add(-StaleAge - time.Minute)
+	if err := os.Chtimes(a, old, old); err != nil {
+		t.Fatal(err)
+	}
+	drag := filepath.Join(dir, "recordings", DragDir)
+	if err := os.MkdirAll(drag, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(drag, FileName(at, ".mp4"))
+	write(t, link, "d")
+	if err := os.Chtimes(link, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewIn(dir, func() time.Time { return now }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(a); !os.IsNotExist(err) {
+		t.Errorf("stale %s stayed: %v", a, err)
+	}
+	if _, err := os.Stat(link); !os.IsNotExist(err) {
+		t.Errorf("stale %s stayed: %v", link, err)
+	}
+	if _, err := os.Stat(b); err != nil {
+		t.Errorf("fresh %s went: %v", b, err)
+	}
+}
+
+func TestRemoveMissing(t *testing.T) {
+	o, err := NewIn(t.TempDir(), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.Remove(filepath.Join(t.TempDir(), "none.mp4")); err != nil {
+		t.Errorf("Remove of a missing file = %v", err)
+	}
+}
+
+var desktopMac = nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop})
+
+// start runs an app whose scope o works in and returns both.
+func start(t *testing.T) (*nsgotest.App, *core.Scope, *Output) {
+	t.Helper()
+	o, err := NewIn(t.TempDir(), func() time.Time { return at })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cx *core.Scope
+	app := nsgotest.StartApp(t, func(app *core.Scope) { cx = app }, desktopMac)
+	return app, cx, o
+}
+
+// temp makes a temporary file of o holding content.
+func temp(t *testing.T, o *Output, ext, content string) string {
+	t.Helper()
+	p, err := o.TempPath(ext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, p, content)
+	return p
+}
+
+func TestSaveMovesAndReveals(t *testing.T) {
+	app, cx, o := start(t)
+	dir := filepath.Join(t.TempDir(), "Saved")
+	s := settings.Defaults()
+	s.SaveDir = dir
+	var paths []string
+	for _, content := range []string{"one", "two"} {
+		src := temp(t, o, ".mp4", content)
+		var got string
+		app.Post(func() {
+			o.Save(cx, src, s, func(path string, err error) {
+				if err != nil {
+					t.Error(err)
+				}
+				got = path
+			})
+		})
+		app.WaitUntil(5*time.Second, func() bool { return got != "" })
+		if _, err := os.Stat(src); !os.IsNotExist(err) {
+			t.Errorf("%s stayed after Save: %v", src, err)
+		}
+		if read(t, got) != content {
+			t.Errorf("%s does not hold %q", got, content)
+		}
+		paths = append(paths, got)
+	}
+	want := []string{filepath.Join(dir, FileName(at, ".mp4")), filepath.Join(dir, Numbered(FileName(at, ".mp4"), 2))}
+	if !slices.Equal(paths, want) {
+		t.Errorf("saved %q, want %q", paths, want)
+	}
+	if !slices.Equal(app.RevealedFiles, want) {
+		t.Errorf("revealed %q, want %q", app.RevealedFiles, want)
+	}
+}
+
+func TestSaveUsesTheDirectoryToken(t *testing.T) {
+	app, cx, o := start(t)
+	granted := t.TempDir()
+	app.PersistedDirectories = map[string]core.Directory{"tok": {Name: "Granted", Path: granted, Token: "tok"}}
+	s := settings.Defaults()
+	s.SaveDir, s.SaveDirToken = filepath.Join(t.TempDir(), "stale"), "tok"
+	src := temp(t, o, ".gif", "gif")
+	var got string
+	app.Post(func() {
+		o.Save(cx, src, s, func(path string, err error) {
+			if err != nil {
+				t.Error(err)
+			}
+			got = path
+		})
+	})
+	app.WaitUntil(5*time.Second, func() bool { return got != "" })
+	if want := filepath.Join(granted, FileName(at, ".gif")); got != want {
+		t.Errorf("saved %q, want %q", got, want)
+	}
+}
+
+func TestSaveAs(t *testing.T) {
+	app, cx, o := start(t)
+	dst := filepath.Join(t.TempDir(), "Mine.mp4")
+	app.SaveFile = func(r nsgotest.FileSave) string {
+		if r.Name != FileName(at, ".mp4") {
+			t.Errorf("suggested %q", r.Name)
+		}
+		return dst
+	}
+	src := temp(t, o, ".mp4", "movie")
+	var got string
+	done := false
+	app.Post(func() {
+		o.SaveAs(cx, src, func(path string, err error) {
+			if err != nil {
+				t.Error(err)
+			}
+			got, done = path, true
+		})
+	})
+	app.WaitUntil(5*time.Second, func() bool { return done })
+	if got != dst || read(t, dst) != "movie" {
+		t.Errorf("saved at %q", got)
+	}
+	if _, err := os.Stat(src); !os.IsNotExist(err) {
+		t.Errorf("%s stayed after SaveAs: %v", src, err)
+	}
+
+	// A cancel reports "" and keeps the source.
+	app.SaveFile = func(nsgotest.FileSave) string { return "" }
+	src = temp(t, o, ".mp4", "again")
+	done = false
+	app.Post(func() {
+		o.SaveAs(cx, src, func(path string, err error) {
+			if path != "" || err != nil {
+				t.Errorf("cancel gave %q, %v", path, err)
+			}
+			done = true
+		})
+	})
+	app.WaitUntil(5*time.Second, func() bool { return done })
+	if read(t, src) != "again" {
+		t.Error("the source went on cancel")
+	}
+}
+
+func TestCopyKeepsItsOwnFile(t *testing.T) {
+	app, cx, o := start(t)
+	src := temp(t, o, ".gif", "GIF89a")
+	done := false
+	app.Post(func() {
+		o.Copy(cx, src, func(err error) {
+			if err != nil {
+				t.Error(err)
+			}
+			done = true
+		})
+	})
+	app.WaitUntil(5*time.Second, func() bool { return done })
+	if err := o.Remove(src); err != nil {
+		t.Fatal(err)
+	}
+	clip := o.ClipboardFile()
+	if filepath.Base(clip) != FileName(at, ".gif") || read(t, clip) != "GIF89a" {
+		t.Fatalf("clipboard file %q", clip)
+	}
+	if len(app.ClipboardItems) != 1 {
+		t.Fatalf("clipboard items = %d, want 1", len(app.ClipboardItems))
+	}
+	var types []string
+	for _, r := range app.ClipboardItems[0].Representations {
+		types = append(types, r.Type)
+		switch r.Type {
+		case typeFileURL:
+			if want := fileURL(clip); string(r.Data) != want {
+				t.Errorf("file URL %q, want %q", r.Data, want)
+			}
+		case typeGIF:
+			if string(r.Data) != "GIF89a" {
+				t.Errorf("GIF data %q", r.Data)
+			}
+		}
+	}
+	if !slices.Equal(types, []string{typeFileURL, typeGIF}) {
+		t.Errorf("types = %q", types)
+	}
+
+	// The next copy replaces the clipboard's file; an MP4 goes as a file alone.
+	src = temp(t, o, ".mp4", "movie")
+	done = false
+	app.Post(func() { o.Copy(cx, src, func(error) { done = true }) })
+	app.WaitUntil(5*time.Second, func() bool { return done })
+	if _, err := os.Stat(clip); !os.IsNotExist(err) {
+		t.Errorf("the previous clipboard file stayed: %v", err)
+	}
+	last := app.ClipboardItems[len(app.ClipboardItems)-1]
+	if len(last.Representations) != 1 || last.Representations[0].Type != typeFileURL {
+		t.Errorf("MP4 clipboard item = %+v", last)
+	}
+}
