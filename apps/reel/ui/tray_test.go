@@ -276,6 +276,9 @@ func TestZoomMarkerRegistersOnlyWhileRecording(t *testing.T) {
 	if n := u.rec.Last().Marks(); n != 2 {
 		t.Fatalf("%d marks, want 2", n)
 	}
+	if !u.c.ZoomMarked() {
+		t.Error("a zoom mark does not flash the HUD")
+	}
 	sess := u.rec.Last()
 	u.do(u.c.Stop)
 	u.app.WaitUntil(wait, func() bool { return u.state() != StateStopping })

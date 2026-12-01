@@ -420,7 +420,7 @@ func (e *editState) keys(cx *core.Scope) {
 	cx.OnKey("backspace", e.deleteZoom)
 	for i, f := range zoomChoices {
 		cx.OnKey(strconv.Itoa(i+1), func() {
-			if e.z.sel.GetUntracked() >= 0 {
+			if e.z.sel.GetUntracked() >= 0 && e.editable() {
 				e.setZoomScale(f)
 			}
 		})

@@ -338,7 +338,7 @@ func (e *editState) previewFrame() core.Style {
 	return core.Style{Position: core.Absolute, Left: core.Pt((box.Width - w) / 2), Top: core.Pt((box.Height - h) / 2), Width: core.Pt(w), Height: core.Pt(h), Overflow: core.Hidden}
 }
 
-// previewZoom is the video's transform at the playhead: the camera's viewport scaled to the whole frame, as the export crops it. A transform scales around the view's center after translating, so the viewport's center moves to the frame's.
+// previewZoom is the video's transform at the playhead: the camera's viewport scaled to the whole frame, as the export crops it. NSGo scales a view around its center and then translates it by an amount the scale leaves alone (Transform.Matrix), so the translation is the viewport center's offset from the frame's center, scaled.
 func (e *editState) previewZoom() core.Style {
 	s := fill()
 	v := e.z.cam.Get().At(e.pos.Get())
