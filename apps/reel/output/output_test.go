@@ -361,15 +361,22 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 	app, cx, o := start(t)
 	src := temp(t, o, ".gif", "GIF89a")
 	done := false
+	var copyErr error
 	app.Post(func() {
 		o.Copy(cx, src, made, "", func(err error) {
-			if err != nil {
-				t.Error(err)
-			}
-			done = true
+			copyErr, done = err, true
 		})
 	})
 	app.WaitUntil(5*time.Second, func() bool { return done })
+	if !CanCopyFiles {
+		if !errors.Is(copyErr, ErrClipboardUnavailable) || len(app.ClipboardItems) != 0 || o.ClipboardFile() != "" {
+			t.Fatalf("Copy without clipboard files = %v, %d items, file %q", copyErr, len(app.ClipboardItems), o.ClipboardFile())
+		}
+		return
+	}
+	if copyErr != nil {
+		t.Fatal(copyErr)
+	}
 	if err := o.Remove(src); err != nil {
 		t.Fatal(err)
 	}
@@ -380,22 +387,8 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 	if len(app.ClipboardItems) != 1 {
 		t.Fatalf("clipboard items = %d, want 1", len(app.ClipboardItems))
 	}
-	var types []string
-	for _, r := range app.ClipboardItems[0].Representations {
-		types = append(types, r.Type)
-		switch r.Type {
-		case typeFileURL:
-			if want := fileURL(clip); string(r.Data) != want {
-				t.Errorf("file URL %q, want %q", r.Data, want)
-			}
-		case typeGIF:
-			if string(r.Data) != "GIF89a" {
-				t.Errorf("GIF data %q", r.Data)
-			}
-		}
-	}
-	if !slices.Equal(types, []string{typeFileURL, typeGIF}) {
-		t.Errorf("types = %q", types)
+	if got, want := app.ClipboardItems[0].Representations, clipboardReps(clip, []byte("GIF89a")); !slices.EqualFunc(got, want, sameRep) || len(want) != 2 {
+		t.Errorf("GIF clipboard item = %q, want %q", got, want)
 	}
 
 	// The next copy replaces the clipboard's file; an MP4 goes as a file alone.
@@ -407,9 +400,13 @@ func TestCopyKeepsItsOwnFile(t *testing.T) {
 		t.Errorf("the previous clipboard file stayed: %v", err)
 	}
 	last := app.ClipboardItems[len(app.ClipboardItems)-1]
-	if len(last.Representations) != 1 || last.Representations[0].Type != typeFileURL {
-		t.Errorf("MP4 clipboard item = %+v", last)
+	if want := clipboardReps(o.ClipboardFile(), nil); !slices.EqualFunc(last.Representations, want, sameRep) || len(want) != 1 {
+		t.Errorf("MP4 clipboard item = %q, want %q", last.Representations, want)
 	}
+}
+
+func sameRep(a, b core.ClipboardRepresentation) bool {
+	return a.Type == b.Type && string(a.Data) == string(b.Data)
 }
 
 // save saves a new temporary file holding content under name into dir and returns its path.
