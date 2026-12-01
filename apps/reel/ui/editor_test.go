@@ -52,7 +52,7 @@ func newEditorHarness(t *testing.T, s settings.Settings) *editorHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gif := func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+	gif := func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
 		h.gifs <- gifCall{r, fps, scale}
 		return os.WriteFile(out, []byte("GIF89a"), 0o644)
 	}

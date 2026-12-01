@@ -66,3 +66,18 @@ func TestCropHalf(t *testing.T) {
 		}
 	}
 }
+
+// Drawing a frame in bands gives exactly the pixels of one Crop.
+func TestCropBand(t *testing.T) {
+	src := gradient(64, 40)
+	v := geom.Rect{X: 0.3125, Y: 0.1, W: 0.4, H: 0.4}
+	whole := image.NewRGBA(image.Rect(0, 0, 50, 30))
+	Crop(whole, src, v)
+	banded := image.NewRGBA(image.Rect(0, 0, 50, 30))
+	for y := 0; y < 30; y += 7 {
+		CropBand(banded, image.Rect(0, y, 50, y+7), src, v)
+	}
+	if string(whole.Pix) != string(banded.Pix) {
+		t.Fatal("banded crop differs from a whole crop")
+	}
+}

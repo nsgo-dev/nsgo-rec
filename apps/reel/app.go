@@ -67,9 +67,9 @@ func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 	return c
 }
 
-// writeGIF is the ui.GIFEncoder: export.WriteFile at the frame rate and size the editor asks for.
-func writeGIF(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
-	return export.WriteFile(ctx, m, master, r, export.Options{FPS: fps, Scale: scale}, out, progress)
+// writeGIF is the ui.GIFEncoder: export.WriteFile at the frame rate, size and view the editor asks for.
+func writeGIF(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
+	return export.WriteFile(ctx, m, master, r, export.Options{FPS: fps, Scale: scale, View: view}, out, progress)
 }
 
 // showError tells the user msg in an alert owned by the app's scope, so it outlives the view that failed, and clears the Controller's error once dismissed unless a newer one replaced it.

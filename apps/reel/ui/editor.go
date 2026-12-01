@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,6 +88,13 @@ type exported struct {
 	size   int64
 }
 
+// sameExported reports whether a and b are equal field by field; Export holds a slice, so the signals holding an exported compare with it.
+func sameExported(a, b exported) bool {
+	x, y := a.export, b.export
+	return a.path == b.path && a.size == b.size && x.Format == y.Format && x.Range == y.Range && x.GIFFPS == y.GIFFPS &&
+		x.GIFScale == y.GIFScale && x.Name == y.Name && slices.Equal(x.Zooms, y.Zooms)
+}
+
 // editState is one editor's: the recording, its title, its trim and the export chosen.
 type editState struct {
 	c    *Controller
@@ -149,10 +157,10 @@ func editor(cx *core.Scope, c *Controller, path string) core.Node {
 		format: core.NewSignal(cx, prefs.Format),
 		gifFPS: core.NewSignal(cx, prefs.GIFFPS),
 		scale:  core.NewSignal(cx, prefs.GIFScale),
-		copied: core.NewSignal(cx, exported{}),
+		copied: core.NewSignalFunc(cx, exported{}, sameExported),
 		title:  core.NewSignal(cx, ""),
 		toast:  core.NewSignal(cx, ""),
-		ready:  core.NewSignal(cx, exported{}),
+		ready:  core.NewSignalFunc(cx, exported{}, sameExported),
 		link:   core.NewSignal(cx, ""),
 	}
 	e.load(cx)
@@ -407,9 +415,9 @@ func (e *editState) prepare(cx *core.Scope) {
 		// The timer and ctx belong to this run of the effect: a new run, or the editor closing, stops the timer and cancels the render.
 		ctx := cx.Context()
 		cx.AfterFunc(prepareDelay, func() {
-			c, master, made := e.c, e.path, e.made
+			c, master, made, fps := e.c, e.path, e.made, e.c.masterFPS
 			go func() {
-				tmp, err := c.render(ctx, master, x, func(float64) {})
+				tmp, err := c.render(ctx, master, x, fps, func(float64) {})
 				if err != nil {
 					return
 				}
@@ -600,7 +608,7 @@ func sameExport(a, b Export) bool { return a.Name == b.Name && sameRender(a, b) 
 
 // sameRender reports whether a and b make the same content, whatever their names; GIF settings do not change an MP4.
 func sameRender(a, b Export) bool {
-	if a.Format != b.Format || a.Range != b.Range {
+	if a.Format != b.Format || a.Range != b.Range || !slices.Equal(a.Zooms, b.Zooms) {
 		return false
 	}
 	return a.Format == settings.FormatMP4 || a.GIFFPS == b.GIFFPS && a.GIFScale == b.GIFScale
@@ -941,12 +949,12 @@ func (e *editState) actions() core.Node {
 	)
 }
 
-// exporting is an export's progress and its Cancel; a GIF reports how far it is, a trim does not.
+// exporting is an export's progress and its Cancel; a GIF or a zoomed MP4 reports how far it is, a trim does not.
 func (e *editState) exporting() core.Node {
 	return row(
 		ui.Progress{TestID: "progress", Label: "Exporting", Style: core.Style{FlexGrow: 1},
 			Value:         func() float32 { return float32(e.c.Progress() * 100) },
-			Indeterminate: func() bool { return e.format.Get() != settings.FormatGIF }},
+			Indeterminate: func() bool { return !e.c.ProgressMeasured() }},
 		Button(BtnSpec{TestID: "cancel-export", Text: "Cancel", Kind: btnSecondary, OnPress: e.c.CancelExport}),
 	)
 }

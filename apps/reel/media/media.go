@@ -1,4 +1,4 @@
-// Package media reads and cuts the MP4 files the recorder writes: their properties, a trimmed copy, and their decoded frames for the GIF encoder.
+// Package media reads, cuts and renders the MP4 files the recorder writes: their properties, a trimmed copy, a zoomed copy, and their decoded frames for the GIF encoder.
 //
 // The interface is platform-neutral; each platform provides New in a file built for it (media_darwin.go uses AVFoundation), and a platform without a backend yet, Windows and Linux among them, gets a Media whose methods return errors.ErrUnsupported. Every method may block and may be called from any goroutine.
 package media
@@ -6,6 +6,8 @@ package media
 import (
 	"context"
 	"time"
+
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 )
 
 // Range is a span of a recording, from Start to End, both measured from the start of the file. The zero Range, and any Range whose End is 0, runs to the end of the file.
@@ -51,12 +53,17 @@ type Frame struct {
 	BGRA []byte
 }
 
+// View maps a time from the start of the file to the part of the frame to show then, normalized to the frame (0..1 on both axes, origin at its top-left corner): {0, 0, 1, 1} is the whole frame. zoom.Camera.At is one. A nil View shows the whole frame throughout.
+type View func(t time.Duration) geom.Rect
+
 // Media reads and cuts video files.
 type Media interface {
 	// Probe returns path's properties.
 	Probe(path string) (Info, error)
 	// Trim writes the part r of in to out as an MP4 without re-encoding. The cut is frame-exact through the MP4 edit list (verified in M0); out may carry up to one extra group of pictures before r.Start that players honouring edit lists do not show. out must not exist.
 	Trim(ctx context.Context, in, out string, r Range) error
+	// Render writes the part r of in to out as a constant frame rate MP4 at fps frames a second, re-encoded in in's codec at its size: each output frame shows view at its time in in, r.Start plus its index over fps, scaled up to fill the frame. It reports increasing progress from 0 to 1 when progress is not nil, giving 1 only once out is in place, and stops with ctx's error when ctx is done, leaving no file. out must not exist. It is slower than Trim and loses some quality, so it is meant for a range that view zooms in.
+	Render(ctx context.Context, in, out string, r Range, view View, fps int, progress func(float64)) error
 	// Frames decodes the frames of path that show within r, in presentation order, and calls fn with each. A frame that starts before r.Start but still shows at r.Start is delivered with PTS 0. When maxW is positive and the video is wider, frames are scaled down to maxW pixels wide, keeping the aspect ratio. Frames stops at the first error fn returns, or when ctx is done, and returns that error.
 	Frames(ctx context.Context, path string, r Range, maxW int, fn func(Frame) error) error
 }

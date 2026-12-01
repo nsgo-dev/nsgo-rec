@@ -15,9 +15,11 @@ import (
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/outputfake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/recorderfake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/settings"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/zoom"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 )
@@ -57,8 +59,8 @@ func newHarness(t *testing.T, countdown int) *harness {
 func newHarnessStored(t *testing.T, stored map[string]string) *harness {
 	t.Helper()
 	h := &harness{t: t, rec: &recorderfake.Recorder{}, med: mediafake.New(640, 480, 10*time.Second, 30), out: outputfake.New(t.TempDir())}
-	gif := func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
-		return h.gif(ctx, m, master, r, fps, scale, out, progress)
+	gif := func(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
+		return h.gif(ctx, m, master, r, fps, scale, view, out, progress)
 	}
 	h.gif = writeGIF
 	h.app = nsgotest.StartApp(t, func(app *core.Scope) {
@@ -79,7 +81,7 @@ func newHarnessStored(t *testing.T, stored map[string]string) *harness {
 }
 
 // writeGIF is a GIF encoder that writes a placeholder and reports progress.
-func writeGIF(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+func writeGIF(ctx context.Context, m media.Media, master string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
 	progress(0.5)
 	return os.WriteFile(out, []byte("GIF89a"), 0o644)
 }
@@ -426,12 +428,12 @@ func TestCopyGIFStaysInEditor(t *testing.T) {
 		r          media.Range
 		fps, scale int
 	}
-	h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+	h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
 		if in != master {
 			return fmt.Errorf("encoding %s, want the master", in)
 		}
 		got.r, got.fps, got.scale = r, fps, scale
-		return writeGIF(ctx, m, in, r, fps, scale, out, progress)
+		return writeGIF(ctx, m, in, r, fps, scale, view, out, progress)
 	}
 	r := media.Range{Start: 2 * time.Second}
 	h.do(func() { h.c.Copy(Export{Format: settings.FormatGIF, Range: r, GIFFPS: 10, GIFScale: 25}) })
@@ -451,7 +453,7 @@ func TestCopyGIFStaysInEditor(t *testing.T) {
 func TestExportErrorReturnsToEditor(t *testing.T) {
 	h := newHarness(t, 0)
 	h.edit()
-	h.gif = func(context.Context, media.Media, string, media.Range, int, int, string, func(float64)) error {
+	h.gif = func(context.Context, media.Media, string, media.Range, int, int, media.View, string, func(float64)) error {
 		return errors.New("encoder failed")
 	}
 	h.do(func() { h.c.Save(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
@@ -465,7 +467,7 @@ func TestCancelExport(t *testing.T) {
 	h := newHarness(t, 0)
 	h.edit()
 	started := make(chan string, 1)
-	h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, out string, progress func(float64)) error {
+	h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
 		progress(0.25)
 		if err := os.WriteFile(out, []byte("partial"), 0o644); err != nil {
 			return err
@@ -859,4 +861,128 @@ func TestExistingSettingsSkipOnboarding(t *testing.T) {
 	h.do(func() { h.c.FinishOnboarding(false) })
 	h.expectState(StateIdle)
 	h.expectViews()
+}
+
+// zoomAt is a zoom segment from start to end (in seconds) on the top-left of the frame.
+func zoomAt(start, end float64) zoom.Segment {
+	sec := func(x float64) time.Duration { return time.Duration(x * float64(time.Second)) }
+	return zoom.Segment{Start: sec(start), End: sec(end), Scale: 2, Anchor: geom.Point{X: 0.2, Y: 0.2}, Follow: true}
+}
+
+// An MP4 whose range a zoom shows in is re-encoded with the camera, at the recording's frame rate, even when it is the whole recording.
+func TestSaveZoomedMP4(t *testing.T) {
+	for _, r := range []media.Range{{Start: time.Second, End: 4 * time.Second}, {}} {
+		h := newHarness(t, 0)
+		master := h.edit()
+		h.do(func() { h.c.Save(Export{Format: settings.FormatMP4, Range: r, Zooms: []zoom.Segment{zoomAt(3, 6)}}) })
+		h.waitState(StateIdle)
+		if trims := h.med.Trims(); len(trims) != 0 {
+			t.Fatalf("%v: trims = %+v, want none", r, trims)
+		}
+		renders := h.med.Renders()
+		if len(renders) != 1 || renders[0].In != master || renders[0].Range != r || renders[0].FPS != h.c.MasterFPS() || renders[0].FPS <= 0 {
+			t.Fatalf("%v: renders = %+v, want one of the master at %d fps", r, renders, h.c.MasterFPS())
+		}
+		if v := renders[0].View(4500 * time.Millisecond); v.W != 0.5 {
+			t.Fatalf("%v: view in the zoom = %+v, want half the frame", r, v)
+		}
+		if v := renders[0].View(time.Second); v != (geom.Rect{W: 1, H: 1}) {
+			t.Fatalf("%v: view before the zoom = %+v, want the whole frame", r, v)
+		}
+		if saved := h.out.Saved(); len(saved) != 1 || saved[0] == master {
+			t.Fatalf("%v: saved %v, want the rendered file", r, saved)
+		}
+	}
+}
+
+// A zoom outside the range changes nothing: the range is cut, and the whole recording is the master itself.
+func TestZoomOutsideRangeTrims(t *testing.T) {
+	h := newHarness(t, 0)
+	h.edit()
+	r := media.Range{Start: time.Second, End: 4 * time.Second}
+	// The segment ends where the range starts, and the next starts where it ends.
+	h.do(func() {
+		h.c.Save(Export{Format: settings.FormatMP4, Range: r, Zooms: []zoom.Segment{zoomAt(0, 1), zoomAt(4, 6)}})
+	})
+	h.waitState(StateIdle)
+	if len(h.med.Renders()) != 0 || len(h.med.Trims()) != 1 {
+		t.Fatalf("renders %+v, trims %+v, want one trim", h.med.Renders(), h.med.Trims())
+	}
+}
+
+// The camera follows the pointer moves of the recording's sidecar.
+func TestZoomFollowsSidecar(t *testing.T) {
+	h := newHarness(t, 0)
+	master := h.edit()
+	tr := input.Track{Events: []input.Event{{T: 3 * time.Second, Kind: input.Move, P: geom.Point{X: 0.9, Y: 0.9}}}}
+	if err := input.Save(input.Path(master), tr); err != nil {
+		t.Fatal(err)
+	}
+	h.do(func() { h.c.Save(Export{Format: settings.FormatMP4, Zooms: []zoom.Segment{zoomAt(2, 8)}}) })
+	h.waitState(StateIdle)
+	renders := h.med.Renders()
+	if len(renders) != 1 {
+		t.Fatalf("renders = %+v", renders)
+	}
+	// Anchored at the top-left, the camera has moved toward the pointer at the bottom-right after a few seconds.
+	if v := renders[0].View(6 * time.Second); v.X < 0.4 || v.Y < 0.4 {
+		t.Fatalf("view = %+v, want it to have followed the pointer", v)
+	}
+}
+
+// A GIF gets the camera as its view when a zoom shows in its range, and no view otherwise.
+func TestGIFView(t *testing.T) {
+	for _, c := range []struct {
+		zooms []zoom.Segment
+		view  bool
+	}{
+		{nil, false},
+		{[]zoom.Segment{zoomAt(5, 7)}, false},
+		{[]zoom.Segment{zoomAt(1, 3)}, true},
+	} {
+		h := newHarness(t, 0)
+		h.edit()
+		var got media.View
+		h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
+			got = view
+			return writeGIF(ctx, m, in, r, fps, scale, view, out, progress)
+		}
+		h.do(func() {
+			h.c.Save(Export{Format: settings.FormatGIF, Range: media.Range{End: 4 * time.Second}, GIFFPS: 15, GIFScale: 50, Zooms: c.zooms})
+		})
+		h.waitState(StateIdle)
+		if (got != nil) != c.view {
+			t.Fatalf("zooms %+v: encoder got a view %v, want %v", c.zooms, got != nil, c.view)
+		}
+		if c.view {
+			if v := got(2 * time.Second); v.W >= 1 {
+				t.Fatalf("view in the zoom = %+v, want it zoomed", v)
+			}
+		}
+	}
+}
+
+// The progress of an export counts as measured only once the export reports it; a trim never does.
+func TestProgressMeasured(t *testing.T) {
+	h := newHarness(t, 0)
+	h.edit()
+	reported := make(chan struct{})
+	h.gif = func(ctx context.Context, m media.Media, in string, r media.Range, fps, scale int, view media.View, out string, progress func(float64)) error {
+		<-reported
+		progress(0.25)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	h.do(func() { h.c.Save(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
+	h.expectState(StateExporting)
+	if h.c.measured.GetUntracked() {
+		t.Fatal("measured before the encoder reported progress")
+	}
+	close(reported)
+	h.app.WaitUntil(wait, func() bool { return h.c.measured.GetUntracked() })
+	h.do(h.c.CancelExport)
+	h.expectState(StateEditing)
+	if h.c.measured.GetUntracked() {
+		t.Fatal("still measured after the export was cancelled")
+	}
 }
