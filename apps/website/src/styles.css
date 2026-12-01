@@ -1,0 +1,266 @@
+@import 'tailwindcss';
+
+/* Design tokens: the "晨雾蓝绿" palette of the Rec design, exposed as Tailwind theme variables (bg-accent, text-muted, ...). */
+@theme {
+  --color-bg: #f6fbfb;
+  --color-ink: #0a1418;
+  --color-muted: #3e5058;
+  --color-b1: #a7f3d0;
+  --color-b2: #bae6fd;
+  --color-b3: #c7d2fe;
+  --color-accent: #0b5e73;
+  --color-soft: #eaf6f6;
+  --color-soft2: #d5eef0;
+  --color-rec: #e11d48;
+  --color-rec-soft: rgba(225, 29, 72, 0.5);
+  --color-glow: rgba(11, 94, 115, 0.28);
+  --color-glow-soft: rgba(11, 94, 115, 0.14);
+  --color-line: rgba(0, 0, 0, 0.06);
+  --color-surface: #ffffff;
+  --color-mock-ink: #111827;
+  --color-mock-muted: #6b7280;
+  --color-mock-line: #eef0f2;
+  --color-stage: #e9edf2;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-card: 28px;
+  --radius-panel: 32px;
+  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.05);
+  --shadow-lift: 0 28px 60px rgba(0, 0, 0, 0.1);
+  --shadow-glow: 0 12px 30px var(--color-glow);
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Anchor targets clear the sticky header. */
+section[id] {
+  scroll-margin-top: 72px;
+}
+
+button {
+  font-family: inherit;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.lift {
+  transition:
+    transform 0.35s var(--ease-soft),
+    box-shadow 0.35s;
+}
+.lift:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-lift) !important;
+}
+.btn {
+  transition:
+    transform 0.15s,
+    box-shadow 0.2s,
+    filter 0.2s;
+}
+.btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+.btn:active {
+  transform: translateY(0) scale(0.97);
+}
+.nl {
+  transition: opacity 0.2s;
+}
+.nl:hover {
+  opacity: 0.6;
+}
+
+@keyframes driftA {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(60px, 40px) scale(1.12); }
+}
+@keyframes driftB {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-70px, 30px) scale(0.92); }
+}
+@keyframes up {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(40px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes floaty {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -8px); }
+}
+@keyframes floatsm {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes cur {
+  0% { left: 34%; top: 84%; }
+  35%, 45% { left: 57%; top: 53%; }
+  100% { left: 34%; top: 84%; }
+}
+@keyframes fadein {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes auroraA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(8%, 6%, 0) scale(1.12); }
+  66% { transform: translate3d(-4%, 10%, 0) scale(0.94); }
+}
+@keyframes auroraB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  40% { transform: translate3d(-10%, 8%, 0) scale(0.9); }
+  75% { transform: translate3d(4%, -4%, 0) scale(1.08); }
+}
+@keyframes auroraC {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(6%, -10%, 0) scale(1.1); }
+}
+@keyframes sweep {
+  0% { transform: translate3d(-120%, 0, 0) skewX(-12deg); }
+  55%, 100% { transform: translate3d(420%, 0, 0) skewX(-12deg); }
+}
+@keyframes frameup {
+  0% { opacity: 0; transform: translate3d(0, 40px, 0) scale(0.9); }
+  15% { opacity: 0.35; }
+  70% { opacity: 0.25; }
+  100% { opacity: 0; transform: translate3d(0, -220px, 0) scale(1.05); }
+}
+@keyframes ring {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 289; }
+}
+@keyframes toastloop {
+  0%, 55% { opacity: 0; transform: translate(-50%, -8px); }
+  62%, 92% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -8px); }
+}
+@keyframes ripple {
+  0%, 32% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  36% { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
+  52%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.8); }
+}
+@keyframes keypress {
+  0%, 20%, 100% { transform: none; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.1); }
+  8%, 14% { transform: translateY(5px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.1); }
+}
+@keyframes ringgo {
+  0%, 15% { transform: scale(0.4); opacity: 0; }
+  25% { opacity: 1; }
+  60%, 100% { transform: scale(2); opacity: 0; }
+}
+@keyframes dashflow {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes prog {
+  from { width: 0; }
+  to { width: 100%; }
+}
+@keyframes checkpop {
+  0%, 25% { transform: scale(0); }
+  35% { transform: scale(1.25); }
+  45%, 85% { transform: scale(1); }
+  95%, 100% { transform: scale(0); }
+}
+@keyframes num {
+  0% { transform: scale(1.4); opacity: 0; }
+  30% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 1; }
+}
+@keyframes selbreath {
+  0%, 100% { left: 14%; top: 16%; width: 72%; height: 56%; }
+  50% { left: 26%; top: 24%; width: 48%; height: 42%; }
+}
+@keyframes trimF {
+  0%, 100% { left: 8%; right: 10%; }
+  50% { left: 24%; right: 26%; }
+}
+@keyframes shake {
+  0%, 70%, 100% { transform: none; }
+  75% { transform: rotate(-12deg); }
+  82% { transform: rotate(10deg); }
+  90% { transform: rotate(-5deg); }
+}
+@keyframes swap {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes marquee {
+  to { transform: translateX(-50%); }
+}
+
+.track {
+  display: flex;
+  gap: 14px;
+  width: max-content;
+  animation: marquee 40s linear infinite;
+}
+.chips:hover .track {
+  animation-play-state: paused;
+}
+.bg-paused * {
+  animation-play-state: paused !important;
+}
+
+/* Scroll-driven reveal where the browser supports it; elsewhere the content simply shows. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 24%;
+  }
+  .reveal.r2 { animation-range: entry 6% cover 28%; }
+  .reveal.r3 { animation-range: entry 12% cover 32%; }
+  .reveal.r4 { animation-range: entry 18% cover 36%; }
+}
+
+@media (max-width: 760px) {
+  .sb,
+  .orders {
+    display: none !important;
+  }
+  .kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .kpi > *:nth-child(3) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -4,6 +4,8 @@
 
 用 [NSGo](https://github.com/nsgo-dev/nsgo) 写的轻量录屏工具：选一块区域、一个窗口或整个屏幕，录制、裁剪，存成 MP4 或 GIF。
 
+官网：[rec.nsgo.dev](https://rec.nsgo.dev)
+
 它介于 macOS 截屏工具栏和 OBS 之间：前者只能存 `.mov`，存到哪儿也不好找；后者是为直播做的。先做 macOS，Windows 和 Linux 随后。
 
 ## 功能
@@ -51,6 +53,17 @@ go tool nsgo test ./...
 
 ```sh
 go test -tags integration ./recorder/ ./media/
+```
+
+## 官网
+
+[rec.nsgo.dev](https://rec.nsgo.dev) 的源码在 `apps/website`（TanStack Start，预渲染成静态 HTML，从 `main` 发布到 GitHub Pages），需要 [Bun](https://bun.sh)：
+
+```sh
+cd apps/website
+bun install
+bun run dev     # http://localhost:3000
+bun run build   # 静态站点输出到 dist/client
 ```
 
 ## 许可证

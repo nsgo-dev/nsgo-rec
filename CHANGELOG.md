@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The website at rec.nsgo.dev, in English and Simplified Chinese: what Rec does today, what is coming (auto-zoom, Windows, Linux), the latest release for download with GitHub Releases as the fallback, and the FAQ. It is built from `apps/website` and published to GitHub Pages.
 - Record a region, a whole display or a window to MP4 (H.264 or HEVC, 30 or 60 fps, pointer and click highlights optional) with ScreenCaptureKit; Rec's own windows and panels stay out of the recording.
 - A click on the menu bar icon opens a quick panel under it: Start Recording with its shortcut, the mode (Screen, Window or Region, remembered), the last three recordings with their length and age, which a click shows in Finder and a button copies, the save folder, Settings and Quit. Its menu offers Record Region, Screen or Window and the last recording closed unsaved, and Stop, Restart, Discard and Cancel while recording.
 - The selection overlay dims every display but the target, with a hint bar at the top that says what to do and offers Cancel (Esc). Drag a region, drag inside it to move it or drag its corners to resize it, with its size in pixels and rule-of-thirds lines; a toolbar under it picks a Free, 16:9, 9:16, 1:1 or 4:3 aspect, toggles the countdown and the pointer, and records. Choosing a window highlights the one under the pointer with its app and size, and a click records it.
