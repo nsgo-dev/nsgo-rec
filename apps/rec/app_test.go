@@ -179,7 +179,7 @@ func TestPermissionDeniedOpensTheGuide(t *testing.T) {
 	h := startApp(t, settings.Defaults())
 	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionDenied
 	h.click(core.MouseButtonLeft)
-	w := h.app.Surface("title:Screen Recording")
+	w := h.app.Surface("title:Welcome to Rec")
 	if !w.Exists("text:Open System Settings") {
 		t.Fatalf("permission window shows %q", w.Texts())
 	}
@@ -196,7 +196,7 @@ func TestPermissionErrorFromTheRecorderOpensTheGuide(t *testing.T) {
 	h.rec.StartErr = recorder.ErrPermission
 	h.selectDisplay()
 	h.waitState(ui.StateIdle)
-	h.app.Surface("title:Screen Recording")
+	h.app.Surface("title:Welcome to Rec")
 	if alerts := h.app.Alerts(); len(alerts) != 0 {
 		t.Errorf("a permission error also showed alerts %+v", alerts)
 	}
