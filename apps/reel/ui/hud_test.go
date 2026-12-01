@@ -365,6 +365,12 @@ func TestHUDShot(t *testing.T) {
 	bar := u.bar()
 	bar.WaitFor("text:01:27", wait)
 	bar.Screenshot("hud/bar-bottom")
+	u.do(u.c.NoteZoomMark)
+	bar.WaitFor("id:hud-zoom-mark", wait)
+	u.app.Advance(200 * time.Millisecond)
+	bar.Screenshot("hud/bar-zoom-mark")
+	u.app.Advance(markFlashTime)
+	bar.WaitForGone("id:hud-zoom-mark", wait)
 	bar.Press("id:hud-collapse")
 	bar.WaitFor("id:hud-capsule", wait)
 	u.app.Advance(time.Second)
@@ -375,4 +381,35 @@ func TestHUDShot(t *testing.T) {
 	toast.WaitFor("text:Undo", wait)
 	u.app.Advance(500 * time.Millisecond)
 	toast.Screenshot("hud/toast-discarded")
+}
+
+func TestHUDFlashesAZoomMark(t *testing.T) {
+	u := startHUD(t, false)
+	// Outside a recording a mark notes nothing.
+	u.do(u.c.NoteZoomMark)
+	if core.Untracked(u.c.cx, u.c.ZoomMarked) {
+		t.Fatal("a zoom mark noted while idle")
+	}
+	u.record()
+	bar := u.bar()
+	if bar.Exists("id:hud-zoom-mark") {
+		t.Fatal("the bar shows a zoom mark before any")
+	}
+	u.do(u.c.NoteZoomMark)
+	bar.WaitFor("id:hud-zoom-mark", wait)
+	// A second mark keeps it up for markFlashTime from then.
+	u.app.Advance(markFlashTime / 2)
+	u.do(u.c.NoteZoomMark)
+	u.app.Advance(markFlashTime / 2)
+	if !bar.Exists("id:hud-zoom-mark") {
+		t.Fatal("a second mark did not restart the flash")
+	}
+	u.app.Advance(markFlashTime / 2)
+	bar.WaitForGone("id:hud-zoom-mark", wait)
+
+	// Collapsed, the capsule shows it.
+	u.do(func() { u.hud.bar.collapsed.Set(true) })
+	bar.WaitFor("id:hud-capsule", wait)
+	u.do(u.c.NoteZoomMark)
+	bar.WaitFor("id:hud-zoom-mark", wait)
 }

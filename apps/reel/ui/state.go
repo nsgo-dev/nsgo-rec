@@ -76,6 +76,9 @@ const UndoWindow = 6 * time.Second
 // noticeTime is how long a notice without an action stays.
 const noticeTime = 3 * time.Second
 
+// markFlashTime is how long the HUD shows that a zoom mark was recorded.
+const markFlashTime = 1200 * time.Millisecond
+
 // excludeFromCapture is what Reel's own windows and panels (overlay, recording frame, HUD, toast, editor) pass as ExcludeFromCapture, keeping them out of recordings and screenshots. It is always true in the app; only the screenshot tests turn it off before opening them, because a window excluded from capture comes out blank in nsgotest's screenshots (https://github.com/nsgo-dev/nsgo/issues/2879).
 var excludeFromCapture = true
 
@@ -159,7 +162,9 @@ type Controller struct {
 	measured   *core.Signal[bool]
 	discarding *core.Signal[bool]
 	errMsg     *core.Signal[string]
-	prefs      *core.Signal[settings.Settings]
+	// marked is set for markFlashTime after a zoom mark is recorded (ZoomMarked).
+	marked *core.Signal[bool]
+	prefs  *core.Signal[settings.Settings]
 	// total is the seconds the running countdown started from, 0 when none runs.
 	total *core.Signal[int]
 	// notice is the notice showing, its zero value when none; noticeID numbers the notices made.
@@ -182,6 +187,7 @@ type Controller struct {
 	stopDiscard  func() bool
 	stopNotice   func() bool
 	stopRemove   func() bool
+	stopMarked   func() bool
 	cancelExport context.CancelFunc
 	// pointer holds the pointer moves of the master's sidecar for the exports' camera.
 	pointer pointerCache
@@ -230,6 +236,7 @@ func NewController(cx *core.Scope, deps Deps) *Controller {
 		measured:   core.NewSignal(cx, false),
 		discarding: core.NewSignal(cx, false),
 		errMsg:     core.NewSignal(cx, ""),
+		marked:     core.NewSignal(cx, false),
 		prefs:      core.NewSignalFunc(cx, settings.Load(cx), settings.Settings.Equal),
 		total:      core.NewSignal(cx, 0),
 		notice:     core.NewSignalFunc(cx, Notice{}, func(a, b Notice) bool { return a.ID == b.ID }),
@@ -284,6 +291,9 @@ func (c *Controller) Progress() float64 { return c.progress.Get() }
 
 // ProgressMeasured reports whether the running export has said how far it is: a GIF or a zoomed MP4 does, a trim does not, and Progress stays 0 through it.
 func (c *Controller) ProgressMeasured() bool { return c.measured.Get() }
+
+// ZoomMarked reports whether a zoom mark was recorded less than markFlashTime ago, which the HUD shows.
+func (c *Controller) ZoomMarked() bool { return c.marked.Get() }
 
 // Discarding reports whether the editor's recording was discarded and can still be brought back with Undo.
 func (c *Controller) Discarding() bool { return c.discarding.Get() }
@@ -567,11 +577,26 @@ func (c *Controller) ended(sess recorder.Session, err error) {
 	c.fail(err)
 }
 
-// MarkZoom records a zoom mark at the pointer in the running recording's sidecar, for the zoom-marker shortcut; at any other time it does nothing.
+// MarkZoom records a zoom mark at the pointer in the running recording's sidecar, for the zoom-marker shortcut, and flashes the HUD to confirm it; at any other time, or when the recorder writes no sidecar, it does nothing.
 func (c *Controller) MarkZoom() {
-	if c.state.GetUntracked() == StateRecording && c.session != nil {
-		c.session.Mark()
+	if c.state.GetUntracked() != StateRecording || c.session == nil || !c.deps.Recorder.Caps().Input {
+		return
 	}
+	c.session.Mark()
+	c.NoteZoomMark()
+}
+
+// NoteZoomMark tells the HUD that the capture side recorded a zoom mark in the running recording, so that it shows so for markFlashTime; a mark noted while the flash shows starts it again. It does nothing outside a recording. MarkZoom calls it once the session took the mark.
+func (c *Controller) NoteZoomMark() {
+	if c.state.GetUntracked() != StateRecording {
+		return
+	}
+	c.stop(&c.stopMarked)
+	c.marked.Set(true)
+	c.stopMarked = c.after(markFlashTime, func() {
+		c.stopMarked = nil
+		c.marked.Set(false)
+	})
 }
 
 // Stop ends the running recording and opens it in the editor.

@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/mediafake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/outputfake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/recorderfake"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
@@ -517,11 +518,16 @@ func TestTitleDefaultsFromKind(t *testing.T) {
 	}
 }
 
-// TestEditorShot shows the editor at the design's size, as the recording stopped and then trimmed, for comparing with the design's post-recording panel; run it with -target macos to save the screenshots. The fake media's file plays nothing, so the preview shows its empty track.
+// TestEditorShot shows the editor at the design's size, as the recording stopped with the zoom planned from its clicks, with a zoom selected, and then trimmed, for comparing with the design's post-recording panel; run it with -target macos to save the screenshots. The fake media's file plays nothing, so the preview shows its empty track.
 func TestEditorShot(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "rec.mp4")
 	if err := os.WriteFile(path, make([]byte, 24_000_000), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	track := clicksAt(14*time.Second, 16*time.Second, 47*time.Second, 88*time.Second)
+	track.Version = input.Version
+	if err := input.Save(input.Path(path), track); err != nil {
 		t.Fatal(err)
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
@@ -531,7 +537,12 @@ func TestEditorShot(t *testing.T) {
 	app.WaitFor("text:00:00 – 02:06", wait)
 	// Paused, as the design's default shows the preview with its play button.
 	app.Press("id:preview")
+	app.WaitFor("id:zoom-2", wait)
 	app.Screenshot("editor/default")
+	app.Press("id:zoom-1")
+	app.Press("id:zoom-scale-200")
+	app.Screenshot("editor/zoom-selected")
+	app.Key("escape")
 
 	w := float64(app.Find("id:timeline").Bounds().Size.Width)
 	app.Pan("id:trim-start", core.Point{X: core.Points(w * 0.15)})

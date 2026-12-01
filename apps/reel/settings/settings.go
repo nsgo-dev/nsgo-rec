@@ -35,6 +35,8 @@ var (
 	FPSChoices = []int{30, 60}
 	GIFFPSs    = []int{10, 15, 24}
 	GIFScales  = []int{100, 75, 50, 25}
+	// ZoomScales are the zoom factors of a zoom segment, in percent.
+	ZoomScales = []int{125, 150, 200}
 )
 
 // Aspect is a region's aspect ratio the quick panel offers: Name is what Settings.Aspect stores, W:H the ratio, 0:0 for a free region.
@@ -77,6 +79,10 @@ type Settings struct {
 	ShowClicks bool `json:"showClicks"`
 	// Codec is the recording's video codec.
 	Codec recorder.Codec `json:"codec"`
+	// AutoZoom zooms where the user clicked when the editor opens a recording that has a pointer sidecar; the editor's switch changes it for that recording only.
+	AutoZoom bool `json:"autoZoom"`
+	// ZoomScale is the zoom factor, in percent, of the zoom segments the editor and the zoom marks make: one of ZoomScales.
+	ZoomScale int `json:"zoomScale"`
 	// SaveDir is the folder Save writes to, "" for ~/Movies/Reel. SaveDirToken is the persisted access to it that a directory picker returned, for a sandboxed build.
 	SaveDir      string `json:"saveDir"`
 	SaveDirToken string `json:"saveDirToken"`
@@ -105,6 +111,8 @@ func Defaults() Settings {
 		ShowCursor:  true,
 		ShowClicks:  false,
 		Codec:       recorder.CodecH264,
+		AutoZoom:    true,
+		ZoomScale:   150,
 	}
 }
 
@@ -128,6 +136,9 @@ func (s Settings) Normalize() Settings {
 	}
 	if !slices.Contains(GIFScales, s.GIFScale) {
 		s.GIFScale = d.GIFScale
+	}
+	if !slices.Contains(ZoomScales, s.ZoomScale) {
+		s.ZoomScale = d.ZoomScale
 	}
 	if s.Codec != recorder.CodecH264 && s.Codec != recorder.CodecHEVC {
 		s.Codec = d.Codec
@@ -188,7 +199,7 @@ func (s Settings) Equal(o Settings) bool {
 	return slices.Equal(s.Recent, o.Recent) && s.HotKey == o.HotKey && s.ZoomMarkKey == o.ZoomMarkKey && s.Countdown == o.Countdown && s.LastCountdown == o.LastCountdown && s.Format == o.Format &&
 		s.FPS == o.FPS && s.GIFFPS == o.GIFFPS && s.GIFScale == o.GIFScale && s.ShowCursor == o.ShowCursor &&
 		s.ShowClicks == o.ShowClicks && s.Codec == o.Codec && s.SaveDir == o.SaveDir && s.SaveDirToken == o.SaveDirToken &&
-		s.Mode == o.Mode && s.Aspect == o.Aspect && s.OnboardingDone == o.OnboardingDone
+		s.Mode == o.Mode && s.Aspect == o.Aspect && s.OnboardingDone == o.OnboardingDone && s.AutoZoom == o.AutoZoom && s.ZoomScale == o.ZoomScale
 }
 
 // Decode reads settings from JSON: fields the document lacks keep their defaults, and values out of range are normalized. Malformed JSON returns the defaults and the error.

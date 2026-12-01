@@ -24,6 +24,7 @@ const (
 	hudStarting      = "Starting recording"
 	hudStopping      = "Stopping recording"
 	hudRecording     = "Recording"
+	hudZoomMarked    = "Zoom marked"
 )
 
 // Where the HUD sits, in points: the bar and the capsule hudBottom above the bottom of the display's visible frame or hudTop below its top, the capsule capsuleRight in from its right edge; a toast toastBottom above the bottom of the main display's visible frame, or toastTop below its top while the bar holds the bottom.
@@ -315,7 +316,7 @@ func (h *HUD) capsule(b *hudBar) core.Node {
 	return FloatingSurface(radiusL, button)
 }
 
-// status is the recording dot, dot points wide, and the time in monospace of size points. The bar's (inBar) is padded as the design pads it and tells screen readers the minutes as they pass; the capsule's is its button's content.
+// status is the recording dot, dot points wide, the time in monospace of size points and, for a moment after a zoom mark was recorded, a zoom glyph in the accent that tells the mark was taken. The bar's (inBar) is padded as the design pads it and tells screen readers the minutes as they pass; the capsule's is its button's content.
 func (h *HUD) status(b *hudBar, dot, size core.Points, inBar bool) core.Node {
 	c := h.c
 	timer := core.Text{TestID: "hud-timer",
@@ -340,7 +341,26 @@ func (h *HUD) status(b *hudBar, dot, size core.Points, inBar bool) core.Node {
 			return core.View{Style: core.Style{Width: core.Pt(dot), Height: core.Pt(dot), CornerRadius: pill(dot), Background: recDot, FlexShrink: core.NoShrink}}
 		}),
 		timer,
+		core.Show{When: c.ZoomMarked, Then: func(cx *core.Scope) core.Node { return zoomMarkFlash(cx, size) }},
 	}}
+}
+
+// zoomMarkFlash is the glyph the bar and the capsule show for a moment after a zoom mark was recorded, size points high, popping in unless motion is reduced; screen readers hear that the mark was taken.
+func zoomMarkFlash(cx *core.Scope, size core.Points) core.Node {
+	shown := core.NewSignal(cx, false)
+	cx.AfterFunc(0, func() { shown.Set(true) })
+	pop := transition(cx, micro)
+	return core.View{TestID: "hud-zoom-mark", Role: core.RoleStatus, Label: hudZoomMarked, LiveRegion: core.LiveRegionPolite,
+		StyleFunc: func() core.Style {
+			s := core.Style{Width: core.Pt(size + 10), Height: core.Pt(size + 10), CornerRadius: pill(size + 10), Background: accentSoft, Color: accent,
+				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink, Transition: pop}
+			if !shown.Get() {
+				s.Opacity = core.Alpha(0)
+				s.Transform.Scale = 0.6
+			}
+			return s
+		},
+		Children: []core.Node{core.Icon{SVG: lucide.ZoomIn(), Style: core.Style{Width: core.Pt(size), Height: core.Pt(size)}}}}
 }
 
 // hudSpoken is what a screen reader says of the bar's time in state st after d: the state, and while recording the whole minutes recorded.

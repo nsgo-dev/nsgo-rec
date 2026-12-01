@@ -24,6 +24,9 @@ func TestRoundTrip(t *testing.T) {
 	s.ShowCursor = false
 	s.ShowClicks = true
 	s.Codec = recorder.CodecHEVC
+	s.ZoomMarkKey = "mod+alt+m"
+	s.AutoZoom = false
+	s.ZoomScale = 200
 	s.SaveDir = "/Users/me/Desktop"
 	s.SaveDirToken = "token"
 	s.LastRegion = &SavedRegion{DisplayID: "2", Rect: geom.Rect{X: -10, Y: 20, W: 300, H: 200}}
@@ -59,7 +62,7 @@ func TestMissingFieldsKeepDefaults(t *testing.T) {
 }
 
 func TestDecodeNormalizes(t *testing.T) {
-	got, err := Decode([]byte(`{"countdown":7,"format":"webm","fps":120,"gifFPS":60,"gifScale":33,"codec":"av1","lastRegion":{"displayID":"1","rect":{"x":0,"y":0,"w":0,"h":10}}}`))
+	got, err := Decode([]byte(`{"countdown":7,"format":"webm","fps":120,"gifFPS":60,"gifScale":33,"codec":"av1","zoomScale":300,"lastRegion":{"displayID":"1","rect":{"x":0,"y":0,"w":0,"h":10}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,5 +248,28 @@ func TestZoomMarkKey(t *testing.T) {
 	cleared, err := Decode([]byte(`{"zoomMarkKey":""}`))
 	if err != nil || cleared.ZoomMarkKey != "" {
 		t.Fatalf("a cleared zoom-marker shortcut decodes to %q, %v", cleared.ZoomMarkKey, err)
+	}
+}
+
+func TestZoomDefaults(t *testing.T) {
+	d := Defaults()
+	if !d.AutoZoom || d.ZoomScale != 150 {
+		t.Fatalf("Defaults zoom = auto %v scale %d, want on at 150", d.AutoZoom, d.ZoomScale)
+	}
+	// Settings stored before auto-zoom existed get it on, as a new install does.
+	old, err := Decode([]byte(`{"hotKey":"alt+shift+r"}`))
+	if err != nil || !old.AutoZoom || old.ZoomScale != 150 {
+		t.Fatalf("settings stored before auto-zoom = auto %v scale %d, %v", old.AutoZoom, old.ZoomScale, err)
+	}
+	off, err := Decode([]byte(`{"autoZoom":false,"zoomScale":125}`))
+	if err != nil || off.AutoZoom || off.ZoomScale != 125 {
+		t.Fatalf("stored zoom settings = auto %v scale %d, %v", off.AutoZoom, off.ZoomScale, err)
+	}
+	for _, v := range ZoomScales {
+		s := d
+		s.ZoomScale = v
+		if got := s.Normalize().ZoomScale; got != v {
+			t.Errorf("Normalize changed zoom scale %d to %d", v, got)
+		}
 	}
 }

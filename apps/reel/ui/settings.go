@@ -62,6 +62,12 @@ const (
 	setGIFFPS         = "GIF frame rate"
 	setGIFSize        = "GIF size"
 	setCountdownOff   = "Off"
+	setZoom           = "Zoom"
+	setAutoZoom       = "Auto-zoom on clicks"
+	setAutoZoomSub    = "Zoom in where you click in new recordings"
+	setZoomScale      = "Zoom level"
+	setZoomMark       = "Mark a zoom"
+	setZoomMarkSub    = "While recording, zoom in on the pointer"
 )
 
 // Open shows the settings window, bringing it to the front when it is open already.
@@ -107,7 +113,15 @@ func settingsView(cx *core.Scope, c *Controller, hotKey shortcut) core.Node {
 			settingsGroup(setShortcut, radiusL,
 				settingsRow(setStartStop, core.Show{When: func() bool { return hotKey.state != nil && get().HotKey != "" && hotKey.state() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
 					return core.Text{TestID: "hotkey-taken", Content: setShortcutTaken, Style: core.Style{FontSize: 12, Color: rec}}
-				}}, hotKeyField(cx, p, hotKey)),
+				}}, hotKeyField(cx, p, hotKey.pause, "hotkey", func(s settings.Settings) string { return s.HotKey }, func(s *settings.Settings, k string) { s.HotKey = k })),
+				settingsRow(setZoomMark, setSub(setZoomMarkSub), hotKeyField(cx, p, hotKey.pause, "zoom-mark-key",
+					func(s settings.Settings) string { return s.ZoomMarkKey }, func(s *settings.Settings, k string) { s.ZoomMarkKey = k })),
+			),
+			settingsGroup(setZoom, radiusS,
+				settingsRow(setAutoZoom, setSub(setAutoZoomSub), Switch("auto-zoom-default", setAutoZoom, func() bool { return get().AutoZoom },
+					func(on bool) { p.update(func(s *settings.Settings) { s.AutoZoom = on }) })),
+				settingsRow(setZoomScale, nil, choiceSegments(p, "zoom-scale-default", setZoomScale, settings.ZoomScales, zoomScaleLabel,
+					func() int { return get().ZoomScale }, func(s *settings.Settings, v int) { s.ZoomScale = v })),
 			),
 			settingsGroup(setSaving, radiusS,
 				settingsRow(setSaveTo, core.Text{ContentFunc: func() string { return saveDirText(get()) }, Style: setSubStyle()}, saveDirField(cx, c, p)),
@@ -191,6 +205,9 @@ func countdownLabel(v int) string {
 
 func fpsLabel(v int) string { return fmt.Sprintf("%d fps", v) }
 
+// zoomScaleLabel is a zoom factor in percent as the editor shows it: 150 is "1.5×".
+func zoomScaleLabel(v int) string { return scaleText(float64(v) / 100) }
+
 // codecField chooses the video codec among those the recorder reports this Mac can encode.
 func codecField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 	available := core.NewSignalFunc(cx, []recorder.Codec{recorder.CodecH264, recorder.CodecHEVC}, slices.Equal[[]recorder.Codec])
@@ -270,18 +287,18 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 
 // ---- Shortcut ----
 
-// hotKeyField records the shortcut: pressed, it takes the next key combination with a modifier; Escape gives up, Delete removes the shortcut. The shortcut is unregistered while it records, so that typing it again reaches the field. It shows the shortcut on a key chip, outlined in the accent while it records.
-func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
+// hotKeyField records the shortcut get reads from the settings and set stores: pressed, it takes the next key combination with a modifier; Escape gives up, Delete removes the shortcut. pause, unless nil, unregisters the shortcuts while it records, so that typing one of them again reaches the field. It shows the shortcut on a key chip, outlined in the accent while it records; id is its test ID, and its clear button's with "-clear".
+func hotKeyField(cx *core.Scope, p prefsEditor, pause func(on bool), id string, get func(settings.Settings) string, set func(s *settings.Settings, key string)) core.Node {
 	recording := core.NewSignal(cx, false)
-	if hotKey.pause != nil {
-		cx.Effect(func() { hotKey.pause(recording.Get()) })
-		cx.Cleanup(func() { hotKey.pause(false) })
+	if pause != nil {
+		cx.Effect(func() { pause(recording.Get()) })
+		cx.Cleanup(func() { pause(false) })
 	}
 	ref := &core.Ref{}
-	current := func() string { return p.c.Settings().HotKey }
+	current := func() string { return get(p.c.Settings()) }
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
 		core.View{
-			TestID: "hotkey", Ref: ref, Role: core.RoleButton, HitSlop: hitSlop(0, 30),
+			TestID: id, Ref: ref, Role: core.RoleButton, HitSlop: hitSlop(0, 30),
 			LabelFunc: func() string {
 				if recording.Get() {
 					return setTypeShortcut
@@ -314,11 +331,11 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 					recording.Set(false)
 				case "backspace", "delete":
 					recording.Set(false)
-					p.update(func(s *settings.Settings) { s.HotKey = "" })
+					p.update(func(s *settings.Settings) { set(s, "") })
 				default:
 					if key := hotKeyOf(k); key != "" {
 						recording.Set(false)
-						p.update(func(s *settings.Settings) { s.HotKey = key })
+						p.update(func(s *settings.Settings) { set(s, key) })
 					}
 				}
 				return true
@@ -334,7 +351,7 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 			}}},
 		},
 		core.Show{When: func() bool { return current() != "" && !recording.Get() }, Then: func(*core.Scope) core.Node {
-			return IconBtn("hotkey-clear", setRemoveShortcut, "", lucide.X(), 36, toneNeutral, func() { p.update(func(s *settings.Settings) { s.HotKey = "" }) })
+			return IconBtn(id+"-clear", setRemoveShortcut, "", lucide.X(), 36, toneNeutral, func() { p.update(func(s *settings.Settings) { set(s, "") }) })
 		}},
 	}}
 }
