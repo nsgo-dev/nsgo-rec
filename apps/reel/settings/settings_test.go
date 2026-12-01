@@ -3,6 +3,7 @@ package settings
 import (
 	"fmt"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
@@ -231,6 +232,13 @@ func TestOnboardingMigration(t *testing.T) {
 	}
 	if got := load(nil); got.OnboardingDone {
 		t.Fatal("a new install skips onboarding")
+	}
+}
+
+// The default hot key is one string on every platform, which NSGo maps to Option-Shift-R on macOS and Alt+Shift+R on Windows and Linux; a platform must not get a different default.
+func TestDefaultHotKeyOnEveryPlatform(t *testing.T) {
+	if got := Defaults().HotKey; got != "alt+shift+r" {
+		t.Errorf("default hot key on %s = %q, want alt+shift+r", runtime.GOOS, got)
 	}
 }
 

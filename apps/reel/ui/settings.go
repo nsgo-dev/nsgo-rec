@@ -62,11 +62,24 @@ const (
 	setGIFFPS         = "GIF frame rate"
 	setGIFSize        = "GIF size"
 	setCountdownOff   = "Off"
+	setClicksNone     = "Not available on this system"
+	setAbout          = "About"
+	setNotices        = "Acknowledgements"
+	setNoticesSub     = "Open source software Reel uses"
+	setNoticesShow    = "Show"
 )
+
+// clicksSub is the Highlight clicks row's second line: what it does, or that the recorder cannot do it.
+func clicksSub(caps recorder.Caps) string {
+	if caps.ShowClicks {
+		return setClicksSub
+	}
+	return setClicksNone
+}
 
 // Open shows the settings window, bringing it to the front when it is open already.
 func (w *SettingsWindow) Open() {
-	desktop.OpenWindow(w.cx, desktop.WindowOptions{Title: setTitle, Key: "settings", Width: 560, Height: 640,
+	desktop.OpenWindow(w.cx, desktop.WindowOptions{Title: setTitle, Key: "settings", Width: 560, Height: 640, ExcludeFromCapture: excludeFromCapture,
 		Constraints: core.WindowConstraints{MinWidth: 480, MinHeight: 360}},
 		func(cx *core.Scope) core.Node { return settingsView(cx, w.c, w.hotKey) })
 }
@@ -101,8 +114,9 @@ func settingsView(cx *core.Scope, c *Controller, hotKey shortcut) core.Node {
 			settingsGroup(setWhileRecording, radiusS,
 				settingsRow(setPointer, setSub(setPointerSub), Switch("cursor", setPointer, func() bool { return get().ShowCursor },
 					func(on bool) { p.update(func(s *settings.Settings) { s.ShowCursor = on }) })),
-				settingsRow(setClicks, setSub(setClicksSub), Switch("clicks", setClicks, func() bool { return get().ShowClicks },
-					func(on bool) { p.update(func(s *settings.Settings) { s.ShowClicks = on }) })),
+				// Where the recorder cannot ring clicks (Caps.ShowClicks false) the switch is greyed out; the setting is kept for a recorder that can.
+				settingsRow(setClicks, setSub(clicksSub(c.Caps())), SwitchWhen("clicks", setClicks, func() bool { return get().ShowClicks },
+					func(on bool) { p.update(func(s *settings.Settings) { s.ShowClicks = on }) }, func() bool { return !c.Caps().ShowClicks })),
 			),
 			settingsGroup(setShortcut, radiusL,
 				settingsRow(setStartStop, core.Show{When: func() bool { return hotKey.state != nil && get().HotKey != "" && hotKey.state() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
@@ -110,7 +124,7 @@ func settingsView(cx *core.Scope, c *Controller, hotKey shortcut) core.Node {
 				}}, hotKeyField(cx, p, hotKey)),
 			),
 			settingsGroup(setSaving, radiusS,
-				settingsRow(setSaveTo, core.Text{ContentFunc: func() string { return saveDirText(get()) }, Style: setSubStyle()}, saveDirField(cx, c, p)),
+				settingsRow(setSaveTo, core.Text{ContentFunc: func() string { return saveDirText(cx, get()) }, Style: setSubStyle()}, saveDirField(cx, c, p)),
 				settingsRow(setFormat, nil, Segmented("default-format", setFormat, []Option[settings.Format]{
 					{Value: settings.FormatMP4, Label: "MP4", TestID: "default-format-mp4"},
 					{Value: settings.FormatGIF, Label: "GIF", TestID: "default-format-gif"},
@@ -119,6 +133,10 @@ func settingsView(cx *core.Scope, c *Controller, hotKey shortcut) core.Node {
 					func() int { return get().GIFFPS }, func(s *settings.Settings, v int) { s.GIFFPS = v })),
 				settingsRow(setGIFSize, nil, choiceSelect(p, "settings-gif-scale", setGIFSize, settings.GIFScales, func(v int) string { return fmt.Sprintf("%d%%", v) },
 					func() int { return get().GIFScale }, func(s *settings.Settings, v int) { s.GIFScale = v })),
+			),
+			settingsGroup(setAbout, radiusS,
+				settingsRow(setNotices, setSub(setNoticesSub), Button(BtnSpec{TestID: "notices", Text: setNoticesShow, Kind: btnSecondary, Height: 36,
+					OnPress: func() { OpenNotices(c.cx) }})),
 			),
 		}},
 	}}
@@ -191,7 +209,7 @@ func countdownLabel(v int) string {
 
 func fpsLabel(v int) string { return fmt.Sprintf("%d fps", v) }
 
-// codecField chooses the video codec among those the recorder reports this Mac can encode.
+// codecField chooses the video codec among those the recorder reports this system can encode.
 func codecField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 	available := core.NewSignalFunc(cx, []recorder.Codec{recorder.CodecH264, recorder.CodecHEVC}, slices.Equal[[]recorder.Codec])
 	if rec := c.Recorder(); rec != nil {
@@ -215,8 +233,8 @@ func codecField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 // ---- Save directory ----
 
 // saveDirText names the folder recordings are saved to, as the quick panel's footer does.
-func saveDirText(s settings.Settings) string {
-	return saveFolder(s.SaveDir)
+func saveDirText(cx *core.Scope, s settings.Settings) string {
+	return saveFolder(cx, s.SaveDir)
 }
 
 // saveDirField chooses the save folder with the system's folder picker, keeping a persisted grant to it, and goes back to the default folder.
@@ -287,7 +305,7 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 					return setTypeShortcut
 				}
 				if k := current(); k != "" {
-					return "Shortcut " + ShortcutText(k)
+					return "Shortcut " + ShortcutText(cx, k)
 				}
 				return "No shortcut"
 			},
@@ -328,7 +346,7 @@ func hotKeyField(cx *core.Scope, p prefsEditor, hotKey shortcut) core.Node {
 					return setTypeShortcut
 				}
 				if k := current(); k != "" {
-					return ShortcutText(k)
+					return ShortcutText(cx, k)
 				}
 				return setNoShortcut
 			}}},

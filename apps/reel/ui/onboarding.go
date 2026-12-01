@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -53,7 +54,7 @@ func OpenOnboarding(app *core.Scope, c *Controller, step int) *desktop.Window {
 	if s, ok := onboardingSteps.Load(c); ok {
 		s.(*core.Signal[int]).Set(step)
 	}
-	return desktop.OpenWindow(app, desktop.WindowOptions{Title: onbTitle, Key: OnboardingKey, Width: 720, Height: 680,
+	return desktop.OpenWindow(app, desktop.WindowOptions{Title: onbTitle, Key: OnboardingKey, Width: 720, Height: 680, ExcludeFromCapture: excludeFromCapture,
 		Constraints: desktop.WindowConstraints{NoResize: true, NoMinimize: true, NoMaximize: true}},
 		func(cx *core.Scope) core.Node {
 			cur := core.NewSignal(cx, step)
@@ -139,9 +140,24 @@ func (p *screenPermission) answered(s core.PermissionStatus) {
 // granted reports, tracked, whether Reel may record the screen.
 func (p *screenPermission) granted() bool { return p.status.Get().Allowed() }
 
-// onboardingView is the onboarding window's content: the header, the stepper, and the current step with its buttons.
+// onboardingView is the onboarding window's content: the header, the stepper, and the current step with its buttons. The Screen Recording step is left out where the system does not gate screen capture (core.PermissionNotGated, as on Windows and Linux).
 func onboardingView(cx *core.Scope, c *Controller, cur *core.Signal[int]) core.Node {
 	perm := newScreenPermission(cx)
+	notGated := func() bool { return perm.status.Get() == core.PermissionNotGated }
+	// to goes to step i, or past the Screen Recording step in the direction of travel where it is left out.
+	to := func(i int) func() {
+		return func() {
+			next := i
+			if next == 1 && core.Untracked(cx, notGated) {
+				// Forward from the welcome goes on to the shortcut, back from the shortcut to the welcome.
+				next = 0
+				if cur.GetUntracked() == 0 {
+					next = 2
+				}
+			}
+			cur.Set(next)
+		}
+	}
 	finished := false
 	if w := desktop.CurrentWindow(cx); w != nil {
 		w.OnClosing(cx, func(*desktop.WindowClosing) {
@@ -162,11 +178,11 @@ func onboardingView(cx *core.Scope, c *Controller, cur *core.Signal[int]) core.N
 	return core.View{TestID: "onboarding",
 		Style: core.Style{FlexGrow: 1, Padding: core.Edges{Top: 28, Left: 40, Right: 40, Bottom: 32}, Gap: 24, Background: card, Color: ink, FontFamily: sans},
 		Children: []core.Node{
-			onboardingHeader(cur),
-			onbStepper(cur),
-			step(0, func() core.Node { return welcomeStep(func() { cur.Set(1) }) }),
-			step(1, func() core.Node { return permissionStep(perm, func() { cur.Set(0) }, func() { cur.Set(2) }) }),
-			step(2, func() core.Node { return shortcutStep(c, func() { cur.Set(1) }, finish) }),
+			onboardingHeader(cur, notGated),
+			onbStepper(cur, notGated),
+			step(0, func() core.Node { return welcomeStep(to(1)) }),
+			step(1, func() core.Node { return permissionStep(perm, to(0), to(2)) }),
+			step(2, func() core.Node { return shortcutStep(cx, c, to(1), finish) }),
 		}}
 }
 
@@ -188,57 +204,82 @@ func onbStepIn(cx *core.Scope, content core.Node) core.Node {
 	}}
 }
 
+// onbShown returns the steps shown, as indexes into onbSteps: every one, or all but the Screen Recording step when notGated.
+func onbShown(notGated bool) []int {
+	if notGated {
+		return []int{0, 2}
+	}
+	return []int{0, 1, 2}
+}
+
+// onbPlace returns step's position among the steps shown, and how many show.
+func onbPlace(step int, notGated bool) (int, int) {
+	shown := onbShown(notGated)
+	for i, s := range shown {
+		if s >= step {
+			return i, len(shown)
+		}
+	}
+	return len(shown) - 1, len(shown)
+}
+
 // onboardingHeader is the mark and the app's name, and which step of how many shows.
-func onboardingHeader(cur *core.Signal[int]) core.Node {
+func onboardingHeader(cur *core.Signal[int], notGated func() bool) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
 		BrandMark(24, ink, rec),
 		core.Text{Content: "Reel", Style: core.Style{FontSize: 16, FontWeight: core.FontWeight(800), Color: ink}},
 		core.View{Style: core.Style{FlexGrow: 1}},
-		core.Text{TestID: "onboarding-step", ContentFunc: func() string { return fmt.Sprintf(onbStepOf, cur.Get()+1, len(onbSteps)) },
+		core.Text{TestID: "onboarding-step", ContentFunc: func() string {
+			at, of := onbPlace(cur.Get(), notGated())
+			return fmt.Sprintf(onbStepOf, at+1, of)
+		},
 			Style: core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, Color: muted}},
 	}}
 }
 
 // onbStepper shows the steps: the current one filled with the accent, those done checked and those to come grey, joined by short lines.
-func onbStepper(cur *core.Signal[int]) core.Node {
-	var items []core.Node
-	for i, label := range onbSteps {
-		if i > 0 {
-			items = append(items, core.View{StyleFunc: func() core.Style {
-				s := core.Style{Width: core.Pt(28), Height: core.Pt(2), CornerRadius: 1, Margin: core.Symmetric(0, 4), Background: border}
-				if i <= cur.Get() {
-					s.Background = accent
-				}
-				return s
+func onbStepper(cur *core.Signal[int], notGated func() bool) core.Node {
+	return core.Dynamic(func(*core.Scope) core.Node {
+		var items []core.Node
+		for n, i := range onbShown(notGated()) {
+			label := onbSteps[i]
+			if n > 0 {
+				items = append(items, core.View{StyleFunc: func() core.Style {
+					s := core.Style{Width: core.Pt(28), Height: core.Pt(2), CornerRadius: 1, Margin: core.Symmetric(0, 4), Background: border}
+					if i <= cur.Get() {
+						s.Background = accent
+					}
+					return s
+				}})
+			}
+			items = append(items, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
+				core.View{StyleFunc: func() core.Style {
+					s := core.Style{Width: core.Pt(26), Height: core.Pt(26), CornerRadius: 13, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+						Background: track, Color: muted, FontSize: 12, FontWeight: core.FontWeight(800)}
+					switch c := cur.Get(); {
+					case i == c:
+						s.Background, s.Color = accent, card
+					case i < c:
+						s.Background, s.Color = accentSoft, accent
+					}
+					return s
+				}, Children: []core.Node{core.Text{ContentFunc: func() string {
+					if i < cur.Get() {
+						return "✓"
+					}
+					return fmt.Sprint(n + 1)
+				}}}},
+				core.Text{Content: label, StyleFunc: func() core.Style {
+					s := core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, Color: muted}
+					if i == cur.Get() {
+						s.FontWeight, s.Color = core.FontWeight(800), ink
+					}
+					return s
+				}},
 			}})
 		}
-		items = append(items, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
-			core.View{StyleFunc: func() core.Style {
-				s := core.Style{Width: core.Pt(26), Height: core.Pt(26), CornerRadius: 13, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
-					Background: track, Color: muted, FontSize: 12, FontWeight: core.FontWeight(800)}
-				switch n := cur.Get(); {
-				case i == n:
-					s.Background, s.Color = accent, card
-				case i < n:
-					s.Background, s.Color = accentSoft, accent
-				}
-				return s
-			}, Children: []core.Node{core.Text{ContentFunc: func() string {
-				if i < cur.Get() {
-					return "✓"
-				}
-				return fmt.Sprint(i + 1)
-			}}}},
-			core.Text{Content: label, StyleFunc: func() core.Style {
-				s := core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, Color: muted}
-				if i == cur.Get() {
-					s.FontWeight, s.Color = core.FontWeight(800), ink
-				}
-				return s
-			}},
-		}})
-	}
-	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 8}, Children: items}
+		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 8}, Children: items}
+	})
 }
 
 // onbStepBody lays a step out: its content centered in the room above a row of buttons, Back on the left when back is not nil and the main action on the right.
@@ -447,11 +488,11 @@ func onbSettingsMock(perm *screenPermission) core.Node {
 
 // ---- Step 2: the shortcut ----
 
-func shortcutStep(c *Controller, back, finish func()) core.Node {
-	keys := core.View{Role: core.RoleGroup, LabelFunc: func() string { return "Shortcut " + ShortcutText(c.Settings().HotKey) },
+func shortcutStep(cx *core.Scope, c *Controller, back, finish func()) core.Node {
+	keys := core.View{Role: core.RoleGroup, LabelFunc: func() string { return "Shortcut " + ShortcutText(cx, c.Settings().HotKey) },
 		Style: core.Style{Direction: core.Row, Gap: 12, MinHeight: core.Pt(90), AlignItems: core.AlignCenter},
 		Children: []core.Node{
-			core.Each(func() []string { return onbKeys(c.Settings().HotKey) }, func(k string) string { return k },
+			core.Each(func() []string { return onbKeys(cx, c.Settings().HotKey) }, func(k string) string { return k },
 				func(_ *core.Scope, k func() string, _ func() int) core.Node { return onbKeycap(k) }),
 			core.Show{When: func() bool { return c.Settings().HotKey == "" }, Then: func(*core.Scope) core.Node {
 				return core.Text{Content: onbNoShortcut, Style: core.Style{FontSize: 15, Color: muted}}
@@ -480,21 +521,30 @@ func onbKeycap(k func() string) core.Node {
 		}}}}
 }
 
-// onbModifiers are the symbols ShortcutText writes for modifiers.
+// onbModifiers are the symbols ShortcutText writes for modifiers with Apple's keys; onbModifierNames the words it writes elsewhere.
 const onbModifiers = "⌃⌥⇧⌘"
 
-// onbIsModifier reports whether k is one modifier's symbol.
+var onbModifierNames = []string{"Ctrl", "Alt", "Shift", "Win", "Super", "Meta"}
+
+// onbIsModifier reports whether k is one modifier's symbol or name.
 func onbIsModifier(k string) bool {
 	r, n := utf8.DecodeRuneInString(k)
-	return n > 0 && n == len(k) && strings.ContainsRune(onbModifiers, r)
+	return n > 0 && n == len(k) && strings.ContainsRune(onbModifiers, r) || slices.Contains(onbModifierNames, k)
 }
 
-// onbKeys splits a shortcut in NSGo's key syntax into the keys ShortcutText shows, modifiers first: "alt+shift+r" is "⌥", "⇧" and "R". "" has none.
-func onbKeys(key string) []string {
+// onbKeys splits a shortcut in NSGo's key syntax into the keys ShortcutText shows in cx, modifiers first: "alt+shift+r" is "⌥", "⇧" and "R" with Apple's keys, and "Alt", "Shift" and "R" elsewhere. "" has none.
+func onbKeys(cx *core.Scope, key string) []string {
 	if key == "" {
 		return nil
 	}
-	text := ShortcutText(key)
+	return onbSplit(ShortcutText(cx, key))
+}
+
+// onbSplit splits a shortcut as ShortcutText writes it into its keys: a run of modifier symbols, as Apple's keys write them, or else names joined by "+".
+func onbSplit(text string) []string {
+	if r, _ := utf8.DecodeRuneInString(text); !strings.ContainsRune(onbModifiers, r) {
+		return splitKey(text)
+	}
 	var keys []string
 	for text != "" {
 		r, n := utf8.DecodeRuneInString(text)

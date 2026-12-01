@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -21,20 +20,17 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 )
 
-// AppName names the default save directory, ~/Movies/Reel.
+// AppName names the default save directory, Reel in the user's videos directory: ~/Movies/Reel on macOS, ~/Videos/Reel on Windows and Linux.
 const AppName = "Reel"
 
 // StaleAge is how old a file left in the cache must be for New to delete it: what a crash or a quit left behind.
 const StaleAge = 24 * time.Hour
 
-// MaxClipboardGIF is the largest GIF whose bytes Copy puts on the clipboard beside its file URL, so that apps that paste images get the animation; NSGo limits a clipboard write to 48 MiB in all.
+// MaxClipboardGIF is the largest GIF whose bytes Copy puts on the clipboard beside the file, so that apps that paste images get the animation; NSGo limits a clipboard write to 48 MiB in all.
 const MaxClipboardGIF = 40 << 20
 
-// The clipboard's types for a file and for GIF data.
-const (
-	typeFileURL = "public.file-url"
-	typeGIF     = "com.compuserve.gif"
-)
+// ErrClipboardUnavailable is what Copy reports where the platform cannot put a file on the clipboard yet (CanCopyFiles is false), on Linux until NSGo can write files there (nsgo-dev/nsgo#2867 adds WriteClipboardFiles after the NSGo version Reel pins).
+var ErrClipboardUnavailable = errors.New("output: this platform cannot put files on the clipboard")
 
 // The cache's subdirectories: recordings and exports in progress, the clipboard's copy, and the editor's drag copies.
 const (
@@ -94,7 +90,7 @@ func (o *Output) TempPath(ext string) (string, error) {
 	}
 }
 
-// Save moves src into the save directory under a new name, the user's title name or else one for the recording's time made (FileName), reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else ~/Movies/Reel; it is created when missing. done's token is the grant OpenDirectory refreshed, as for a stale bookmark, which the caller stores in place of s.SaveDirToken; "" when it did not change.
+// Save moves src into the save directory under a new name, the user's title name or else one for the recording's time made (FileName), reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else DefaultDir; it is created when missing. done's token is the grant OpenDirectory refreshed, as for a stale bookmark, which the caller stores in place of s.SaveDirToken; "" when it did not change.
 func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s settings.Settings, done func(path, token string, err error)) {
 	o.saveDir(cx, s, func(dir, token string, err error) {
 		if err != nil {
@@ -138,7 +134,7 @@ func (o *Output) saveDir(cx *core.Scope, s settings.Settings, done func(dir, tok
 	})
 }
 
-// plainDir is s.SaveDir, or ~/Movies/Reel when it is empty.
+// plainDir is s.SaveDir, or DefaultDir when it is empty.
 func (o *Output) plainDir(cx *core.Scope, s settings.Settings) (string, error) {
 	if s.SaveDir != "" {
 		return s.SaveDir, nil
@@ -146,7 +142,7 @@ func (o *Output) plainDir(cx *core.Scope, s settings.Settings) (string, error) {
 	return DefaultDir(cx)
 }
 
-// DefaultDir returns ~/Movies/Reel, the save directory when the settings name none.
+// DefaultDir returns the save directory when the settings name none: Reel in the user's videos directory, ~/Movies/Reel on macOS and ~/Videos/Reel on Windows and Linux.
 func DefaultDir(cx *core.Scope) (string, error) {
 	movies, err := desktop.UserDir(cx, desktop.VideosDir)
 	if err != nil {
@@ -177,20 +173,20 @@ func (o *Output) SaveAs(cx *core.Scope, src string, made time.Time, name string,
 	})
 }
 
-// Copy puts the file at path on the clipboard as a file, and a GIF under MaxClipboardGIF as GIF data too. The clipboard gets a copy of its own in the cache, named as Save names it (FileName of name and made) and replacing the one copied before, so path may be removed once done is called.
+// Copy puts the file at path on the clipboard as a file, and a GIF under MaxClipboardGIF as GIF data too, in the platform's formats (clipboardReps). The clipboard gets a copy of its own in the cache, named as Save names it (FileName of name and made) and replacing the one copied before, so path may be removed once done is called. Where CanCopyFiles is false it calls done with ErrClipboardUnavailable and copies nothing.
 func (o *Output) Copy(cx *core.Scope, path string, made time.Time, name string, done func(error)) {
 	go func() {
+		if !CanCopyFiles {
+			cx.Post(func() { done(ErrClipboardUnavailable) })
+			return
+		}
 		dst, data, err := o.clip(path, FileName(name, made, filepath.Ext(path)))
 		cx.Post(func() {
 			if err != nil {
 				done(err)
 				return
 			}
-			reps := []core.ClipboardRepresentation{{Type: typeFileURL, Data: []byte(fileURL(dst))}}
-			if data != nil {
-				reps = append(reps, core.ClipboardRepresentation{Type: typeGIF, Data: data})
-			}
-			cx.WriteClipboardItems([]core.ClipboardItem{{Representations: reps}}, done)
+			cx.WriteClipboardItems([]core.ClipboardItem{{Representations: clipboardReps(dst, data)}}, done)
 		})
 	}()
 }
@@ -259,17 +255,41 @@ func FileName(name string, t time.Time, ext string) string {
 	return "Recording " + t.Format("2006-01-02 at 15.04.05") + ext
 }
 
-// CleanName makes a user's title fit a file name: it drops "/" and ":", which macOS paths and Finder reserve, trims surrounding spaces and keeps at most MaxNameBytes bytes, cut between characters.
+// CleanName makes a user's title fit a file name on every platform, so that a title saves under the same name on each: it drops the characters a macOS, Windows or Linux file name cannot hold or Finder and Explorer reserve (`/ \ : * ? " < > |`) and control characters, trims surrounding spaces, keeps at most MaxNameBytes bytes, cut between characters, drops the trailing dots and spaces Windows strips, and puts "_" after a name Windows reserves for a device (CON, PRN, AUX, NUL, COM0–COM9, LPT0–LPT9 and COM or LPT with ¹, ² or ³, in any case and before any extension).
 func CleanName(name string) string {
-	name = strings.TrimSpace(strings.NewReplacer("/", "", ":", "").Replace(name))
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return -1
+		}
+		return r
+	}, name))
 	if len(name) > MaxNameBytes {
 		cut := MaxNameBytes
 		for cut > 0 && !utf8.RuneStart(name[cut]) {
 			cut--
 		}
-		name = strings.TrimSpace(name[:cut])
+		name = name[:cut]
+	}
+	name = strings.TrimRight(name, ". ")
+	base, _, _ := strings.Cut(name, ".")
+	if base = strings.TrimRight(base, " "); reservedName(base) {
+		name = base + "_" + name[len(base):]
 	}
 	return name
+}
+
+// reservedName reports whether base, a file name before its first dot, names a device on Windows.
+func reservedName(base string) bool {
+	u := strings.ToUpper(base)
+	switch u {
+	case "CON", "PRN", "AUX", "NUL":
+		return true
+	}
+	port, ok := strings.CutPrefix(u, "COM")
+	if !ok {
+		port, ok = strings.CutPrefix(u, "LPT")
+	}
+	return ok && (len(port) == 1 && port[0] >= '0' && port[0] <= '9' || port == "¹" || port == "²" || port == "³")
 }
 
 // Numbered returns name as the nth file of that name: name itself for 1, else with " n" before its extension, as Finder numbers copies: "Recording … 2.mp4".
@@ -287,7 +307,7 @@ func moveNew(src, dir, name string) (string, error) {
 		return "", err
 	}
 	path, err := claim(src, dir, name)
-	if !errors.Is(err, syscall.EXDEV) {
+	if !isCrossDevice(err) {
 		return path, err
 	}
 	tmp, err := copyTemp(src, dir)
@@ -302,6 +322,9 @@ func moveNew(src, dir, name string) (string, error) {
 	return path, nil
 }
 
+// isCrossDevice reports whether err is a link or rename failing because its two paths are on different volumes: EXDEV on Unix, ERROR_NOT_SAME_DEVICE on Windows.
+func isCrossDevice(err error) bool { return errors.Is(err, errCrossDevice) }
+
 // claim gives src, on dir's volume, the first free name of name in dir and deletes src's old name: by hard link, which fails rather than replace a file, or, on a file system without hard links, by a rename once the name is free. A failure to delete the old name after a link is not an error; see moveNew.
 func claim(src, dir, name string) (string, error) {
 	for n := 1; ; n++ {
@@ -313,7 +336,7 @@ func claim(src, dir, name string) (string, error) {
 			return dst, nil
 		case errors.Is(err, fs.ErrExist):
 			continue
-		case errors.Is(err, syscall.EXDEV):
+		case isCrossDevice(err):
 			return "", err
 		}
 		if _, err := os.Lstat(dst); err == nil {
@@ -398,7 +421,19 @@ func removeStale(dir string, cutoff time.Time) error {
 	return nil
 }
 
-// fileURL returns the file: URL of the absolute path p.
+// fileURL returns the file: URL of the absolute path p: file:///Users/… on macOS and Linux, file:///C:/Users/… for a Windows drive and file://server/share/… for a Windows UNC path.
 func fileURL(p string) string {
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(p)}).String()
+	vol := filepath.VolumeName(p)
+	return volumeFileURL(filepath.ToSlash(vol), filepath.ToSlash(p[len(vol):]))
+}
+
+// volumeFileURL is fileURL of a path split into its volume, "" outside Windows, "C:" for a drive or "//server/share" for a UNC share, and the rest, both with forward slashes.
+func volumeFileURL(vol, rest string) string {
+	u := url.URL{Scheme: "file", Path: rest}
+	if host, share, ok := strings.Cut(strings.TrimPrefix(vol, "//"), "/"); ok && strings.HasPrefix(vol, "//") {
+		u.Host, u.Path = host, "/"+share+rest
+	} else if vol != "" {
+		u.Path = "/" + vol + rest
+	}
+	return u.String()
 }

@@ -27,6 +27,11 @@ var testDisplays = []core.DisplayInfo{
 	{ID: "2", Frame: bounds(1440, -180, 1920, 1080), VisibleFrame: bounds(1440, -155, 1920, 1055), Scale: 1},
 }
 
+// macDesktop is a Mac with displays as its windows and panels report it: they can be placed, made transparent and kept out of captures.
+func macDesktop(displays []core.DisplayInfo) core.Environment {
+	return core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Displays: displays, CanPlaceWindows: true, CanMakeWindowsTransparent: true, CanExcludeFromCapture: true}
+}
+
 func bounds(x, y, w, h core.Points) core.Bounds {
 	return core.Bounds{Origin: core.Point{X: x, Y: y}, Size: core.Size{Width: w, Height: h}}
 }
@@ -65,7 +70,7 @@ func startRecUIWith(t *testing.T, s settings.Settings, wrap func(*recorderfake.R
 	}
 	deps := Deps{Recorder: rec, Media: mediafake.New(640, 480, 5*time.Second, 30), Output: outputfake.New(t.TempDir())}
 	opts = append([]nsgotest.Option{
-		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Displays: testDisplays}),
+		nsgotest.Environment(macDesktop(testDisplays)),
 		nsgotest.Storage(map[string]string{settings.Key: string(data)}),
 	}, opts...)
 	u.app = nsgotest.StartApp(t, func(app *core.Scope) {
@@ -742,7 +747,7 @@ func TestOverlayShots(t *testing.T) {
 	rec := &recorderfake.Recorder{}
 	opts := []nsgotest.Option{nsgotest.Storage(map[string]string{settings.Key: string(data)})}
 	if nsgotest.Target() == "" {
-		opts = append(opts, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Displays: testDisplays}))
+		opts = append(opts, nsgotest.Environment(macDesktop(testDisplays)))
 	}
 	var c *Controller
 	var ov *Overlay

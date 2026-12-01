@@ -13,7 +13,8 @@ func TestCaps(t *testing.T) {
 		t.Skip("Linux's answer depends on the session; see TestLinuxCaps")
 	}
 	want := map[string]Caps{
-		"darwin": {ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true, Input: true},
+		"darwin":  {ListWindows: true, ShowClicks: true, ExcludesSelf: true, VFR: true, Input: true},
+		"windows": {ListWindows: true, ShowClicks: true, ExcludesSelf: true, Input: true},
 	}[runtime.GOOS]
 	r := New()
 	if got := r.Caps(); got != want {
