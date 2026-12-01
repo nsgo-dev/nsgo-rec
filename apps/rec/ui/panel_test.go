@@ -191,7 +191,7 @@ func TestQuickPanelWithoutRecents(t *testing.T) {
 	if !panel.Exists("text:No recordings yet") || panel.Exists("id:panel-recent-0") {
 		t.Fatal("an empty list shows rows")
 	}
-	if !panel.Exists("text:~/Movies/Rec") {
+	if !panel.Exists("text:" + filepath.FromSlash("~/Movies/Rec")) {
 		t.Fatal("the footer does not show the default save folder")
 	}
 }
@@ -291,8 +291,8 @@ func TestSaveFolder(t *testing.T) {
 		t.Skip(err)
 	}
 	for dir, want := range map[string]string{
-		"":                                    "~/Movies/Rec",
-		filepath.Join(home, "Desktop", "Rec"): "~/Desktop/Rec",
+		"":                                    filepath.FromSlash("~/Movies/Rec"),
+		filepath.Join(home, "Desktop", "Rec"): filepath.FromSlash("~/Desktop/Rec"),
 		"/Volumes/Media/Rec":                  "/Volumes/Media/Rec",
 	} {
 		if got := saveFolder(dir); got != want {
