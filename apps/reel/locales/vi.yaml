@@ -411,8 +411,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "Bản dựng này được cập nhật qua kênh phân phối của nó, không phải qua ứng dụng này."
   updateStore: "{store} đã cài đặt ứng dụng này và quản lý các bản cập nhật của nó."
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "Ứng dụng gặp lỗi"
-  buildFailed: "Biên dịch thất bại"
-  copy: "Sao chép"
-  reload: "Tải lại"

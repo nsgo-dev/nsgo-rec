@@ -411,8 +411,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "บิลด์นี้อัปเดตผ่านช่องทางการจัดจำหน่าย ไม่ใช่ผ่านแอปนี้"
   updateStore: "{store} ติดตั้งแอปนี้และจัดการการอัปเดตให้"
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "แอปทำงานล้มเหลว"
-  buildFailed: "บิลด์ไม่สำเร็จ"
-  copy: "คัดลอก"
-  reload: "โหลดใหม่"

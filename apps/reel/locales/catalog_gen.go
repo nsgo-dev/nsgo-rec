@@ -3,8 +3,13 @@
 package locales
 
 import (
+	baselocales "github.com/nsgo-dev/nsgo/base/locales"
+	textviewlocales "github.com/nsgo-dev/nsgo/base/textview/locales"
 	"github.com/nsgo-dev/nsgo/core"
+	desktoplocales "github.com/nsgo-dev/nsgo/desktop/locales"
 	"github.com/nsgo-dev/nsgo/i18n"
+	mobilelocales "github.com/nsgo-dev/nsgo/mobile/locales"
+	updaterlocales "github.com/nsgo-dev/nsgo/updater/locales"
 	"strings"
 	"time"
 )
@@ -12,12 +17,3544 @@ import (
 // Source is the language the messages are written in.
 const Source = "en"
 
-// Catalog holds the messages' languages: en, the source, and those other packages supply.
-var Catalog = i18n.NewCatalog("en")
+// Catalog holds the messages' languages: en, the source, de, es, fr, id, it, ja, ko, pl, pt-BR, ru, th, tr, vi, zh-Hans, zh-Hant, and those other packages supply.
+var Catalog = i18n.NewCatalog("en", "de", "es", "fr", "id", "it", "ja", "ko", "pl", "pt-BR", "ru", "th", "tr", "vi", "zh-Hans", "zh-Hant")
 
 // The catalog's languages are the app's: those it shows.
 func init() {
 	i18n.SetApp(Catalog)
+}
+
+// The messages this package supplies to others.
+func init() {
+	baselocales.Supply("de", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Alles aufklappen",
+			"diffStage":                 "Vormerken",
+			"diffDiscardChanges":        "Änderungen verwerfen …",
+			"collapseMerge":             "Merge einklappen",
+			"expandMerge":               "Merge aufklappen",
+			"colorHue":                  "Farbton",
+			"colorAlpha":                "Deckkraft",
+			"colorSaturationBrightness": "Sättigung und Helligkeit",
+			"colorHex":                  "Hex-Farbe",
+			"colorEyeDropper":           "Farbe vom Bildschirm aufnehmen",
+			"colorFormat":               "Farbformat",
+			"colorCopy":                 "Farbe kopieren",
+			"colorRed":                  "Rot",
+			"colorGreen":                "Grün",
+			"colorBlue":                 "Blau",
+			"colorHueDegrees":           "Farbton in Grad",
+			"colorSaturationPercent":    "Sättigung in Prozent",
+			"colorBrightnessPercent":    "Helligkeit in Prozent",
+			"colorLightnessPercent":     "Luminanz in Prozent",
+			"colorOpacityPercent":       "Deckkraft in Prozent",
+			"calendarPrevious":          "Vorheriger Monat",
+			"calendarNext":              "Nächster Monat",
+			"listClear":                 "Leeren",
+			"listNothingFound":          "Nichts gefunden",
+			"listSearch":                "Suchen",
+			"commandSearch":             "Befehle suchen",
+			"commandSearchPlaceholder":  "Befehle suchen …",
+			"commandNoMatches":          "Keine passenden Befehle",
+			"commandLoading":            "Wird geladen …",
+			"commandList":               "Befehle",
+			"breadcrumbsMore":           "Mehr",
+			"emojiPicker":               "Emoji-Auswahl",
+			"emojiSearch":               "Emoji suchen",
+			"emojiSearchPlaceholder":    "Emoji suchen …",
+			"emojiNoMatches":            "Keine passenden Emoji",
+			"emojiCategories":           "Emoji-Kategorien",
+			"emojiSkinTone":             "Hautton",
+			"emojiSkinToneDefault":      "Standard-Hautton",
+			"emojiSkinToneLight":        "Heller Hautton",
+			"emojiSkinToneMediumLight":  "Mittelheller Hautton",
+			"emojiSkinToneMedium":       "Mittlerer Hautton",
+			"emojiSkinToneMediumDark":   "Mitteldunkler Hautton",
+			"emojiSkinToneDark":         "Dunkler Hautton",
+			"emojiCategoryRecent":       "Zuletzt verwendet",
+			"emojiCategorySmileys":      "Smileys & Emotionen",
+			"emojiCategoryPeople":       "Personen & Körper",
+			"emojiCategoryAnimals":      "Tiere & Natur",
+			"emojiCategoryFood":         "Essen & Trinken",
+			"emojiCategoryTravel":       "Reisen & Orte",
+			"emojiCategoryActivities":   "Aktivitäten",
+			"emojiCategoryObjects":      "Objekte",
+			"emojiCategorySymbols":      "Symbole",
+			"emojiCategoryFlags":        "Flaggen",
+		},
+		SortBy: func(column string) string {
+			return "Nach " + column + " sortieren"
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("de", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("de", float64(n)))
+				b.WriteString(" unveränderte Zeile")
+			default:
+				b.WriteString(i18n.FormatNumber("de", float64(n)))
+				b.WriteString(" unveränderte Zeilen")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("de"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("de"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("de"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("de", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("de", float64(nodes)))
+				b.WriteString(" Knoten")
+			default:
+				b.WriteString(i18n.FormatNumber("de", float64(nodes)))
+				b.WriteString(" Knoten")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("de", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("de", float64(edges)))
+				b.WriteString(" Kante")
+			default:
+				b.WriteString(i18n.FormatNumber("de", float64(edges)))
+				b.WriteString(" Kanten")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("es", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Expandir todo",
+			"diffStage":                 "Preparar",
+			"diffDiscardChanges":        "Descartar cambios…",
+			"collapseMerge":             "Contraer fusión",
+			"expandMerge":               "Expandir fusión",
+			"colorHue":                  "Tono",
+			"colorAlpha":                "Opacidad",
+			"colorSaturationBrightness": "Saturación y brillo",
+			"colorHex":                  "Color hexadecimal",
+			"colorEyeDropper":           "Tomar un color de la pantalla",
+			"colorFormat":               "Formato de color",
+			"colorCopy":                 "Copiar color",
+			"colorRed":                  "Rojo",
+			"colorGreen":                "Verde",
+			"colorBlue":                 "Azul",
+			"colorHueDegrees":           "Grados de tono",
+			"colorSaturationPercent":    "Porcentaje de saturación",
+			"colorBrightnessPercent":    "Porcentaje de brillo",
+			"colorLightnessPercent":     "Porcentaje de luminosidad",
+			"colorOpacityPercent":       "Porcentaje de opacidad",
+			"calendarPrevious":          "Mes anterior",
+			"calendarNext":              "Mes siguiente",
+			"listClear":                 "Borrar",
+			"listNothingFound":          "No se ha encontrado nada",
+			"listSearch":                "Buscar",
+			"commandSearch":             "Buscar comandos",
+			"commandSearchPlaceholder":  "Buscar comandos…",
+			"commandNoMatches":          "No hay comandos que coincidan",
+			"commandLoading":            "Cargando…",
+			"commandList":               "Comandos",
+			"breadcrumbsMore":           "Más",
+			"emojiPicker":               "Selector de emojis",
+			"emojiSearch":               "Buscar emojis",
+			"emojiSearchPlaceholder":    "Buscar emojis…",
+			"emojiNoMatches":            "No hay emojis que coincidan",
+			"emojiCategories":           "Categorías de emojis",
+			"emojiSkinTone":             "Tono de piel",
+			"emojiSkinToneDefault":      "Tono de piel predeterminado",
+			"emojiSkinToneLight":        "Tono de piel claro",
+			"emojiSkinToneMediumLight":  "Tono de piel medio claro",
+			"emojiSkinToneMedium":       "Tono de piel medio",
+			"emojiSkinToneMediumDark":   "Tono de piel medio oscuro",
+			"emojiSkinToneDark":         "Tono de piel oscuro",
+			"emojiCategoryRecent":       "Usados recientemente",
+			"emojiCategorySmileys":      "Emoticonos y emociones",
+			"emojiCategoryPeople":       "Personas y cuerpo",
+			"emojiCategoryAnimals":      "Animales y naturaleza",
+			"emojiCategoryFood":         "Comida y bebida",
+			"emojiCategoryTravel":       "Viajes y lugares",
+			"emojiCategoryActivities":   "Actividades",
+			"emojiCategoryObjects":      "Objetos",
+			"emojiCategorySymbols":      "Símbolos",
+			"emojiCategoryFlags":        "Banderas",
+		},
+		SortBy: func(column string) string {
+			return "Ordenar por " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("es", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("es", float64(n)))
+				b.WriteString(" línea sin cambios")
+			default:
+				b.WriteString(i18n.FormatNumber("es", float64(n)))
+				b.WriteString(" líneas sin cambios")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("es"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("es"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("es"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("es", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("es", float64(nodes)))
+				b.WriteString(" nodo")
+			default:
+				b.WriteString(i18n.FormatNumber("es", float64(nodes)))
+				b.WriteString(" nodos")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("es", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("es", float64(edges)))
+				b.WriteString(" arista")
+			default:
+				b.WriteString(i18n.FormatNumber("es", float64(edges)))
+				b.WriteString(" aristas")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("fr", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Tout développer",
+			"diffStage":                 "Indexer",
+			"diffDiscardChanges":        "Abandonner les modifications…",
+			"collapseMerge":             "Réduire la fusion",
+			"expandMerge":               "Développer la fusion",
+			"colorHue":                  "Teinte",
+			"colorAlpha":                "Opacité",
+			"colorSaturationBrightness": "Saturation et luminosité",
+			"colorHex":                  "Couleur hexadécimale",
+			"colorEyeDropper":           "Prélever une couleur à l’écran",
+			"colorFormat":               "Format de couleur",
+			"colorCopy":                 "Copier la couleur",
+			"colorRed":                  "Rouge",
+			"colorGreen":                "Vert",
+			"colorBlue":                 "Bleu",
+			"colorHueDegrees":           "Degrés de teinte",
+			"colorSaturationPercent":    "Pourcentage de saturation",
+			"colorBrightnessPercent":    "Pourcentage de luminosité",
+			"colorLightnessPercent":     "Pourcentage de clarté",
+			"colorOpacityPercent":       "Pourcentage d’opacité",
+			"calendarPrevious":          "Mois précédent",
+			"calendarNext":              "Mois suivant",
+			"listClear":                 "Effacer",
+			"listNothingFound":          "Aucun résultat",
+			"listSearch":                "Rechercher",
+			"commandSearch":             "Rechercher des commandes",
+			"commandSearchPlaceholder":  "Rechercher des commandes…",
+			"commandNoMatches":          "Aucune commande correspondante",
+			"commandLoading":            "Chargement…",
+			"commandList":               "Commandes",
+			"breadcrumbsMore":           "Plus",
+			"emojiPicker":               "Sélecteur d’emoji",
+			"emojiSearch":               "Rechercher un emoji",
+			"emojiSearchPlaceholder":    "Rechercher un emoji…",
+			"emojiNoMatches":            "Aucun emoji correspondant",
+			"emojiCategories":           "Catégories d’emoji",
+			"emojiSkinTone":             "Teint",
+			"emojiSkinToneDefault":      "Teint par défaut",
+			"emojiSkinToneLight":        "Teint clair",
+			"emojiSkinToneMediumLight":  "Teint moyennement clair",
+			"emojiSkinToneMedium":       "Teint intermédiaire",
+			"emojiSkinToneMediumDark":   "Teint moyennement foncé",
+			"emojiSkinToneDark":         "Teint foncé",
+			"emojiCategoryRecent":       "Utilisés récemment",
+			"emojiCategorySmileys":      "Smileys et émotions",
+			"emojiCategoryPeople":       "Personnes et corps",
+			"emojiCategoryAnimals":      "Animaux et nature",
+			"emojiCategoryFood":         "Nourriture et boissons",
+			"emojiCategoryTravel":       "Voyages et lieux",
+			"emojiCategoryActivities":   "Activités",
+			"emojiCategoryObjects":      "Objets",
+			"emojiCategorySymbols":      "Symboles",
+			"emojiCategoryFlags":        "Drapeaux",
+		},
+		SortBy: func(column string) string {
+			return "Trier par " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("fr", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("fr", float64(n)))
+				b.WriteString(" ligne inchangée")
+			default:
+				b.WriteString(i18n.FormatNumber("fr", float64(n)))
+				b.WriteString(" lignes inchangées")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("fr"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("fr"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("fr"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("fr", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("fr", float64(nodes)))
+				b.WriteString(" nœud")
+			default:
+				b.WriteString(i18n.FormatNumber("fr", float64(nodes)))
+				b.WriteString(" nœuds")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("fr", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("fr", float64(edges)))
+				b.WriteString(" arête")
+			default:
+				b.WriteString(i18n.FormatNumber("fr", float64(edges)))
+				b.WriteString(" arêtes")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("id", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Bentangkan semua",
+			"diffStage":                 "Stage",
+			"diffDiscardChanges":        "Buang Perubahan…",
+			"collapseMerge":             "Ciutkan Merge",
+			"expandMerge":               "Bentangkan Merge",
+			"colorHue":                  "Rona",
+			"colorAlpha":                "Opasitas",
+			"colorSaturationBrightness": "Saturasi dan kecerahan",
+			"colorHex":                  "Warna hex",
+			"colorEyeDropper":           "Ambil warna dari layar",
+			"colorFormat":               "Format warna",
+			"colorCopy":                 "Salin warna",
+			"colorRed":                  "Merah",
+			"colorGreen":                "Hijau",
+			"colorBlue":                 "Biru",
+			"colorHueDegrees":           "Derajat rona",
+			"colorSaturationPercent":    "Persen saturasi",
+			"colorBrightnessPercent":    "Persen kecerahan",
+			"colorLightnessPercent":     "Persen terang",
+			"colorOpacityPercent":       "Persen opasitas",
+			"calendarPrevious":          "Bulan sebelumnya",
+			"calendarNext":              "Bulan berikutnya",
+			"listClear":                 "Hapus",
+			"listNothingFound":          "Tidak ditemukan apa pun",
+			"listSearch":                "Cari",
+			"commandSearch":             "Cari perintah",
+			"commandSearchPlaceholder":  "Cari perintah…",
+			"commandNoMatches":          "Tidak ada perintah yang cocok",
+			"commandLoading":            "Memuat…",
+			"commandList":               "Perintah",
+			"breadcrumbsMore":           "Lainnya",
+			"emojiPicker":               "Pemilih emoji",
+			"emojiSearch":               "Cari emoji",
+			"emojiSearchPlaceholder":    "Cari emoji…",
+			"emojiNoMatches":            "Tidak ada emoji yang cocok",
+			"emojiCategories":           "Kategori emoji",
+			"emojiSkinTone":             "Warna kulit",
+			"emojiSkinToneDefault":      "Warna kulit bawaan",
+			"emojiSkinToneLight":        "Warna kulit terang",
+			"emojiSkinToneMediumLight":  "Warna kulit sedang-terang",
+			"emojiSkinToneMedium":       "Warna kulit sedang",
+			"emojiSkinToneMediumDark":   "Warna kulit sedang-gelap",
+			"emojiSkinToneDark":         "Warna kulit gelap",
+			"emojiCategoryRecent":       "Terakhir digunakan",
+			"emojiCategorySmileys":      "Smiley & Emosi",
+			"emojiCategoryPeople":       "Orang & Tubuh",
+			"emojiCategoryAnimals":      "Hewan & Alam",
+			"emojiCategoryFood":         "Makanan & Minuman",
+			"emojiCategoryTravel":       "Perjalanan & Tempat",
+			"emojiCategoryActivities":   "Aktivitas",
+			"emojiCategoryObjects":      "Objek",
+			"emojiCategorySymbols":      "Simbol",
+			"emojiCategoryFlags":        "Bendera",
+		},
+		SortBy: func(column string) string {
+			return "Urutkan menurut " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("id", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(n)))
+				b.WriteString(" baris tidak berubah")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("id"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("id"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("id"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("id", float64(nodes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(nodes)))
+				b.WriteString(" simpul")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("id", float64(edges)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(edges)))
+				b.WriteString(" sisi")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("it", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Espandi tutto",
+			"diffStage":                 "Prepara",
+			"diffDiscardChanges":        "Scarta modifiche…",
+			"collapseMerge":             "Comprimi merge",
+			"expandMerge":               "Espandi merge",
+			"colorHue":                  "Tonalità",
+			"colorAlpha":                "Opacità",
+			"colorSaturationBrightness": "Saturazione e luminosità",
+			"colorHex":                  "Colore esadecimale",
+			"colorEyeDropper":           "Preleva un colore dallo schermo",
+			"colorFormat":               "Formato colore",
+			"colorCopy":                 "Copia colore",
+			"colorRed":                  "Rosso",
+			"colorGreen":                "Verde",
+			"colorBlue":                 "Blu",
+			"colorHueDegrees":           "Gradi di tonalità",
+			"colorSaturationPercent":    "Percentuale di saturazione",
+			"colorBrightnessPercent":    "Percentuale di luminosità",
+			"colorLightnessPercent":     "Percentuale di chiarezza",
+			"colorOpacityPercent":       "Percentuale di opacità",
+			"calendarPrevious":          "Mese precedente",
+			"calendarNext":              "Mese successivo",
+			"listClear":                 "Cancella",
+			"listNothingFound":          "Nessun risultato",
+			"listSearch":                "Cerca",
+			"commandSearch":             "Cerca comandi",
+			"commandSearchPlaceholder":  "Cerca comandi…",
+			"commandNoMatches":          "Nessun comando corrispondente",
+			"commandLoading":            "Caricamento…",
+			"commandList":               "Comandi",
+			"breadcrumbsMore":           "Altro",
+			"emojiPicker":               "Selettore emoji",
+			"emojiSearch":               "Cerca emoji",
+			"emojiSearchPlaceholder":    "Cerca emoji…",
+			"emojiNoMatches":            "Nessuna emoji corrispondente",
+			"emojiCategories":           "Categorie di emoji",
+			"emojiSkinTone":             "Tonalità della pelle",
+			"emojiSkinToneDefault":      "Tonalità della pelle predefinita",
+			"emojiSkinToneLight":        "Tonalità della pelle chiara",
+			"emojiSkinToneMediumLight":  "Tonalità della pelle medio-chiara",
+			"emojiSkinToneMedium":       "Tonalità della pelle media",
+			"emojiSkinToneMediumDark":   "Tonalità della pelle medio-scura",
+			"emojiSkinToneDark":         "Tonalità della pelle scura",
+			"emojiCategoryRecent":       "Usate di recente",
+			"emojiCategorySmileys":      "Faccine ed emozioni",
+			"emojiCategoryPeople":       "Persone e corpo",
+			"emojiCategoryAnimals":      "Animali e natura",
+			"emojiCategoryFood":         "Cibo e bevande",
+			"emojiCategoryTravel":       "Viaggi e luoghi",
+			"emojiCategoryActivities":   "Attività",
+			"emojiCategoryObjects":      "Oggetti",
+			"emojiCategorySymbols":      "Simboli",
+			"emojiCategoryFlags":        "Bandiere",
+		},
+		SortBy: func(column string) string {
+			return "Ordina per " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("it", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(n)))
+				b.WriteString(" riga invariata")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(n)))
+				b.WriteString(" righe invariate")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("it"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("it"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("it"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("it", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(nodes)))
+				b.WriteString(" nodo")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(nodes)))
+				b.WriteString(" nodi")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("it", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(edges)))
+				b.WriteString(" arco")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(edges)))
+				b.WriteString(" archi")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("ja", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "すべて展開",
+			"diffStage":                 "ステージ",
+			"diffDiscardChanges":        "変更を破棄…",
+			"collapseMerge":             "マージを折りたたむ",
+			"expandMerge":               "マージを展開",
+			"colorHue":                  "色相",
+			"colorAlpha":                "不透明度",
+			"colorSaturationBrightness": "彩度と明度",
+			"colorHex":                  "16進カラー",
+			"colorEyeDropper":           "画面から色を取得",
+			"colorFormat":               "カラー形式",
+			"colorCopy":                 "カラーをコピー",
+			"colorRed":                  "赤",
+			"colorGreen":                "緑",
+			"colorBlue":                 "青",
+			"colorHueDegrees":           "色相の角度",
+			"colorSaturationPercent":    "彩度（%）",
+			"colorBrightnessPercent":    "明度（%）",
+			"colorLightnessPercent":     "輝度（%）",
+			"colorOpacityPercent":       "不透明度（%）",
+			"calendarPrevious":          "前の月",
+			"calendarNext":              "次の月",
+			"listClear":                 "消去",
+			"listNothingFound":          "見つかりません",
+			"listSearch":                "検索",
+			"commandSearch":             "コマンドを検索",
+			"commandSearchPlaceholder":  "コマンドを検索…",
+			"commandNoMatches":          "一致するコマンドはありません",
+			"commandLoading":            "読み込み中…",
+			"commandList":               "コマンド",
+			"breadcrumbsMore":           "その他",
+			"emojiPicker":               "絵文字ピッカー",
+			"emojiSearch":               "絵文字を検索",
+			"emojiSearchPlaceholder":    "絵文字を検索…",
+			"emojiNoMatches":            "一致する絵文字はありません",
+			"emojiCategories":           "絵文字のカテゴリ",
+			"emojiSkinTone":             "肌の色",
+			"emojiSkinToneDefault":      "デフォルトの肌の色",
+			"emojiSkinToneLight":        "明るい肌の色",
+			"emojiSkinToneMediumLight":  "やや明るい肌の色",
+			"emojiSkinToneMedium":       "中間の肌の色",
+			"emojiSkinToneMediumDark":   "やや濃い肌の色",
+			"emojiSkinToneDark":         "濃い肌の色",
+			"emojiCategoryRecent":       "よく使う項目",
+			"emojiCategorySmileys":      "スマイリーと感情",
+			"emojiCategoryPeople":       "人と体",
+			"emojiCategoryAnimals":      "動物と自然",
+			"emojiCategoryFood":         "食べ物と飲み物",
+			"emojiCategoryTravel":       "旅行と場所",
+			"emojiCategoryActivities":   "アクティビティ",
+			"emojiCategoryObjects":      "モノ",
+			"emojiCategorySymbols":      "記号",
+			"emojiCategoryFlags":        "旗",
+		},
+		SortBy: func(column string) string {
+			return column + "で並べ替え"
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("ja", float64(n)) {
+			default:
+				b.WriteString("変更のない ")
+				b.WriteString(i18n.FormatNumber("ja", float64(n)))
+				b.WriteString(" 行")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ja"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ja"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ja"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("ja", float64(nodes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ja", float64(nodes)))
+				b.WriteString(" 個のノード")
+			}
+			b.WriteString("、")
+			switch i18n.Cardinal("ja", float64(edges)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ja", float64(edges)))
+				b.WriteString(" 本のエッジ")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("ko", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "모두 펼치기",
+			"diffStage":                 "스테이지",
+			"diffDiscardChanges":        "변경 사항 버리기…",
+			"collapseMerge":             "병합 접기",
+			"expandMerge":               "병합 펼치기",
+			"colorHue":                  "색조",
+			"colorAlpha":                "불투명도",
+			"colorSaturationBrightness": "채도 및 밝기",
+			"colorHex":                  "16진수 색상",
+			"colorEyeDropper":           "화면에서 색상 선택",
+			"colorFormat":               "색상 형식",
+			"colorCopy":                 "색상 복사",
+			"colorRed":                  "빨강",
+			"colorGreen":                "초록",
+			"colorBlue":                 "파랑",
+			"colorHueDegrees":           "색조 각도",
+			"colorSaturationPercent":    "채도 백분율",
+			"colorBrightnessPercent":    "밝기 백분율",
+			"colorLightnessPercent":     "명도 백분율",
+			"colorOpacityPercent":       "불투명도 백분율",
+			"calendarPrevious":          "이전 달",
+			"calendarNext":              "다음 달",
+			"listClear":                 "지우기",
+			"listNothingFound":          "결과 없음",
+			"listSearch":                "검색",
+			"commandSearch":             "명령 검색",
+			"commandSearchPlaceholder":  "명령 검색…",
+			"commandNoMatches":          "일치하는 명령 없음",
+			"commandLoading":            "불러오는 중…",
+			"commandList":               "명령",
+			"breadcrumbsMore":           "더 보기",
+			"emojiPicker":               "이모지 선택기",
+			"emojiSearch":               "이모지 검색",
+			"emojiSearchPlaceholder":    "이모지 검색…",
+			"emojiNoMatches":            "일치하는 이모지 없음",
+			"emojiCategories":           "이모지 카테고리",
+			"emojiSkinTone":             "피부색",
+			"emojiSkinToneDefault":      "기본 피부색",
+			"emojiSkinToneLight":        "밝은 피부색",
+			"emojiSkinToneMediumLight":  "약간 밝은 피부색",
+			"emojiSkinToneMedium":       "중간 피부색",
+			"emojiSkinToneMediumDark":   "약간 어두운 피부색",
+			"emojiSkinToneDark":         "어두운 피부색",
+			"emojiCategoryRecent":       "최근 사용",
+			"emojiCategorySmileys":      "스마일리 및 감정",
+			"emojiCategoryPeople":       "사람 및 신체",
+			"emojiCategoryAnimals":      "동물 및 자연",
+			"emojiCategoryFood":         "음식 및 음료",
+			"emojiCategoryTravel":       "여행 및 장소",
+			"emojiCategoryActivities":   "활동",
+			"emojiCategoryObjects":      "사물",
+			"emojiCategorySymbols":      "기호",
+			"emojiCategoryFlags":        "깃발",
+		},
+		SortBy: func(column string) string {
+			return column + " 기준으로 정렬"
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("ko", float64(n)) {
+			default:
+				b.WriteString("변경되지 않은 줄 ")
+				b.WriteString(i18n.FormatNumber("ko", float64(n)))
+				b.WriteString("개")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ko"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("ko", float64(nodes)) {
+			default:
+				b.WriteString("노드 ")
+				b.WriteString(i18n.FormatNumber("ko", float64(nodes)))
+				b.WriteString("개")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("ko", float64(edges)) {
+			default:
+				b.WriteString("엣지 ")
+				b.WriteString(i18n.FormatNumber("ko", float64(edges)))
+				b.WriteString("개")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("pl", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Rozwiń wszystko",
+			"diffStage":                 "Dodaj do indeksu",
+			"diffDiscardChanges":        "Odrzuć zmiany…",
+			"collapseMerge":             "Zwiń scalenie",
+			"expandMerge":               "Rozwiń scalenie",
+			"colorHue":                  "Odcień",
+			"colorAlpha":                "Krycie",
+			"colorSaturationBrightness": "Nasycenie i jasność",
+			"colorHex":                  "Kolor szesnastkowy",
+			"colorEyeDropper":           "Pobierz kolor z ekranu",
+			"colorFormat":               "Format koloru",
+			"colorCopy":                 "Kopiuj kolor",
+			"colorRed":                  "Czerwony",
+			"colorGreen":                "Zielony",
+			"colorBlue":                 "Niebieski",
+			"colorHueDegrees":           "Odcień w stopniach",
+			"colorSaturationPercent":    "Nasycenie w procentach",
+			"colorBrightnessPercent":    "Jasność w procentach",
+			"colorLightnessPercent":     "Luminancja w procentach",
+			"colorOpacityPercent":       "Krycie w procentach",
+			"calendarPrevious":          "Poprzedni miesiąc",
+			"calendarNext":              "Następny miesiąc",
+			"listClear":                 "Wyczyść",
+			"listNothingFound":          "Nic nie znaleziono",
+			"listSearch":                "Szukaj",
+			"commandSearch":             "Szukaj poleceń",
+			"commandSearchPlaceholder":  "Szukaj poleceń…",
+			"commandNoMatches":          "Brak pasujących poleceń",
+			"commandLoading":            "Wczytywanie…",
+			"commandList":               "Polecenia",
+			"breadcrumbsMore":           "Więcej",
+			"emojiPicker":               "Wybór emoji",
+			"emojiSearch":               "Szukaj emoji",
+			"emojiSearchPlaceholder":    "Szukaj emoji…",
+			"emojiNoMatches":            "Brak pasujących emoji",
+			"emojiCategories":           "Kategorie emoji",
+			"emojiSkinTone":             "Odcień skóry",
+			"emojiSkinToneDefault":      "Domyślny odcień skóry",
+			"emojiSkinToneLight":        "Jasny odcień skóry",
+			"emojiSkinToneMediumLight":  "Średnio jasny odcień skóry",
+			"emojiSkinToneMedium":       "Średni odcień skóry",
+			"emojiSkinToneMediumDark":   "Średnio ciemny odcień skóry",
+			"emojiSkinToneDark":         "Ciemny odcień skóry",
+			"emojiCategoryRecent":       "Ostatnio używane",
+			"emojiCategorySmileys":      "Buźki i emocje",
+			"emojiCategoryPeople":       "Ludzie i ciało",
+			"emojiCategoryAnimals":      "Zwierzęta i przyroda",
+			"emojiCategoryFood":         "Jedzenie i napoje",
+			"emojiCategoryTravel":       "Podróże i miejsca",
+			"emojiCategoryActivities":   "Aktywności",
+			"emojiCategoryObjects":      "Przedmioty",
+			"emojiCategorySymbols":      "Symbole",
+			"emojiCategoryFlags":        "Flagi",
+		},
+		SortBy: func(column string) string {
+			return "Sortuj według: " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("pl", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(n)))
+				b.WriteString(" niezmieniony wiersz")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(n)))
+				b.WriteString(" niezmienione wiersze")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(n)))
+				b.WriteString(" niezmienionych wierszy")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(n)))
+				b.WriteString(" niezmienionego wiersza")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("pl"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("pl"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("pl"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("pl", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(nodes)))
+				b.WriteString(" węzeł")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(nodes)))
+				b.WriteString(" węzły")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(nodes)))
+				b.WriteString(" węzłów")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(nodes)))
+				b.WriteString(" węzła")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("pl", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(edges)))
+				b.WriteString(" krawędź")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(edges)))
+				b.WriteString(" krawędzie")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(edges)))
+				b.WriteString(" krawędzi")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(edges)))
+				b.WriteString(" krawędzi")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("pt-BR", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Expandir tudo",
+			"diffStage":                 "Preparar",
+			"diffDiscardChanges":        "Descartar alterações…",
+			"collapseMerge":             "Recolher mesclagem",
+			"expandMerge":               "Expandir mesclagem",
+			"colorHue":                  "Matiz",
+			"colorAlpha":                "Opacidade",
+			"colorSaturationBrightness": "Saturação e brilho",
+			"colorHex":                  "Cor hexadecimal",
+			"colorEyeDropper":           "Capturar uma cor da tela",
+			"colorFormat":               "Formato de cor",
+			"colorCopy":                 "Copiar cor",
+			"colorRed":                  "Vermelho",
+			"colorGreen":                "Verde",
+			"colorBlue":                 "Azul",
+			"colorHueDegrees":           "Graus de matiz",
+			"colorSaturationPercent":    "Porcentagem de saturação",
+			"colorBrightnessPercent":    "Porcentagem de brilho",
+			"colorLightnessPercent":     "Porcentagem de luminosidade",
+			"colorOpacityPercent":       "Porcentagem de opacidade",
+			"calendarPrevious":          "Mês anterior",
+			"calendarNext":              "Próximo mês",
+			"listClear":                 "Limpar",
+			"listNothingFound":          "Nada encontrado",
+			"listSearch":                "Buscar",
+			"commandSearch":             "Buscar comandos",
+			"commandSearchPlaceholder":  "Buscar comandos…",
+			"commandNoMatches":          "Nenhum comando correspondente",
+			"commandLoading":            "Carregando…",
+			"commandList":               "Comandos",
+			"breadcrumbsMore":           "Mais",
+			"emojiPicker":               "Seletor de emojis",
+			"emojiSearch":               "Buscar emojis",
+			"emojiSearchPlaceholder":    "Buscar emojis…",
+			"emojiNoMatches":            "Nenhum emoji correspondente",
+			"emojiCategories":           "Categorias de emojis",
+			"emojiSkinTone":             "Tom de pele",
+			"emojiSkinToneDefault":      "Tom de pele padrão",
+			"emojiSkinToneLight":        "Tom de pele claro",
+			"emojiSkinToneMediumLight":  "Tom de pele médio-claro",
+			"emojiSkinToneMedium":       "Tom de pele médio",
+			"emojiSkinToneMediumDark":   "Tom de pele médio-escuro",
+			"emojiSkinToneDark":         "Tom de pele escuro",
+			"emojiCategoryRecent":       "Usados recentemente",
+			"emojiCategorySmileys":      "Smileys e emoções",
+			"emojiCategoryPeople":       "Pessoas e corpo",
+			"emojiCategoryAnimals":      "Animais e natureza",
+			"emojiCategoryFood":         "Comidas e bebidas",
+			"emojiCategoryTravel":       "Viagens e lugares",
+			"emojiCategoryActivities":   "Atividades",
+			"emojiCategoryObjects":      "Objetos",
+			"emojiCategorySymbols":      "Símbolos",
+			"emojiCategoryFlags":        "Bandeiras",
+		},
+		SortBy: func(column string) string {
+			return "Ordenar por " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("pt-BR", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(n)))
+				b.WriteString(" linha inalterada")
+			default:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(n)))
+				b.WriteString(" linhas inalteradas")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("pt-BR"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("pt-BR"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("pt-BR"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("pt-BR", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(nodes)))
+				b.WriteString(" nó")
+			default:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(nodes)))
+				b.WriteString(" nós")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("pt-BR", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(edges)))
+				b.WriteString(" aresta")
+			default:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(edges)))
+				b.WriteString(" arestas")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("ru", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Развернуть всё",
+			"diffStage":                 "Индексировать",
+			"diffDiscardChanges":        "Отменить изменения…",
+			"collapseMerge":             "Свернуть слияние",
+			"expandMerge":               "Развернуть слияние",
+			"colorHue":                  "Тон",
+			"colorAlpha":                "Непрозрачность",
+			"colorSaturationBrightness": "Насыщенность и яркость",
+			"colorHex":                  "Шестнадцатеричный цвет",
+			"colorEyeDropper":           "Взять цвет с экрана",
+			"colorFormat":               "Формат цвета",
+			"colorCopy":                 "Скопировать цвет",
+			"colorRed":                  "Красный",
+			"colorGreen":                "Зелёный",
+			"colorBlue":                 "Синий",
+			"colorHueDegrees":           "Тон в градусах",
+			"colorSaturationPercent":    "Насыщенность в процентах",
+			"colorBrightnessPercent":    "Яркость в процентах",
+			"colorLightnessPercent":     "Светлота в процентах",
+			"colorOpacityPercent":       "Непрозрачность в процентах",
+			"calendarPrevious":          "Предыдущий месяц",
+			"calendarNext":              "Следующий месяц",
+			"listClear":                 "Очистить",
+			"listNothingFound":          "Ничего не найдено",
+			"listSearch":                "Поиск",
+			"commandSearch":             "Поиск команд",
+			"commandSearchPlaceholder":  "Поиск команд…",
+			"commandNoMatches":          "Нет подходящих команд",
+			"commandLoading":            "Загрузка…",
+			"commandList":               "Команды",
+			"breadcrumbsMore":           "Ещё",
+			"emojiPicker":               "Выбор эмодзи",
+			"emojiSearch":               "Поиск эмодзи",
+			"emojiSearchPlaceholder":    "Поиск эмодзи…",
+			"emojiNoMatches":            "Нет подходящих эмодзи",
+			"emojiCategories":           "Категории эмодзи",
+			"emojiSkinTone":             "Оттенок кожи",
+			"emojiSkinToneDefault":      "Оттенок кожи по умолчанию",
+			"emojiSkinToneLight":        "Светлый оттенок кожи",
+			"emojiSkinToneMediumLight":  "Умеренно светлый оттенок кожи",
+			"emojiSkinToneMedium":       "Средний оттенок кожи",
+			"emojiSkinToneMediumDark":   "Умеренно тёмный оттенок кожи",
+			"emojiSkinToneDark":         "Тёмный оттенок кожи",
+			"emojiCategoryRecent":       "Недавние",
+			"emojiCategorySmileys":      "Смайлики и эмоции",
+			"emojiCategoryPeople":       "Люди и тело",
+			"emojiCategoryAnimals":      "Животные и природа",
+			"emojiCategoryFood":         "Еда и напитки",
+			"emojiCategoryTravel":       "Путешествия и места",
+			"emojiCategoryActivities":   "Занятия",
+			"emojiCategoryObjects":      "Предметы",
+			"emojiCategorySymbols":      "Символы",
+			"emojiCategoryFlags":        "Флаги",
+		},
+		SortBy: func(column string) string {
+			return "Сортировать по столбцу " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("ru", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(n)))
+				b.WriteString(" неизменённая строка")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(n)))
+				b.WriteString(" неизменённые строки")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(n)))
+				b.WriteString(" неизменённых строк")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(n)))
+				b.WriteString(" неизменённой строки")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ru"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ru"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("ru"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("ru", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(nodes)))
+				b.WriteString(" узел")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(nodes)))
+				b.WriteString(" узла")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(nodes)))
+				b.WriteString(" узлов")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(nodes)))
+				b.WriteString(" узла")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("ru", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(edges)))
+				b.WriteString(" связь")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(edges)))
+				b.WriteString(" связи")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(edges)))
+				b.WriteString(" связей")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(edges)))
+				b.WriteString(" связи")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("th", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "ขยายทั้งหมด",
+			"diffStage":                 "Stage",
+			"diffDiscardChanges":        "ทิ้งการเปลี่ยนแปลง…",
+			"collapseMerge":             "ยุบ Merge",
+			"expandMerge":               "ขยาย Merge",
+			"colorHue":                  "เฉดสี",
+			"colorAlpha":                "ความทึบ",
+			"colorSaturationBrightness": "ความอิ่มตัวและความสว่าง",
+			"colorHex":                  "รหัสสี Hex",
+			"colorEyeDropper":           "เลือกสีจากหน้าจอ",
+			"colorFormat":               "รูปแบบสี",
+			"colorCopy":                 "คัดลอกสี",
+			"colorRed":                  "แดง",
+			"colorGreen":                "เขียว",
+			"colorBlue":                 "น้ำเงิน",
+			"colorHueDegrees":           "องศาเฉดสี",
+			"colorSaturationPercent":    "เปอร์เซ็นต์ความอิ่มตัว",
+			"colorBrightnessPercent":    "เปอร์เซ็นต์ความสว่าง",
+			"colorLightnessPercent":     "เปอร์เซ็นต์ความอ่อนเข้ม",
+			"colorOpacityPercent":       "เปอร์เซ็นต์ความทึบ",
+			"calendarPrevious":          "เดือนก่อนหน้า",
+			"calendarNext":              "เดือนถัดไป",
+			"listClear":                 "ล้าง",
+			"listNothingFound":          "ไม่พบรายการ",
+			"listSearch":                "ค้นหา",
+			"commandSearch":             "ค้นหาคำสั่ง",
+			"commandSearchPlaceholder":  "ค้นหาคำสั่ง…",
+			"commandNoMatches":          "ไม่มีคำสั่งที่ตรงกัน",
+			"commandLoading":            "กำลังโหลด…",
+			"commandList":               "คำสั่ง",
+			"breadcrumbsMore":           "เพิ่มเติม",
+			"emojiPicker":               "ตัวเลือกอีโมจิ",
+			"emojiSearch":               "ค้นหาอีโมจิ",
+			"emojiSearchPlaceholder":    "ค้นหาอีโมจิ…",
+			"emojiNoMatches":            "ไม่มีอีโมจิที่ตรงกัน",
+			"emojiCategories":           "หมวดหมู่อีโมจิ",
+			"emojiSkinTone":             "สีผิว",
+			"emojiSkinToneDefault":      "สีผิวเริ่มต้น",
+			"emojiSkinToneLight":        "สีผิวอ่อน",
+			"emojiSkinToneMediumLight":  "สีผิวค่อนข้างอ่อน",
+			"emojiSkinToneMedium":       "สีผิวปานกลาง",
+			"emojiSkinToneMediumDark":   "สีผิวค่อนข้างเข้ม",
+			"emojiSkinToneDark":         "สีผิวเข้ม",
+			"emojiCategoryRecent":       "ใช้ล่าสุด",
+			"emojiCategorySmileys":      "หน้ายิ้มและอารมณ์",
+			"emojiCategoryPeople":       "ผู้คนและร่างกาย",
+			"emojiCategoryAnimals":      "สัตว์และธรรมชาติ",
+			"emojiCategoryFood":         "อาหารและเครื่องดื่ม",
+			"emojiCategoryTravel":       "การเดินทางและสถานที่",
+			"emojiCategoryActivities":   "กิจกรรม",
+			"emojiCategoryObjects":      "วัตถุ",
+			"emojiCategorySymbols":      "สัญลักษณ์",
+			"emojiCategoryFlags":        "ธง",
+		},
+		SortBy: func(column string) string {
+			return "เรียงตาม " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("th", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(n)))
+				b.WriteString(" บรรทัดที่ไม่เปลี่ยนแปลง")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("th"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("th"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("th"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("th", float64(nodes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(nodes)))
+				b.WriteString(" โหนด")
+			}
+			b.WriteString(" ")
+			switch i18n.Cardinal("th", float64(edges)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(edges)))
+				b.WriteString(" เส้นเชื่อม")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("tr", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Tümünü genişlet",
+			"diffStage":                 "Hazırla",
+			"diffDiscardChanges":        "Değişiklikleri At…",
+			"collapseMerge":             "Birleştirmeyi Daralt",
+			"expandMerge":               "Birleştirmeyi Genişlet",
+			"colorHue":                  "Ton",
+			"colorAlpha":                "Opaklık",
+			"colorSaturationBrightness": "Doygunluk ve parlaklık",
+			"colorHex":                  "Onaltılık renk",
+			"colorEyeDropper":           "Ekrandan renk seç",
+			"colorFormat":               "Renk biçimi",
+			"colorCopy":                 "Rengi kopyala",
+			"colorRed":                  "Kırmızı",
+			"colorGreen":                "Yeşil",
+			"colorBlue":                 "Mavi",
+			"colorHueDegrees":           "Ton derecesi",
+			"colorSaturationPercent":    "Doygunluk yüzdesi",
+			"colorBrightnessPercent":    "Parlaklık yüzdesi",
+			"colorLightnessPercent":     "Açıklık yüzdesi",
+			"colorOpacityPercent":       "Opaklık yüzdesi",
+			"calendarPrevious":          "Önceki ay",
+			"calendarNext":              "Sonraki ay",
+			"listClear":                 "Temizle",
+			"listNothingFound":          "Hiçbir şey bulunamadı",
+			"listSearch":                "Ara",
+			"commandSearch":             "Komut ara",
+			"commandSearchPlaceholder":  "Komut ara…",
+			"commandNoMatches":          "Eşleşen komut yok",
+			"commandLoading":            "Yükleniyor…",
+			"commandList":               "Komutlar",
+			"breadcrumbsMore":           "Diğer",
+			"emojiPicker":               "Emoji seçici",
+			"emojiSearch":               "Emoji ara",
+			"emojiSearchPlaceholder":    "Emoji ara…",
+			"emojiNoMatches":            "Eşleşen emoji yok",
+			"emojiCategories":           "Emoji kategorileri",
+			"emojiSkinTone":             "Ten rengi",
+			"emojiSkinToneDefault":      "Varsayılan ten rengi",
+			"emojiSkinToneLight":        "Açık ten rengi",
+			"emojiSkinToneMediumLight":  "Orta açık ten rengi",
+			"emojiSkinToneMedium":       "Orta ten rengi",
+			"emojiSkinToneMediumDark":   "Orta koyu ten rengi",
+			"emojiSkinToneDark":         "Koyu ten rengi",
+			"emojiCategoryRecent":       "Son kullanılanlar",
+			"emojiCategorySmileys":      "İfadeler ve Duygular",
+			"emojiCategoryPeople":       "İnsanlar ve Vücut",
+			"emojiCategoryAnimals":      "Hayvanlar ve Doğa",
+			"emojiCategoryFood":         "Yiyecek ve İçecek",
+			"emojiCategoryTravel":       "Seyahat ve Yerler",
+			"emojiCategoryActivities":   "Etkinlikler",
+			"emojiCategoryObjects":      "Nesneler",
+			"emojiCategorySymbols":      "Semboller",
+			"emojiCategoryFlags":        "Bayraklar",
+		},
+		SortBy: func(column string) string {
+			return column + " sütununa göre sırala"
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("tr", float64(n)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(n)))
+				b.WriteString(" değişmemiş satır")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(n)))
+				b.WriteString(" değişmemiş satır")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("tr"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("tr"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("tr"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("tr", float64(nodes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(nodes)))
+				b.WriteString(" düğüm")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(nodes)))
+				b.WriteString(" düğüm")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("tr", float64(edges)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(edges)))
+				b.WriteString(" kenar")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(edges)))
+				b.WriteString(" kenar")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("vi", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "Mở rộng tất cả",
+			"diffStage":                 "Stage",
+			"diffDiscardChanges":        "Hủy thay đổi…",
+			"collapseMerge":             "Thu gọn merge",
+			"expandMerge":               "Mở rộng merge",
+			"colorHue":                  "Sắc độ",
+			"colorAlpha":                "Độ mờ đục",
+			"colorSaturationBrightness": "Độ bão hòa và độ sáng",
+			"colorHex":                  "Mã màu hex",
+			"colorEyeDropper":           "Lấy màu từ màn hình",
+			"colorFormat":               "Định dạng màu",
+			"colorCopy":                 "Sao chép màu",
+			"colorRed":                  "Đỏ",
+			"colorGreen":                "Lục",
+			"colorBlue":                 "Lam",
+			"colorHueDegrees":           "Góc sắc độ",
+			"colorSaturationPercent":    "Phần trăm độ bão hòa",
+			"colorBrightnessPercent":    "Phần trăm độ sáng",
+			"colorLightnessPercent":     "Phần trăm độ đậm nhạt",
+			"colorOpacityPercent":       "Phần trăm độ mờ đục",
+			"calendarPrevious":          "Tháng trước",
+			"calendarNext":              "Tháng sau",
+			"listClear":                 "Xóa",
+			"listNothingFound":          "Không tìm thấy gì",
+			"listSearch":                "Tìm kiếm",
+			"commandSearch":             "Tìm lệnh",
+			"commandSearchPlaceholder":  "Tìm lệnh…",
+			"commandNoMatches":          "Không có lệnh phù hợp",
+			"commandLoading":            "Đang tải…",
+			"commandList":               "Lệnh",
+			"breadcrumbsMore":           "Thêm",
+			"emojiPicker":               "Bộ chọn emoji",
+			"emojiSearch":               "Tìm emoji",
+			"emojiSearchPlaceholder":    "Tìm emoji…",
+			"emojiNoMatches":            "Không có emoji phù hợp",
+			"emojiCategories":           "Danh mục emoji",
+			"emojiSkinTone":             "Tông da",
+			"emojiSkinToneDefault":      "Tông da mặc định",
+			"emojiSkinToneLight":        "Tông da sáng",
+			"emojiSkinToneMediumLight":  "Tông da sáng vừa",
+			"emojiSkinToneMedium":       "Tông da trung bình",
+			"emojiSkinToneMediumDark":   "Tông da tối vừa",
+			"emojiSkinToneDark":         "Tông da tối",
+			"emojiCategoryRecent":       "Dùng gần đây",
+			"emojiCategorySmileys":      "Mặt cười & Cảm xúc",
+			"emojiCategoryPeople":       "Con người & Cơ thể",
+			"emojiCategoryAnimals":      "Động vật & Thiên nhiên",
+			"emojiCategoryFood":         "Đồ ăn & Thức uống",
+			"emojiCategoryTravel":       "Du lịch & Địa điểm",
+			"emojiCategoryActivities":   "Hoạt động",
+			"emojiCategoryObjects":      "Đồ vật",
+			"emojiCategorySymbols":      "Biểu tượng",
+			"emojiCategoryFlags":        "Cờ",
+		},
+		SortBy: func(column string) string {
+			return "Sắp xếp theo " + column
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("vi", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(n)))
+				b.WriteString(" dòng không thay đổi")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("vi"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("vi"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("vi"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("vi", float64(nodes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(nodes)))
+				b.WriteString(" nút")
+			}
+			b.WriteString(", ")
+			switch i18n.Cardinal("vi", float64(edges)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(edges)))
+				b.WriteString(" cạnh")
+			}
+			return b.String()
+		},
+	})
+	baselocales.Supply("zh-Hant", baselocales.Translation{
+		Texts: map[string]string{
+			"diffExpandAll":             "全部展開",
+			"diffStage":                 "暫存",
+			"diffDiscardChanges":        "捨棄變更…",
+			"collapseMerge":             "收合合併",
+			"expandMerge":               "展開合併",
+			"colorHue":                  "色相",
+			"colorAlpha":                "不透明度",
+			"colorSaturationBrightness": "飽和度和亮度",
+			"colorHex":                  "十六進位顏色",
+			"colorEyeDropper":           "從螢幕挑選顏色",
+			"colorFormat":               "顏色格式",
+			"colorCopy":                 "複製顏色",
+			"colorRed":                  "紅色",
+			"colorGreen":                "綠色",
+			"colorBlue":                 "藍色",
+			"colorHueDegrees":           "色相角度",
+			"colorSaturationPercent":    "飽和度百分比",
+			"colorBrightnessPercent":    "亮度百分比",
+			"colorLightnessPercent":     "明度百分比",
+			"colorOpacityPercent":       "不透明度百分比",
+			"calendarPrevious":          "上個月",
+			"calendarNext":              "下個月",
+			"listClear":                 "清除",
+			"listNothingFound":          "找不到結果",
+			"listSearch":                "搜尋",
+			"commandSearch":             "搜尋指令",
+			"commandSearchPlaceholder":  "搜尋指令…",
+			"commandNoMatches":          "沒有符合的指令",
+			"commandLoading":            "正在載入…",
+			"commandList":               "指令",
+			"breadcrumbsMore":           "更多",
+			"emojiPicker":               "表情符號選擇器",
+			"emojiSearch":               "搜尋表情符號",
+			"emojiSearchPlaceholder":    "搜尋表情符號…",
+			"emojiNoMatches":            "沒有符合的表情符號",
+			"emojiCategories":           "表情符號類別",
+			"emojiSkinTone":             "膚色",
+			"emojiSkinToneDefault":      "預設膚色",
+			"emojiSkinToneLight":        "淺膚色",
+			"emojiSkinToneMediumLight":  "中淺膚色",
+			"emojiSkinToneMedium":       "中等膚色",
+			"emojiSkinToneMediumDark":   "中深膚色",
+			"emojiSkinToneDark":         "深膚色",
+			"emojiCategoryRecent":       "最近使用",
+			"emojiCategorySmileys":      "笑臉與情緒",
+			"emojiCategoryPeople":       "人物與身體",
+			"emojiCategoryAnimals":      "動物與大自然",
+			"emojiCategoryFood":         "食物與飲料",
+			"emojiCategoryTravel":       "旅遊與地點",
+			"emojiCategoryActivities":   "活動",
+			"emojiCategoryObjects":      "物品",
+			"emojiCategorySymbols":      "符號",
+			"emojiCategoryFlags":        "旗幟",
+		},
+		SortBy: func(column string) string {
+			return "依" + column + "排序"
+		},
+		DiffUnchangedLines: func(n int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hant", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(n)))
+				b.WriteString(" 行未變更")
+			}
+			return b.String()
+		},
+		CalendarMonth: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("zh-Hant"), d, i18n.DateOptions{Skeleton: "yMMMM"})
+		},
+		CalendarMonthName: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("zh-Hant"), d, i18n.DateOptions{Skeleton: "MMM"})
+		},
+		CalendarWeekday: func(hc string, d time.Time) string {
+			msgs := Messages{hc: hc}
+			return i18n.FormatDate(msgs.dated("zh-Hant"), d, i18n.DateOptions{Skeleton: "EEEEE"})
+		},
+		FlowLabel: func(nodes int, edges int) string {
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hant", float64(nodes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(nodes)))
+				b.WriteString(" 個節點")
+			}
+			b.WriteString("，")
+			switch i18n.Cardinal("zh-Hant", float64(edges)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(edges)))
+				b.WriteString(" 條邊")
+			}
+			return b.String()
+		},
+	})
+	textviewlocales.Supply("de", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Hinweis",
+			"alertTip":       "Tipp",
+			"alertImportant": "Wichtig",
+			"alertWarning":   "Warnung",
+			"alertCaution":   "Vorsicht",
+		},
+	})
+	textviewlocales.Supply("es", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Nota",
+			"alertTip":       "Consejo",
+			"alertImportant": "Importante",
+			"alertWarning":   "Advertencia",
+			"alertCaution":   "Precaución",
+		},
+	})
+	textviewlocales.Supply("fr", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Remarque",
+			"alertTip":       "Astuce",
+			"alertImportant": "Important",
+			"alertWarning":   "Avertissement",
+			"alertCaution":   "Attention",
+		},
+	})
+	textviewlocales.Supply("id", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Catatan",
+			"alertTip":       "Tips",
+			"alertImportant": "Penting",
+			"alertWarning":   "Peringatan",
+			"alertCaution":   "Hati-hati",
+		},
+	})
+	textviewlocales.Supply("it", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Nota",
+			"alertTip":       "Suggerimento",
+			"alertImportant": "Importante",
+			"alertWarning":   "Avviso",
+			"alertCaution":   "Attenzione",
+		},
+	})
+	textviewlocales.Supply("ja", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "メモ",
+			"alertTip":       "ヒント",
+			"alertImportant": "重要",
+			"alertWarning":   "警告",
+			"alertCaution":   "注意",
+		},
+	})
+	textviewlocales.Supply("ko", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "참고",
+			"alertTip":       "팁",
+			"alertImportant": "중요",
+			"alertWarning":   "경고",
+			"alertCaution":   "주의",
+		},
+	})
+	textviewlocales.Supply("pl", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Uwaga",
+			"alertTip":       "Wskazówka",
+			"alertImportant": "Ważne",
+			"alertWarning":   "Ostrzeżenie",
+			"alertCaution":   "Przestroga",
+		},
+	})
+	textviewlocales.Supply("pt-BR", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Nota",
+			"alertTip":       "Dica",
+			"alertImportant": "Importante",
+			"alertWarning":   "Aviso",
+			"alertCaution":   "Cuidado",
+		},
+	})
+	textviewlocales.Supply("ru", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Примечание",
+			"alertTip":       "Совет",
+			"alertImportant": "Важно",
+			"alertWarning":   "Предупреждение",
+			"alertCaution":   "Осторожно",
+		},
+	})
+	textviewlocales.Supply("th", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "หมายเหตุ",
+			"alertTip":       "เคล็ดลับ",
+			"alertImportant": "สำคัญ",
+			"alertWarning":   "คำเตือน",
+			"alertCaution":   "ข้อควรระวัง",
+		},
+	})
+	textviewlocales.Supply("tr", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Not",
+			"alertTip":       "İpucu",
+			"alertImportant": "Önemli",
+			"alertWarning":   "Uyarı",
+			"alertCaution":   "Dikkat",
+		},
+	})
+	textviewlocales.Supply("vi", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "Ghi chú",
+			"alertTip":       "Mẹo",
+			"alertImportant": "Quan trọng",
+			"alertWarning":   "Cảnh báo",
+			"alertCaution":   "Thận trọng",
+		},
+	})
+	textviewlocales.Supply("zh-Hant", textviewlocales.Translation{
+		Texts: map[string]string{
+			"alertNote":      "備註",
+			"alertTip":       "提示",
+			"alertImportant": "重要",
+			"alertWarning":   "警告",
+			"alertCaution":   "注意",
+		},
+	})
+	desktoplocales.Supply("de", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Bearbeiten",
+			"window":                         "Fenster",
+			"about":                          "Über",
+			"hide":                           "Ausblenden",
+			"hideOthers":                     "Andere ausblenden",
+			"showAll":                        "Alle einblenden",
+			"quit":                           "Beenden",
+			"undo":                           "Widerrufen",
+			"redo":                           "Wiederholen",
+			"cut":                            "Ausschneiden",
+			"copy":                           "Kopieren",
+			"paste":                          "Einsetzen",
+			"delete":                         "Löschen",
+			"selectAll":                      "Alles auswählen",
+			"minimize":                       "Im Dock ablegen",
+			"zoom":                           "Zoomen",
+			"toggleFullScreen":               "Vollbildmodus ein/aus",
+			"enterFullScreen":                "Vollbildmodus aktivieren",
+			"exitFullScreen":                 "Vollbildmodus beenden",
+			"close":                          "Schließen",
+			"cancel":                         "Abbrechen",
+			"scanCode":                       "Code scannen",
+			"takePhoto":                      "Foto aufnehmen",
+			"guideDragHint":                  "Ziehen",
+			"permissionAccessibility":        "Bedienungshilfen",
+			"permissionDeviceControl":        "Gerätesteuerung und Datenzugriff",
+			"permissionScreenRecording":      "Bildschirmaufnahme",
+			"permissionScreenAudioRecording": "Bildschirm- & Systemaudioaufnahme",
+			"permissionInputMonitoring":      "Eingabeüberwachung",
+			"permissionFullDiskAccess":       "Festplattenvollzugriff",
+			"permissionAppManagement":        "App-Verwaltung",
+			"permissionDeveloperTools":       "Entwicklertools",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Medien & Apple Music",
+			"authSessionDone":                "Du kannst diese Seite schließen und zur App zurückkehren.",
+			"pasteAndMatchStyle":             "Einsetzen und Stil anpassen",
+			"startSpeaking":                  "Sprachausgabe starten",
+			"stopSpeaking":                   "Sprachausgabe stoppen",
+			"bringAllToFront":                "Alle nach vorne bringen",
+			"checkForUpdates":                "Nach Updates suchen …",
+			"services":                       "Dienste",
+			"help":                           "Hilfe",
+			"roleLink":                       "Link",
+			"roleTab":                        "Tab",
+			"roleSearchBox":                  "Suchfeld",
+			"roleStatus":                     "Status",
+			"roleMenu":                       "Menü",
+			"roleMenuItem":                   "Menüeintrag",
+			"roleDialog":                     "Dialog",
+			"roleAlert":                      "Warnung",
+			"roleTable":                      "Tabelle",
+			"roleGrid":                       "Raster",
+			"roleRow":                        "Zeile",
+			"roleColumnHeader":               "Spaltenüberschrift",
+			"roleCell":                       "Zelle",
+			"roleSpinButton":                 "Drehfeld",
+			"roleListBox":                    "Listenfeld",
+			"roleOption":                     "Option",
+			"roleComboBox":                   "Kombinationsfeld",
+			"roleGroup":                      "Gruppe",
+			"roleRegion":                     "Bereich",
+			"roleNavigation":                 "Navigation",
+			"roleTree":                       "Baumstruktur",
+			"roleTreeItem":                   "Baumelement",
+			"roleToolbar":                    "Symbolleiste",
+			"statePartiallyChecked":          "teilweise markiert",
+			"stateExpanded":                  "aufgeklappt",
+			"stateCollapsed":                 "zugeklappt",
+			"statePressed":                   "gedrückt",
+			"stateBusy":                      "beschäftigt",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "Über " + app
+		},
+		HideApp: func(app string) string {
+			return app + " ausblenden"
+		},
+		QuitApp: func(app string) string {
+			return app + " beenden"
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Zieh " + app + " in die Liste oben, um " + permission + " zu erlauben."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "Überschrift Ebene " + level
+		},
+		StateLevel: func(level string) string {
+			return "Ebene " + level
+		},
+	})
+	desktoplocales.Supply("es", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Edición",
+			"window":                         "Ventana",
+			"about":                          "Acerca de",
+			"hide":                           "Ocultar",
+			"hideOthers":                     "Ocultar otros",
+			"showAll":                        "Mostrar todo",
+			"quit":                           "Salir",
+			"undo":                           "Deshacer",
+			"redo":                           "Rehacer",
+			"cut":                            "Cortar",
+			"copy":                           "Copiar",
+			"paste":                          "Pegar",
+			"delete":                         "Eliminar",
+			"selectAll":                      "Seleccionar todo",
+			"minimize":                       "Minimizar",
+			"zoom":                           "Zoom",
+			"toggleFullScreen":               "Activar/desactivar pantalla completa",
+			"enterFullScreen":                "Entrar en pantalla completa",
+			"exitFullScreen":                 "Salir de pantalla completa",
+			"close":                          "Cerrar",
+			"cancel":                         "Cancelar",
+			"scanCode":                       "Escanear código",
+			"takePhoto":                      "Hacer foto",
+			"guideDragHint":                  "Arrastrar",
+			"permissionAccessibility":        "Accesibilidad",
+			"permissionDeviceControl":        "Control de dispositivos y acceso a datos",
+			"permissionScreenRecording":      "Grabación de pantalla",
+			"permissionScreenAudioRecording": "Grabación de pantalla y audio del sistema",
+			"permissionInputMonitoring":      "Monitorización de entrada",
+			"permissionFullDiskAccess":       "Acceso total al disco",
+			"permissionAppManagement":        "Gestión de apps",
+			"permissionDeveloperTools":       "Herramientas de desarrollo",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Contenido multimedia y Apple Music",
+			"authSessionDone":                "Ya puedes cerrar esta página y volver a la app.",
+			"pasteAndMatchStyle":             "Pegar y adaptar estilo",
+			"startSpeaking":                  "Iniciar locución",
+			"stopSpeaking":                   "Detener locución",
+			"bringAllToFront":                "Traer todo al frente",
+			"checkForUpdates":                "Buscar actualizaciones…",
+			"services":                       "Servicios",
+			"help":                           "Ayuda",
+			"roleLink":                       "enlace",
+			"roleTab":                        "pestaña",
+			"roleSearchBox":                  "campo de búsqueda",
+			"roleStatus":                     "estado",
+			"roleMenu":                       "menú",
+			"roleMenuItem":                   "elemento de menú",
+			"roleDialog":                     "cuadro de diálogo",
+			"roleAlert":                      "alerta",
+			"roleTable":                      "tabla",
+			"roleGrid":                       "cuadrícula",
+			"roleRow":                        "fila",
+			"roleColumnHeader":               "encabezado de columna",
+			"roleCell":                       "celda",
+			"roleSpinButton":                 "selector numérico",
+			"roleListBox":                    "cuadro de lista",
+			"roleOption":                     "opción",
+			"roleComboBox":                   "cuadro combinado",
+			"roleGroup":                      "grupo",
+			"roleRegion":                     "región",
+			"roleNavigation":                 "navegación",
+			"roleTree":                       "árbol",
+			"roleTreeItem":                   "elemento de árbol",
+			"roleToolbar":                    "barra de herramientas",
+			"statePartiallyChecked":          "marcado parcialmente",
+			"stateExpanded":                  "expandido",
+			"stateCollapsed":                 "contraído",
+			"statePressed":                   "pulsado",
+			"stateBusy":                      "ocupado",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "Acerca de " + app
+		},
+		HideApp: func(app string) string {
+			return "Ocultar " + app
+		},
+		QuitApp: func(app string) string {
+			return "Salir de " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Arrastra " + app + " a la lista de arriba para permitir " + permission + "."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "encabezado de nivel " + level
+		},
+		StateLevel: func(level string) string {
+			return "nivel " + level
+		},
+	})
+	desktoplocales.Supply("fr", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Édition",
+			"window":                         "Fenêtre",
+			"about":                          "À propos",
+			"hide":                           "Masquer",
+			"hideOthers":                     "Masquer les autres",
+			"showAll":                        "Tout afficher",
+			"quit":                           "Quitter",
+			"undo":                           "Annuler",
+			"redo":                           "Rétablir",
+			"cut":                            "Couper",
+			"copy":                           "Copier",
+			"paste":                          "Coller",
+			"delete":                         "Supprimer",
+			"selectAll":                      "Tout sélectionner",
+			"minimize":                       "Placer dans le Dock",
+			"zoom":                           "Réduire/agrandir",
+			"toggleFullScreen":               "Activer/désactiver le mode plein écran",
+			"enterFullScreen":                "Passer en mode plein écran",
+			"exitFullScreen":                 "Quitter le mode plein écran",
+			"close":                          "Fermer",
+			"cancel":                         "Annuler",
+			"scanCode":                       "Scanner un code",
+			"takePhoto":                      "Prendre une photo",
+			"guideDragHint":                  "Glisser",
+			"permissionAccessibility":        "Accessibilité",
+			"permissionDeviceControl":        "Contrôle de l’appareil et accès aux données",
+			"permissionScreenRecording":      "Enregistrement de l’écran",
+			"permissionScreenAudioRecording": "Enregistrement de l’écran et de l’audio du système",
+			"permissionInputMonitoring":      "Surveillance de l’entrée",
+			"permissionFullDiskAccess":       "Accès complet au disque",
+			"permissionAppManagement":        "Gestion des apps",
+			"permissionDeveloperTools":       "Outils de développement",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Médias et Apple Music",
+			"authSessionDone":                "Vous pouvez fermer cette page et revenir à l’app.",
+			"pasteAndMatchStyle":             "Coller et adapter le style",
+			"startSpeaking":                  "Commencer la lecture",
+			"stopSpeaking":                   "Arrêter la lecture",
+			"bringAllToFront":                "Tout ramener au premier plan",
+			"checkForUpdates":                "Rechercher des mises à jour…",
+			"services":                       "Services",
+			"help":                           "Aide",
+			"roleLink":                       "lien",
+			"roleTab":                        "onglet",
+			"roleSearchBox":                  "champ de recherche",
+			"roleStatus":                     "état",
+			"roleMenu":                       "menu",
+			"roleMenuItem":                   "élément de menu",
+			"roleDialog":                     "boîte de dialogue",
+			"roleAlert":                      "alerte",
+			"roleTable":                      "tableau",
+			"roleGrid":                       "grille",
+			"roleRow":                        "ligne",
+			"roleColumnHeader":               "en-tête de colonne",
+			"roleCell":                       "cellule",
+			"roleSpinButton":                 "compteur",
+			"roleListBox":                    "zone de liste",
+			"roleOption":                     "option",
+			"roleComboBox":                   "zone de liste déroulante",
+			"roleGroup":                      "groupe",
+			"roleRegion":                     "région",
+			"roleNavigation":                 "navigation",
+			"roleTree":                       "arborescence",
+			"roleTreeItem":                   "élément d’arborescence",
+			"roleToolbar":                    "barre d’outils",
+			"statePartiallyChecked":          "partiellement coché",
+			"stateExpanded":                  "développé",
+			"stateCollapsed":                 "réduit",
+			"statePressed":                   "enfoncé",
+			"stateBusy":                      "occupé",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "À propos de " + app
+		},
+		HideApp: func(app string) string {
+			return "Masquer " + app
+		},
+		QuitApp: func(app string) string {
+			return "Quitter " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Faites glisser " + app + " dans la liste ci-dessus pour autoriser " + permission + "."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "titre de niveau " + level
+		},
+		StateLevel: func(level string) string {
+			return "niveau " + level
+		},
+	})
+	desktoplocales.Supply("id", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Edit",
+			"window":                         "Jendela",
+			"about":                          "Tentang",
+			"hide":                           "Sembunyikan",
+			"hideOthers":                     "Sembunyikan Lainnya",
+			"showAll":                        "Tampilkan Semua",
+			"quit":                           "Keluar",
+			"undo":                           "Urungkan",
+			"redo":                           "Ulangi",
+			"cut":                            "Potong",
+			"copy":                           "Salin",
+			"paste":                          "Tempel",
+			"delete":                         "Hapus",
+			"selectAll":                      "Pilih Semua",
+			"minimize":                       "Minimalkan",
+			"zoom":                           "Perbesar",
+			"toggleFullScreen":               "Alihkan Layar Penuh",
+			"enterFullScreen":                "Masuk ke Layar Penuh",
+			"exitFullScreen":                 "Keluar dari Layar Penuh",
+			"close":                          "Tutup",
+			"cancel":                         "Batal",
+			"scanCode":                       "Pindai Kode",
+			"takePhoto":                      "Ambil Foto",
+			"guideDragHint":                  "Seret",
+			"permissionAccessibility":        "Aksesibilitas",
+			"permissionDeviceControl":        "Kontrol Perangkat dan Akses Data",
+			"permissionScreenRecording":      "Perekaman Layar",
+			"permissionScreenAudioRecording": "Perekaman Layar & Audio Sistem",
+			"permissionInputMonitoring":      "Pemantauan Input",
+			"permissionFullDiskAccess":       "Akses Disk Penuh",
+			"permissionAppManagement":        "Manajemen App",
+			"permissionDeveloperTools":       "Alat Pengembang",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Media & Apple Music",
+			"authSessionDone":                "Anda dapat menutup halaman ini dan kembali ke app.",
+			"pasteAndMatchStyle":             "Tempel dan Cocokkan Gaya",
+			"startSpeaking":                  "Mulai Berbicara",
+			"stopSpeaking":                   "Berhenti Berbicara",
+			"bringAllToFront":                "Bawa Semua ke Depan",
+			"checkForUpdates":                "Periksa Pembaruan…",
+			"services":                       "Layanan",
+			"help":                           "Bantuan",
+			"roleLink":                       "tautan",
+			"roleTab":                        "tab",
+			"roleSearchBox":                  "kotak pencarian",
+			"roleStatus":                     "status",
+			"roleMenu":                       "menu",
+			"roleMenuItem":                   "item menu",
+			"roleDialog":                     "dialog",
+			"roleAlert":                      "peringatan",
+			"roleTable":                      "tabel",
+			"roleGrid":                       "kisi",
+			"roleRow":                        "baris",
+			"roleColumnHeader":               "header kolom",
+			"roleCell":                       "sel",
+			"roleSpinButton":                 "tombol putar",
+			"roleListBox":                    "kotak daftar",
+			"roleOption":                     "opsi",
+			"roleComboBox":                   "kotak kombo",
+			"roleGroup":                      "grup",
+			"roleRegion":                     "wilayah",
+			"roleNavigation":                 "navigasi",
+			"roleTree":                       "pohon",
+			"roleTreeItem":                   "item pohon",
+			"roleToolbar":                    "bilah alat",
+			"statePartiallyChecked":          "dicentang sebagian",
+			"stateExpanded":                  "dibentangkan",
+			"stateCollapsed":                 "diciutkan",
+			"statePressed":                   "ditekan",
+			"stateBusy":                      "sibuk",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "Tentang " + app
+		},
+		HideApp: func(app string) string {
+			return "Sembunyikan " + app
+		},
+		QuitApp: func(app string) string {
+			return "Keluar dari " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Seret " + app + " ke daftar di atas untuk mengizinkan " + permission + "."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "judul tingkat " + level
+		},
+		StateLevel: func(level string) string {
+			return "tingkat " + level
+		},
+	})
+	desktoplocales.Supply("it", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Composizione",
+			"window":                         "Finestra",
+			"about":                          "Informazioni",
+			"hide":                           "Nascondi",
+			"hideOthers":                     "Nascondi altre",
+			"showAll":                        "Mostra tutte",
+			"quit":                           "Esci",
+			"undo":                           "Annulla",
+			"redo":                           "Ripeti",
+			"cut":                            "Taglia",
+			"copy":                           "Copia",
+			"paste":                          "Incolla",
+			"delete":                         "Elimina",
+			"selectAll":                      "Seleziona tutto",
+			"minimize":                       "Contrai",
+			"zoom":                           "Ridimensiona",
+			"toggleFullScreen":               "Attiva/disattiva modalità a tutto schermo",
+			"enterFullScreen":                "Attiva modalità a tutto schermo",
+			"exitFullScreen":                 "Esci dalla modalità a tutto schermo",
+			"close":                          "Chiudi",
+			"cancel":                         "Annulla",
+			"scanCode":                       "Scansiona codice",
+			"takePhoto":                      "Scatta foto",
+			"guideDragHint":                  "Trascina",
+			"permissionAccessibility":        "Accessibilità",
+			"permissionDeviceControl":        "Controllo del dispositivo e accesso ai dati",
+			"permissionScreenRecording":      "Registrazione schermo",
+			"permissionScreenAudioRecording": "Registrazione schermo e audio di sistema",
+			"permissionInputMonitoring":      "Monitoraggio input",
+			"permissionFullDiskAccess":       "Accesso completo al disco",
+			"permissionAppManagement":        "Gestione app",
+			"permissionDeveloperTools":       "Strumenti di sviluppo",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Media e Apple Music",
+			"authSessionDone":                "Puoi chiudere questa pagina e tornare all’app.",
+			"pasteAndMatchStyle":             "Incolla e adatta stile",
+			"startSpeaking":                  "Avvia lettura",
+			"stopSpeaking":                   "Interrompi lettura",
+			"bringAllToFront":                "Porta tutto in primo piano",
+			"checkForUpdates":                "Controlla aggiornamenti…",
+			"services":                       "Servizi",
+			"help":                           "Aiuto",
+			"roleLink":                       "link",
+			"roleTab":                        "scheda",
+			"roleSearchBox":                  "casella di ricerca",
+			"roleStatus":                     "stato",
+			"roleMenu":                       "menu",
+			"roleMenuItem":                   "voce di menu",
+			"roleDialog":                     "finestra di dialogo",
+			"roleAlert":                      "avviso",
+			"roleTable":                      "tabella",
+			"roleGrid":                       "griglia",
+			"roleRow":                        "riga",
+			"roleColumnHeader":               "intestazione di colonna",
+			"roleCell":                       "cella",
+			"roleSpinButton":                 "selettore numerico",
+			"roleListBox":                    "casella di riepilogo",
+			"roleOption":                     "opzione",
+			"roleComboBox":                   "casella combinata",
+			"roleGroup":                      "gruppo",
+			"roleRegion":                     "regione",
+			"roleNavigation":                 "navigazione",
+			"roleTree":                       "albero",
+			"roleTreeItem":                   "elemento dell’albero",
+			"roleToolbar":                    "barra degli strumenti",
+			"statePartiallyChecked":          "selezionato parzialmente",
+			"stateExpanded":                  "espanso",
+			"stateCollapsed":                 "compresso",
+			"statePressed":                   "premuto",
+			"stateBusy":                      "occupato",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "Informazioni su " + app
+		},
+		HideApp: func(app string) string {
+			return "Nascondi " + app
+		},
+		QuitApp: func(app string) string {
+			return "Esci da " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Trascina " + app + " nell’elenco qui sopra per consentire " + permission + "."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "intestazione di livello " + level
+		},
+		StateLevel: func(level string) string {
+			return "livello " + level
+		},
+	})
+	desktoplocales.Supply("ja", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "編集",
+			"window":                         "ウインドウ",
+			"about":                          "情報",
+			"hide":                           "非表示",
+			"hideOthers":                     "ほかを非表示",
+			"showAll":                        "すべてを表示",
+			"quit":                           "終了",
+			"undo":                           "取り消す",
+			"redo":                           "やり直す",
+			"cut":                            "カット",
+			"copy":                           "コピー",
+			"paste":                          "ペースト",
+			"delete":                         "削除",
+			"selectAll":                      "すべてを選択",
+			"minimize":                       "しまう",
+			"zoom":                           "拡大/縮小",
+			"toggleFullScreen":               "フルスクリーンの切り替え",
+			"enterFullScreen":                "フルスクリーンにする",
+			"exitFullScreen":                 "フルスクリーンを解除",
+			"close":                          "閉じる",
+			"cancel":                         "キャンセル",
+			"scanCode":                       "コードをスキャン",
+			"takePhoto":                      "写真を撮る",
+			"guideDragHint":                  "ドラッグ",
+			"permissionAccessibility":        "アクセシビリティ",
+			"permissionDeviceControl":        "デバイスの制御とデータへのアクセス",
+			"permissionScreenRecording":      "画面収録",
+			"permissionScreenAudioRecording": "画面収録とシステムオーディオ録音",
+			"permissionInputMonitoring":      "入力監視",
+			"permissionFullDiskAccess":       "フルディスクアクセス",
+			"permissionAppManagement":        "アプリケーションの管理",
+			"permissionDeveloperTools":       "デベロッパツール",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "メディアと Apple Music",
+			"authSessionDone":                "このページを閉じて、アプリに戻ってください。",
+			"pasteAndMatchStyle":             "ペーストしてスタイルを合わせる",
+			"startSpeaking":                  "読み上げを開始",
+			"stopSpeaking":                   "読み上げを停止",
+			"bringAllToFront":                "すべてを手前に移動",
+			"checkForUpdates":                "アップデートを確認…",
+			"services":                       "サービス",
+			"help":                           "ヘルプ",
+			"roleLink":                       "リンク",
+			"roleTab":                        "タブ",
+			"roleSearchBox":                  "検索ボックス",
+			"roleStatus":                     "ステータス",
+			"roleMenu":                       "メニュー",
+			"roleMenuItem":                   "メニュー項目",
+			"roleDialog":                     "ダイアログ",
+			"roleAlert":                      "警告",
+			"roleTable":                      "表",
+			"roleGrid":                       "グリッド",
+			"roleRow":                        "行",
+			"roleColumnHeader":               "列見出し",
+			"roleCell":                       "セル",
+			"roleSpinButton":                 "スピンボタン",
+			"roleListBox":                    "リストボックス",
+			"roleOption":                     "オプション",
+			"roleComboBox":                   "コンボボックス",
+			"roleGroup":                      "グループ",
+			"roleRegion":                     "領域",
+			"roleNavigation":                 "ナビゲーション",
+			"roleTree":                       "ツリー",
+			"roleTreeItem":                   "ツリー項目",
+			"roleToolbar":                    "ツールバー",
+			"statePartiallyChecked":          "一部チェック",
+			"stateExpanded":                  "展開",
+			"stateCollapsed":                 "折りたたみ",
+			"statePressed":                   "押下",
+			"stateBusy":                      "処理中",
+			"spokenSeparator":                "、",
+		},
+		AboutApp: func(app string) string {
+			return app + "について"
+		},
+		HideApp: func(app string) string {
+			return app + "を非表示"
+		},
+		QuitApp: func(app string) string {
+			return app + "を終了"
+		},
+		GuideDrag: func(app string, permission string) string {
+			return app + " を上のリストにドラッグして、「" + permission + "」を許可してください。"
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "見出しレベル " + level
+		},
+		StateLevel: func(level string) string {
+			return "レベル " + level
+		},
+	})
+	desktoplocales.Supply("ko", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "편집",
+			"window":                         "윈도우",
+			"about":                          "정보",
+			"hide":                           "가리기",
+			"hideOthers":                     "기타 가리기",
+			"showAll":                        "모두 보기",
+			"quit":                           "종료",
+			"undo":                           "실행 취소",
+			"redo":                           "실행 복귀",
+			"cut":                            "오려두기",
+			"copy":                           "복사하기",
+			"paste":                          "붙여넣기",
+			"delete":                         "삭제",
+			"selectAll":                      "전체 선택",
+			"minimize":                       "최소화",
+			"zoom":                           "확대/축소",
+			"toggleFullScreen":               "전체 화면 전환",
+			"enterFullScreen":                "전체 화면 시작",
+			"exitFullScreen":                 "전체 화면 종료",
+			"close":                          "닫기",
+			"cancel":                         "취소",
+			"scanCode":                       "코드 스캔",
+			"takePhoto":                      "사진 찍기",
+			"guideDragHint":                  "드래그",
+			"permissionAccessibility":        "손쉬운 사용",
+			"permissionDeviceControl":        "기기 제어 및 데이터 접근",
+			"permissionScreenRecording":      "화면 기록",
+			"permissionScreenAudioRecording": "화면 및 시스템 오디오 기록",
+			"permissionInputMonitoring":      "입력 모니터링",
+			"permissionFullDiskAccess":       "전체 디스크 접근 권한",
+			"permissionAppManagement":        "앱 관리",
+			"permissionDeveloperTools":       "개발자 도구",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "미디어 및 Apple Music",
+			"authSessionDone":                "이 페이지를 닫고 앱으로 돌아가도 됩니다.",
+			"pasteAndMatchStyle":             "붙여넣고 스타일 일치시키기",
+			"startSpeaking":                  "말하기 시작",
+			"stopSpeaking":                   "말하기 정지",
+			"bringAllToFront":                "모두 앞으로 가져오기",
+			"checkForUpdates":                "업데이트 확인…",
+			"services":                       "서비스",
+			"help":                           "도움말",
+			"roleLink":                       "링크",
+			"roleTab":                        "탭",
+			"roleSearchBox":                  "검색 상자",
+			"roleStatus":                     "상태",
+			"roleMenu":                       "메뉴",
+			"roleMenuItem":                   "메뉴 항목",
+			"roleDialog":                     "대화상자",
+			"roleAlert":                      "경고",
+			"roleTable":                      "표",
+			"roleGrid":                       "격자",
+			"roleRow":                        "행",
+			"roleColumnHeader":               "열 머리글",
+			"roleCell":                       "셀",
+			"roleSpinButton":                 "스핀 버튼",
+			"roleListBox":                    "목록 상자",
+			"roleOption":                     "옵션",
+			"roleComboBox":                   "콤보 상자",
+			"roleGroup":                      "그룹",
+			"roleRegion":                     "영역",
+			"roleNavigation":                 "탐색",
+			"roleTree":                       "트리",
+			"roleTreeItem":                   "트리 항목",
+			"roleToolbar":                    "도구 막대",
+			"statePartiallyChecked":          "부분 선택됨",
+			"stateExpanded":                  "펼쳐짐",
+			"stateCollapsed":                 "접힘",
+			"statePressed":                   "눌림",
+			"stateBusy":                      "사용 중",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return app + "에 관하여"
+		},
+		HideApp: func(app string) string {
+			return app + " 가리기"
+		},
+		QuitApp: func(app string) string {
+			return app + " 종료"
+		},
+		GuideDrag: func(app string, permission string) string {
+			return app + " 앱을 위 목록으로 드래그하여 “" + permission + "” 권한을 허용하세요."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "제목 수준 " + level
+		},
+		StateLevel: func(level string) string {
+			return "수준 " + level
+		},
+	})
+	desktoplocales.Supply("pl", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Edycja",
+			"window":                         "Okno",
+			"about":                          "Informacje",
+			"hide":                           "Ukryj",
+			"hideOthers":                     "Ukryj pozostałe",
+			"showAll":                        "Pokaż wszystkie",
+			"quit":                           "Zakończ",
+			"undo":                           "Cofnij",
+			"redo":                           "Powtórz",
+			"cut":                            "Wytnij",
+			"copy":                           "Kopiuj",
+			"paste":                          "Wklej",
+			"delete":                         "Usuń",
+			"selectAll":                      "Zaznacz wszystko",
+			"minimize":                       "Minimalizuj",
+			"zoom":                           "Powiększ",
+			"toggleFullScreen":               "Przełącz pełny ekran",
+			"enterFullScreen":                "Włącz pełny ekran",
+			"exitFullScreen":                 "Wyłącz pełny ekran",
+			"close":                          "Zamknij",
+			"cancel":                         "Anuluj",
+			"scanCode":                       "Skanuj kod",
+			"takePhoto":                      "Zrób zdjęcie",
+			"guideDragHint":                  "Przeciągnij",
+			"permissionAccessibility":        "Dostępność",
+			"permissionDeviceControl":        "Sterowanie urządzeniem i dostęp do danych",
+			"permissionScreenRecording":      "Nagrywanie ekranu",
+			"permissionScreenAudioRecording": "Nagrywanie ekranu i dźwięku systemowego",
+			"permissionInputMonitoring":      "Monitorowanie wprowadzania",
+			"permissionFullDiskAccess":       "Pełny dostęp do dysku",
+			"permissionAppManagement":        "Zarządzanie aplikacjami",
+			"permissionDeveloperTools":       "Narzędzia deweloperskie",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Multimedia i Apple Music",
+			"authSessionDone":                "Możesz zamknąć tę stronę i wrócić do aplikacji.",
+			"pasteAndMatchStyle":             "Wklej i dopasuj styl",
+			"startSpeaking":                  "Zacznij mówić",
+			"stopSpeaking":                   "Przestań mówić",
+			"bringAllToFront":                "Przenieś wszystko na wierzch",
+			"checkForUpdates":                "Sprawdź uaktualnienia…",
+			"services":                       "Usługi",
+			"help":                           "Pomoc",
+			"roleLink":                       "łącze",
+			"roleTab":                        "karta",
+			"roleSearchBox":                  "pole wyszukiwania",
+			"roleStatus":                     "stan",
+			"roleMenu":                       "menu",
+			"roleMenuItem":                   "element menu",
+			"roleDialog":                     "okno dialogowe",
+			"roleAlert":                      "alert",
+			"roleTable":                      "tabela",
+			"roleGrid":                       "siatka",
+			"roleRow":                        "wiersz",
+			"roleColumnHeader":               "nagłówek kolumny",
+			"roleCell":                       "komórka",
+			"roleSpinButton":                 "pole liczbowe",
+			"roleListBox":                    "pole listy",
+			"roleOption":                     "opcja",
+			"roleComboBox":                   "pole kombi",
+			"roleGroup":                      "grupa",
+			"roleRegion":                     "region",
+			"roleNavigation":                 "nawigacja",
+			"roleTree":                       "drzewo",
+			"roleTreeItem":                   "element drzewa",
+			"roleToolbar":                    "pasek narzędzi",
+			"statePartiallyChecked":          "częściowo zaznaczone",
+			"stateExpanded":                  "rozwinięte",
+			"stateCollapsed":                 "zwinięte",
+			"statePressed":                   "wciśnięte",
+			"stateBusy":                      "zajęte",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return app + " – informacje"
+		},
+		HideApp: func(app string) string {
+			return "Ukryj " + app
+		},
+		QuitApp: func(app string) string {
+			return "Zakończ " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Przeciągnij " + app + " na listę powyżej, by zezwolić na: " + permission + "."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "nagłówek poziomu " + level
+		},
+		StateLevel: func(level string) string {
+			return "poziom " + level
+		},
+	})
+	desktoplocales.Supply("pt-BR", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Editar",
+			"window":                         "Janela",
+			"about":                          "Sobre",
+			"hide":                           "Ocultar",
+			"hideOthers":                     "Ocultar Outros",
+			"showAll":                        "Mostrar Tudo",
+			"quit":                           "Encerrar",
+			"undo":                           "Desfazer",
+			"redo":                           "Refazer",
+			"cut":                            "Recortar",
+			"copy":                           "Copiar",
+			"paste":                          "Colar",
+			"delete":                         "Apagar",
+			"selectAll":                      "Selecionar Tudo",
+			"minimize":                       "Minimizar",
+			"zoom":                           "Zoom",
+			"toggleFullScreen":               "Ativar/Desativar Tela Cheia",
+			"enterFullScreen":                "Entrar em Tela Cheia",
+			"exitFullScreen":                 "Sair da Tela Cheia",
+			"close":                          "Fechar",
+			"cancel":                         "Cancelar",
+			"scanCode":                       "Escanear Código",
+			"takePhoto":                      "Tirar Foto",
+			"guideDragHint":                  "Arrastar",
+			"permissionAccessibility":        "Acessibilidade",
+			"permissionDeviceControl":        "Controle de Dispositivo e Acesso a Dados",
+			"permissionScreenRecording":      "Gravação de Tela",
+			"permissionScreenAudioRecording": "Gravação de Tela e Áudio do Sistema",
+			"permissionInputMonitoring":      "Monitoramento de Entrada",
+			"permissionFullDiskAccess":       "Acesso Total ao Disco",
+			"permissionAppManagement":        "Gerenciamento de Apps",
+			"permissionDeveloperTools":       "Ferramentas de Desenvolvedor",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Mídia e Apple Music",
+			"authSessionDone":                "Você pode fechar esta página e voltar ao app.",
+			"pasteAndMatchStyle":             "Colar e Manter Estilo",
+			"startSpeaking":                  "Iniciar Fala",
+			"stopSpeaking":                   "Parar Fala",
+			"bringAllToFront":                "Trazer Tudo para a Frente",
+			"checkForUpdates":                "Buscar Atualizações…",
+			"services":                       "Serviços",
+			"help":                           "Ajuda",
+			"roleLink":                       "link",
+			"roleTab":                        "aba",
+			"roleSearchBox":                  "campo de busca",
+			"roleStatus":                     "status",
+			"roleMenu":                       "menu",
+			"roleMenuItem":                   "item de menu",
+			"roleDialog":                     "diálogo",
+			"roleAlert":                      "alerta",
+			"roleTable":                      "tabela",
+			"roleGrid":                       "grade",
+			"roleRow":                        "linha",
+			"roleColumnHeader":               "cabeçalho de coluna",
+			"roleCell":                       "célula",
+			"roleSpinButton":                 "seletor numérico",
+			"roleListBox":                    "caixa de listagem",
+			"roleOption":                     "opção",
+			"roleComboBox":                   "caixa de combinação",
+			"roleGroup":                      "grupo",
+			"roleRegion":                     "região",
+			"roleNavigation":                 "navegação",
+			"roleTree":                       "árvore",
+			"roleTreeItem":                   "item de árvore",
+			"roleToolbar":                    "barra de ferramentas",
+			"statePartiallyChecked":          "parcialmente marcado",
+			"stateExpanded":                  "expandido",
+			"stateCollapsed":                 "recolhido",
+			"statePressed":                   "pressionado",
+			"stateBusy":                      "ocupado",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "Sobre " + app
+		},
+		HideApp: func(app string) string {
+			return "Ocultar " + app
+		},
+		QuitApp: func(app string) string {
+			return "Encerrar " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Arraste " + app + " para a lista acima para permitir " + permission + "."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "título de nível " + level
+		},
+		StateLevel: func(level string) string {
+			return "nível " + level
+		},
+	})
+	desktoplocales.Supply("ru", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Правка",
+			"window":                         "Окно",
+			"about":                          "О программе",
+			"hide":                           "Скрыть",
+			"hideOthers":                     "Скрыть остальные",
+			"showAll":                        "Показать все",
+			"quit":                           "Завершить",
+			"undo":                           "Отменить",
+			"redo":                           "Повторить",
+			"cut":                            "Вырезать",
+			"copy":                           "Скопировать",
+			"paste":                          "Вставить",
+			"delete":                         "Удалить",
+			"selectAll":                      "Выбрать все",
+			"minimize":                       "Свернуть",
+			"zoom":                           "Изменить масштаб",
+			"toggleFullScreen":               "Переключить полноэкранный режим",
+			"enterFullScreen":                "Войти в полноэкранный режим",
+			"exitFullScreen":                 "Выйти из полноэкранного режима",
+			"close":                          "Закрыть",
+			"cancel":                         "Отменить",
+			"scanCode":                       "Сканировать код",
+			"takePhoto":                      "Сделать фото",
+			"guideDragHint":                  "Перетащите",
+			"permissionAccessibility":        "Универсальный доступ",
+			"permissionDeviceControl":        "Управление устройством и доступ к данным",
+			"permissionScreenRecording":      "Запись экрана",
+			"permissionScreenAudioRecording": "Запись экрана и системного звука",
+			"permissionInputMonitoring":      "Мониторинг ввода",
+			"permissionFullDiskAccess":       "Доступ ко всему диску",
+			"permissionAppManagement":        "Управление приложениями",
+			"permissionDeveloperTools":       "Инструменты разработчика",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Медиа и Apple Music",
+			"authSessionDone":                "Можно закрыть эту страницу и вернуться в приложение.",
+			"pasteAndMatchStyle":             "Вставить и согласовать стиль",
+			"startSpeaking":                  "Начать озвучивание",
+			"stopSpeaking":                   "Остановить озвучивание",
+			"bringAllToFront":                "Все окна — на передний план",
+			"checkForUpdates":                "Проверить обновления…",
+			"services":                       "Службы",
+			"help":                           "Справка",
+			"roleLink":                       "ссылка",
+			"roleTab":                        "вкладка",
+			"roleSearchBox":                  "поле поиска",
+			"roleStatus":                     "статус",
+			"roleMenu":                       "меню",
+			"roleMenuItem":                   "пункт меню",
+			"roleDialog":                     "диалоговое окно",
+			"roleAlert":                      "оповещение",
+			"roleTable":                      "таблица",
+			"roleGrid":                       "сетка",
+			"roleRow":                        "строка",
+			"roleColumnHeader":               "заголовок столбца",
+			"roleCell":                       "ячейка",
+			"roleSpinButton":                 "счётчик",
+			"roleListBox":                    "список",
+			"roleOption":                     "вариант",
+			"roleComboBox":                   "комбинированный список",
+			"roleGroup":                      "группа",
+			"roleRegion":                     "область",
+			"roleNavigation":                 "навигация",
+			"roleTree":                       "дерево",
+			"roleTreeItem":                   "элемент дерева",
+			"roleToolbar":                    "панель инструментов",
+			"statePartiallyChecked":          "частично отмечено",
+			"stateExpanded":                  "развёрнуто",
+			"stateCollapsed":                 "свёрнуто",
+			"statePressed":                   "нажато",
+			"stateBusy":                      "занято",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "О программе " + app
+		},
+		HideApp: func(app string) string {
+			return "Скрыть " + app
+		},
+		QuitApp: func(app string) string {
+			return "Завершить " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Перетащите " + app + " в список выше, чтобы разрешить «" + permission + "»."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "заголовок уровня " + level
+		},
+		StateLevel: func(level string) string {
+			return "уровень " + level
+		},
+	})
+	desktoplocales.Supply("th", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "แก้ไข",
+			"window":                         "หน้าต่าง",
+			"about":                          "เกี่ยวกับ",
+			"hide":                           "ซ่อน",
+			"hideOthers":                     "ซ่อนแอปอื่น",
+			"showAll":                        "แสดงทั้งหมด",
+			"quit":                           "ออก",
+			"undo":                           "เลิกทำ",
+			"redo":                           "ทำซ้ำ",
+			"cut":                            "ตัด",
+			"copy":                           "คัดลอก",
+			"paste":                          "วาง",
+			"delete":                         "ลบ",
+			"selectAll":                      "เลือกทั้งหมด",
+			"minimize":                       "ย่อ",
+			"zoom":                           "ซูม",
+			"toggleFullScreen":               "สลับภาพเต็มจอ",
+			"enterFullScreen":                "เข้าสู่ภาพเต็มจอ",
+			"exitFullScreen":                 "ออกจากภาพเต็มจอ",
+			"close":                          "ปิด",
+			"cancel":                         "ยกเลิก",
+			"scanCode":                       "สแกนโค้ด",
+			"takePhoto":                      "ถ่ายภาพ",
+			"guideDragHint":                  "ลาก",
+			"permissionAccessibility":        "การช่วยการเข้าถึง",
+			"permissionDeviceControl":        "การควบคุมอุปกรณ์และการเข้าถึงข้อมูล",
+			"permissionScreenRecording":      "การบันทึกหน้าจอ",
+			"permissionScreenAudioRecording": "การบันทึกหน้าจอและเสียงของระบบ",
+			"permissionInputMonitoring":      "การตรวจสอบการป้อนข้อมูล",
+			"permissionFullDiskAccess":       "การเข้าถึงดิสก์เต็มรูปแบบ",
+			"permissionAppManagement":        "การจัดการแอป",
+			"permissionDeveloperTools":       "เครื่องมือนักพัฒนา",
+			"permissionBluetooth":            "บลูทูธ",
+			"permissionMediaLibrary":         "สื่อและ Apple Music",
+			"authSessionDone":                "คุณปิดหน้านี้แล้วกลับไปที่แอปได้เลย",
+			"pasteAndMatchStyle":             "วางและจับคู่ลักษณะ",
+			"startSpeaking":                  "เริ่มพูด",
+			"stopSpeaking":                   "หยุดพูด",
+			"bringAllToFront":                "นำทั้งหมดมาด้านหน้า",
+			"checkForUpdates":                "ตรวจหาอัปเดต…",
+			"services":                       "บริการ",
+			"help":                           "วิธีใช้",
+			"roleLink":                       "ลิงก์",
+			"roleTab":                        "แท็บ",
+			"roleSearchBox":                  "ช่องค้นหา",
+			"roleStatus":                     "สถานะ",
+			"roleMenu":                       "เมนู",
+			"roleMenuItem":                   "รายการเมนู",
+			"roleDialog":                     "กล่องโต้ตอบ",
+			"roleAlert":                      "การแจ้งเตือน",
+			"roleTable":                      "ตาราง",
+			"roleGrid":                       "กริด",
+			"roleRow":                        "แถว",
+			"roleColumnHeader":               "ส่วนหัวคอลัมน์",
+			"roleCell":                       "เซลล์",
+			"roleSpinButton":                 "ปุ่มเพิ่มลดค่า",
+			"roleListBox":                    "กล่องรายการ",
+			"roleOption":                     "ตัวเลือก",
+			"roleComboBox":                   "คอมโบบ็อกซ์",
+			"roleGroup":                      "กลุ่ม",
+			"roleRegion":                     "พื้นที่",
+			"roleNavigation":                 "การนำทาง",
+			"roleTree":                       "แผนผังต้นไม้",
+			"roleTreeItem":                   "รายการในแผนผังต้นไม้",
+			"roleToolbar":                    "แถบเครื่องมือ",
+			"statePartiallyChecked":          "เลือกบางส่วน",
+			"stateExpanded":                  "ขยายอยู่",
+			"stateCollapsed":                 "ยุบอยู่",
+			"statePressed":                   "กดอยู่",
+			"stateBusy":                      "ไม่ว่าง",
+			"spokenSeparator":                " ",
+		},
+		AboutApp: func(app string) string {
+			return "เกี่ยวกับ " + app
+		},
+		HideApp: func(app string) string {
+			return "ซ่อน " + app
+		},
+		QuitApp: func(app string) string {
+			return "ออกจาก " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "ลาก " + app + " ไปยังรายการด้านบนเพื่ออนุญาต " + permission
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "หัวเรื่องระดับ " + level
+		},
+		StateLevel: func(level string) string {
+			return "ระดับ " + level
+		},
+	})
+	desktoplocales.Supply("tr", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Düzen",
+			"window":                         "Pencere",
+			"about":                          "Hakkında",
+			"hide":                           "Gizle",
+			"hideOthers":                     "Diğerlerini Gizle",
+			"showAll":                        "Tümünü Göster",
+			"quit":                           "Çık",
+			"undo":                           "Geri Al",
+			"redo":                           "Yinele",
+			"cut":                            "Kes",
+			"copy":                           "Kopyala",
+			"paste":                          "Yapıştır",
+			"delete":                         "Sil",
+			"selectAll":                      "Tümünü Seç",
+			"minimize":                       "Simge Durumuna Küçült",
+			"zoom":                           "Büyüt/Küçült",
+			"toggleFullScreen":               "Tam Ekranı Aç/Kapat",
+			"enterFullScreen":                "Tam Ekrana Geç",
+			"exitFullScreen":                 "Tam Ekrandan Çık",
+			"close":                          "Kapat",
+			"cancel":                         "Vazgeç",
+			"scanCode":                       "Kodu Tara",
+			"takePhoto":                      "Fotoğraf Çek",
+			"guideDragHint":                  "Sürükleyin",
+			"permissionAccessibility":        "Erişilebilirlik",
+			"permissionDeviceControl":        "Aygıt Denetimi ve Veri Erişimi",
+			"permissionScreenRecording":      "Ekran Kaydı",
+			"permissionScreenAudioRecording": "Ekran ve Sistem Sesi Kaydı",
+			"permissionInputMonitoring":      "Girdi İzleme",
+			"permissionFullDiskAccess":       "Tam Disk Erişimi",
+			"permissionAppManagement":        "Uygulama Yönetimi",
+			"permissionDeveloperTools":       "Geliştirici Araçları",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Medya ve Apple Music",
+			"authSessionDone":                "Bu sayfayı kapatıp uygulamaya dönebilirsiniz.",
+			"pasteAndMatchStyle":             "Yapıştır ve Stili Eşle",
+			"startSpeaking":                  "Konuşmayı Başlat",
+			"stopSpeaking":                   "Konuşmayı Durdur",
+			"bringAllToFront":                "Tümünü Öne Getir",
+			"checkForUpdates":                "Güncellemeleri Denetle…",
+			"services":                       "Servisler",
+			"help":                           "Yardım",
+			"roleLink":                       "bağlantı",
+			"roleTab":                        "sekme",
+			"roleSearchBox":                  "arama kutusu",
+			"roleStatus":                     "durum",
+			"roleMenu":                       "menü",
+			"roleMenuItem":                   "menü öğesi",
+			"roleDialog":                     "iletişim kutusu",
+			"roleAlert":                      "uyarı",
+			"roleTable":                      "tablo",
+			"roleGrid":                       "ızgara",
+			"roleRow":                        "satır",
+			"roleColumnHeader":               "sütun başlığı",
+			"roleCell":                       "hücre",
+			"roleSpinButton":                 "döndürme düğmesi",
+			"roleListBox":                    "liste kutusu",
+			"roleOption":                     "seçenek",
+			"roleComboBox":                   "birleşik giriş kutusu",
+			"roleGroup":                      "grup",
+			"roleRegion":                     "bölge",
+			"roleNavigation":                 "gezinme",
+			"roleTree":                       "ağaç",
+			"roleTreeItem":                   "ağaç öğesi",
+			"roleToolbar":                    "araç çubuğu",
+			"statePartiallyChecked":          "kısmen işaretli",
+			"stateExpanded":                  "genişletilmiş",
+			"stateCollapsed":                 "daraltılmış",
+			"statePressed":                   "basılı",
+			"stateBusy":                      "meşgul",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return app + " Hakkında"
+		},
+		HideApp: func(app string) string {
+			return app + " Uygulamasını Gizle"
+		},
+		QuitApp: func(app string) string {
+			return app + " Uygulamasından Çık"
+		},
+		GuideDrag: func(app string, permission string) string {
+			return permission + " iznini vermek için " + app + " uygulamasını yukarıdaki listeye sürükleyin."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "başlık düzeyi " + level
+		},
+		StateLevel: func(level string) string {
+			return "düzey " + level
+		},
+	})
+	desktoplocales.Supply("vi", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "Sửa",
+			"window":                         "Cửa sổ",
+			"about":                          "Giới thiệu",
+			"hide":                           "Ẩn",
+			"hideOthers":                     "Ẩn các mục khác",
+			"showAll":                        "Hiển thị tất cả",
+			"quit":                           "Thoát",
+			"undo":                           "Hoàn tác",
+			"redo":                           "Làm lại",
+			"cut":                            "Cắt",
+			"copy":                           "Sao chép",
+			"paste":                          "Dán",
+			"delete":                         "Xóa",
+			"selectAll":                      "Chọn tất cả",
+			"minimize":                       "Thu nhỏ",
+			"zoom":                           "Thu phóng",
+			"toggleFullScreen":               "Bật/tắt toàn màn hình",
+			"enterFullScreen":                "Vào chế độ toàn màn hình",
+			"exitFullScreen":                 "Thoát chế độ toàn màn hình",
+			"close":                          "Đóng",
+			"cancel":                         "Hủy",
+			"scanCode":                       "Quét mã",
+			"takePhoto":                      "Chụp ảnh",
+			"guideDragHint":                  "Kéo",
+			"permissionAccessibility":        "Trợ năng",
+			"permissionDeviceControl":        "Điều khiển thiết bị và truy cập dữ liệu",
+			"permissionScreenRecording":      "Ghi màn hình",
+			"permissionScreenAudioRecording": "Ghi màn hình & âm thanh hệ thống",
+			"permissionInputMonitoring":      "Giám sát đầu vào",
+			"permissionFullDiskAccess":       "Toàn quyền truy cập ổ đĩa",
+			"permissionAppManagement":        "Quản lý ứng dụng",
+			"permissionDeveloperTools":       "Công cụ dành cho nhà phát triển",
+			"permissionBluetooth":            "Bluetooth",
+			"permissionMediaLibrary":         "Phương tiện & Apple Music",
+			"authSessionDone":                "Bạn có thể đóng trang này và quay lại ứng dụng.",
+			"pasteAndMatchStyle":             "Dán và khớp kiểu",
+			"startSpeaking":                  "Bắt đầu đọc",
+			"stopSpeaking":                   "Dừng đọc",
+			"bringAllToFront":                "Đưa tất cả ra trước",
+			"checkForUpdates":                "Kiểm tra bản cập nhật…",
+			"services":                       "Dịch vụ",
+			"help":                           "Trợ giúp",
+			"roleLink":                       "liên kết",
+			"roleTab":                        "tab",
+			"roleSearchBox":                  "hộp tìm kiếm",
+			"roleStatus":                     "trạng thái",
+			"roleMenu":                       "menu",
+			"roleMenuItem":                   "mục menu",
+			"roleDialog":                     "hộp thoại",
+			"roleAlert":                      "cảnh báo",
+			"roleTable":                      "bảng",
+			"roleGrid":                       "lưới",
+			"roleRow":                        "hàng",
+			"roleColumnHeader":               "tiêu đề cột",
+			"roleCell":                       "ô",
+			"roleSpinButton":                 "nút tăng giảm",
+			"roleListBox":                    "hộp danh sách",
+			"roleOption":                     "tùy chọn",
+			"roleComboBox":                   "hộp tổ hợp",
+			"roleGroup":                      "nhóm",
+			"roleRegion":                     "vùng",
+			"roleNavigation":                 "điều hướng",
+			"roleTree":                       "cây",
+			"roleTreeItem":                   "mục cây",
+			"roleToolbar":                    "thanh công cụ",
+			"statePartiallyChecked":          "đã chọn một phần",
+			"stateExpanded":                  "đã mở rộng",
+			"stateCollapsed":                 "đã thu gọn",
+			"statePressed":                   "đã nhấn",
+			"stateBusy":                      "đang bận",
+			"spokenSeparator":                ", ",
+		},
+		AboutApp: func(app string) string {
+			return "Giới thiệu về " + app
+		},
+		HideApp: func(app string) string {
+			return "Ẩn " + app
+		},
+		QuitApp: func(app string) string {
+			return "Thoát " + app
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "Kéo " + app + " vào danh sách ở trên để cho phép " + permission + "."
+		},
+		RoleHeadingLevel: func(level string) string {
+			return "tiêu đề cấp " + level
+		},
+		StateLevel: func(level string) string {
+			return "cấp " + level
+		},
+	})
+	desktoplocales.Supply("zh-Hant", desktoplocales.Translation{
+		Texts: map[string]string{
+			"edit":                           "編輯",
+			"window":                         "視窗",
+			"about":                          "關於",
+			"hide":                           "隱藏",
+			"hideOthers":                     "隱藏其他",
+			"showAll":                        "顯示全部",
+			"quit":                           "結束",
+			"undo":                           "還原",
+			"redo":                           "重做",
+			"cut":                            "剪下",
+			"copy":                           "拷貝",
+			"paste":                          "貼上",
+			"delete":                         "刪除",
+			"selectAll":                      "全選",
+			"minimize":                       "縮到最小",
+			"zoom":                           "縮放",
+			"toggleFullScreen":               "切換全螢幕",
+			"enterFullScreen":                "進入全螢幕",
+			"exitFullScreen":                 "結束全螢幕",
+			"close":                          "關閉",
+			"cancel":                         "取消",
+			"scanCode":                       "掃描條碼",
+			"takePhoto":                      "拍照",
+			"guideDragHint":                  "拖曳",
+			"permissionAccessibility":        "輔助使用",
+			"permissionDeviceControl":        "裝置控制與資料取用",
+			"permissionScreenRecording":      "螢幕錄製",
+			"permissionScreenAudioRecording": "螢幕與系統錄音",
+			"permissionInputMonitoring":      "輸入監控",
+			"permissionFullDiskAccess":       "完整磁碟取用權",
+			"permissionAppManagement":        "App 管理",
+			"permissionDeveloperTools":       "開發者工具",
+			"permissionBluetooth":            "藍牙",
+			"permissionMediaLibrary":         "媒體與 Apple Music",
+			"authSessionDone":                "你現在可以關閉此頁面並返回 App。",
+			"pasteAndMatchStyle":             "貼上並符合樣式",
+			"startSpeaking":                  "開始朗讀",
+			"stopSpeaking":                   "停止朗讀",
+			"bringAllToFront":                "將全部移至最上層",
+			"checkForUpdates":                "檢查更新項目…",
+			"services":                       "服務",
+			"help":                           "輔助說明",
+			"roleLink":                       "連結",
+			"roleTab":                        "標籤頁",
+			"roleSearchBox":                  "搜尋框",
+			"roleStatus":                     "狀態",
+			"roleMenu":                       "選單",
+			"roleMenuItem":                   "選單項目",
+			"roleDialog":                     "對話框",
+			"roleAlert":                      "警示",
+			"roleTable":                      "表格",
+			"roleGrid":                       "格線",
+			"roleRow":                        "列",
+			"roleColumnHeader":               "欄標題",
+			"roleCell":                       "儲存格",
+			"roleSpinButton":                 "微調按鈕",
+			"roleListBox":                    "列表框",
+			"roleOption":                     "選項",
+			"roleComboBox":                   "組合框",
+			"roleGroup":                      "群組",
+			"roleRegion":                     "區域",
+			"roleNavigation":                 "導覽",
+			"roleTree":                       "樹狀結構",
+			"roleTreeItem":                   "樹狀項目",
+			"roleToolbar":                    "工具列",
+			"statePartiallyChecked":          "部分勾選",
+			"stateExpanded":                  "已展開",
+			"stateCollapsed":                 "已收合",
+			"statePressed":                   "已按下",
+			"stateBusy":                      "忙碌中",
+			"spokenSeparator":                "，",
+		},
+		AboutApp: func(app string) string {
+			return "關於「" + app + "」"
+		},
+		HideApp: func(app string) string {
+			return "隱藏「" + app + "」"
+		},
+		QuitApp: func(app string) string {
+			return "結束「" + app + "」"
+		},
+		GuideDrag: func(app string, permission string) string {
+			return "將 " + app + " 拖到上方列表，以允許「" + permission + "」。"
+		},
+		RoleHeadingLevel: func(level string) string {
+			return level + " 級標題"
+		},
+		StateLevel: func(level string) string {
+			return "第 " + level + " 層"
+		},
+	})
+	mobilelocales.Supply("de", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Neu",
+			"shareTooLarge": "Das ist zu viel auf einmal. Teile weniger oder kleinere Objekte.",
+			"shareDone":     "Fertig",
+			"shareCancel":   "Abbrechen",
+		},
+		ShareSaved: func(app string) string {
+			return "Gespeichert. Öffne " + app + ", um fortzufahren."
+		},
+		ShareFailed: func(app string) string {
+			return app + " konnte das nicht empfangen. Teile es noch einmal."
+		},
+	})
+	mobilelocales.Supply("es", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Nuevo",
+			"shareTooLarge": "Es demasiado para compartir de una vez. Comparte menos elementos o más pequeños.",
+			"shareDone":     "Listo",
+			"shareCancel":   "Cancelar",
+		},
+		ShareSaved: func(app string) string {
+			return "Guardado. Abre " + app + " para continuar."
+		},
+		ShareFailed: func(app string) string {
+			return app + " no ha podido recibir esto. Prueba a compartirlo de nuevo."
+		},
+	})
+	mobilelocales.Supply("fr", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Nouveau",
+			"shareTooLarge": "C’est trop à partager en une fois. Partagez moins d’éléments ou des éléments plus petits.",
+			"shareDone":     "OK",
+			"shareCancel":   "Annuler",
+		},
+		ShareSaved: func(app string) string {
+			return "Sauvegardé. Ouvrez " + app + " pour continuer."
+		},
+		ShareFailed: func(app string) string {
+			return app + " n’a pas pu recevoir ce contenu. Réessayez de le partager."
+		},
+	})
+	mobilelocales.Supply("id", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Baru",
+			"shareTooLarge": "Terlalu banyak untuk dibagikan sekaligus. Bagikan lebih sedikit item atau item yang lebih kecil.",
+			"shareDone":     "Selesai",
+			"shareCancel":   "Batal",
+		},
+		ShareSaved: func(app string) string {
+			return "Tersimpan. Buka " + app + " untuk melanjutkan."
+		},
+		ShareFailed: func(app string) string {
+			return app + " tidak dapat menerima ini. Coba bagikan lagi."
+		},
+	})
+	mobilelocales.Supply("it", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Nuovo",
+			"shareTooLarge": "È troppo da condividere in una volta. Condividi meno elementi o elementi più piccoli.",
+			"shareDone":     "Fine",
+			"shareCancel":   "Annulla",
+		},
+		ShareSaved: func(app string) string {
+			return "Salvato. Apri " + app + " per continuare."
+		},
+		ShareFailed: func(app string) string {
+			return app + " non è riuscita a ricevere questo contenuto. Prova a condividerlo di nuovo."
+		},
+	})
+	mobilelocales.Supply("ja", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "新着あり",
+			"shareTooLarge": "一度に共有するには多すぎます。項目を減らすか、小さいものを共有してください。",
+			"shareDone":     "完了",
+			"shareCancel":   "キャンセル",
+		},
+		ShareSaved: func(app string) string {
+			return "保存しました。" + app + " を開いて続けてください。"
+		},
+		ShareFailed: func(app string) string {
+			return app + " で受け取れませんでした。もう一度共有してください。"
+		},
+	})
+	mobilelocales.Supply("ko", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "새 항목 있음",
+			"shareTooLarge": "한 번에 공유하기에는 너무 많습니다. 더 적거나 작은 항목을 공유하세요.",
+			"shareDone":     "완료",
+			"shareCancel":   "취소",
+		},
+		ShareSaved: func(app string) string {
+			return "저장했습니다. 계속하려면 " + app + " 앱을 여세요."
+		},
+		ShareFailed: func(app string) string {
+			return app + " 앱에서 받지 못했습니다. 다시 공유해 보세요."
+		},
+	})
+	mobilelocales.Supply("pl", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Nowe",
+			"shareTooLarge": "To za dużo naraz. Udostępnij mniej elementów albo mniejsze.",
+			"shareDone":     "Gotowe",
+			"shareCancel":   "Anuluj",
+		},
+		ShareSaved: func(app string) string {
+			return "Zapisano. Otwórz " + app + ", by kontynuować."
+		},
+		ShareFailed: func(app string) string {
+			return app + " nie może tego odebrać. Spróbuj udostępnić ponownie."
+		},
+	})
+	mobilelocales.Supply("pt-BR", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Novo",
+			"shareTooLarge": "É coisa demais para compartilhar de uma vez. Compartilhe menos itens ou itens menores.",
+			"shareDone":     "Concluído",
+			"shareCancel":   "Cancelar",
+		},
+		ShareSaved: func(app string) string {
+			return "Salvo. Abra " + app + " para continuar."
+		},
+		ShareFailed: func(app string) string {
+			return app + " não conseguiu receber isto. Tente compartilhar de novo."
+		},
+	})
+	mobilelocales.Supply("ru", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Новое",
+			"shareTooLarge": "Слишком много для одного раза. Поделитесь меньшим числом объектов или объектами поменьше.",
+			"shareDone":     "Готово",
+			"shareCancel":   "Отменить",
+		},
+		ShareSaved: func(app string) string {
+			return "Сохранено. Откройте " + app + ", чтобы продолжить."
+		},
+		ShareFailed: func(app string) string {
+			return app + " не удалось получить данные. Попробуйте поделиться ещё раз."
+		},
+	})
+	mobilelocales.Supply("th", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "ใหม่",
+			"shareTooLarge": "แชร์พร้อมกันมากเกินไป ลองแชร์ให้น้อยลงหรือใช้รายการที่เล็กลง",
+			"shareDone":     "เสร็จสิ้น",
+			"shareCancel":   "ยกเลิก",
+		},
+		ShareSaved: func(app string) string {
+			return "บันทึกแล้ว เปิด " + app + " เพื่อดำเนินการต่อ"
+		},
+		ShareFailed: func(app string) string {
+			return app + " รับรายการนี้ไม่ได้ ลองแชร์อีกครั้ง"
+		},
+	})
+	mobilelocales.Supply("tr", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Yeni",
+			"shareTooLarge": "Bir kerede paylaşmak için çok fazla. Daha az veya daha küçük öğe paylaşın.",
+			"shareDone":     "Bitti",
+			"shareCancel":   "Vazgeç",
+		},
+		ShareSaved: func(app string) string {
+			return "Kaydedildi. Devam etmek için " + app + " uygulamasını açın."
+		},
+		ShareFailed: func(app string) string {
+			return app + " bunu alamadı. Yeniden paylaşmayı deneyin."
+		},
+	})
+	mobilelocales.Supply("vi", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "Mới",
+			"shareTooLarge": "Nội dung quá nhiều để chia sẻ một lần. Hãy chia sẻ ít mục hơn hoặc mục nhỏ hơn.",
+			"shareDone":     "Xong",
+			"shareCancel":   "Hủy",
+		},
+		ShareSaved: func(app string) string {
+			return "Đã lưu. Mở " + app + " để tiếp tục."
+		},
+		ShareFailed: func(app string) string {
+			return app + " không nhận được nội dung này. Hãy thử chia sẻ lại."
+		},
+	})
+	mobilelocales.Supply("zh-Hant", mobilelocales.Translation{
+		Texts: map[string]string{
+			"tabBadgeNew":   "有新內容",
+			"shareTooLarge": "一次分享的內容太多。請分享較少或較小的項目。",
+			"shareDone":     "完成",
+			"shareCancel":   "取消",
+		},
+		ShareSaved: func(app string) string {
+			return "已儲存。打開 " + app + " 即可繼續。"
+		},
+		ShareFailed: func(app string) string {
+			return app + " 無法接收這些內容，請再分享一次。"
+		},
+	})
+	updaterlocales.Supply("de", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Aktualisieren",
+			"later":              "Später",
+			"upToDate":           "Du bist auf dem neuesten Stand",
+			"updateError":        "Suche nach Updates nicht möglich",
+			"updateErrorMessage": "Bei der Suche nach Updates ist ein Fehler aufgetreten. Versuch es später noch einmal.",
+			"installError":       "Update kann nicht installiert werden",
+			"openPage":           "Seite öffnen",
+			"ok":                 "OK",
+			"updateDevelopment":  "Dies ist ein Entwicklungs-Build. Er aktualisiert sich nicht selbst.",
+			"updateChannel":      "Dieser Build wird über seinen Vertriebskanal aktualisiert, nicht über diese App.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Eine neue Version von " + app + " ist verfügbar"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " ist verfügbar. Du hast " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Ein neuer Build von " + app + " ist bereit. Starte die App neu, um ihn zu verwenden."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " ist die neueste verfügbare Version."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + " konnte nicht geladen oder installiert werden. Du kannst die Version stattdessen über ihre Seite laden."
+		},
+		UpdateStore: func(store string) string {
+			return store + " hat diese App installiert und verwaltet ihre Updates."
+		},
+	})
+	updaterlocales.Supply("es", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Actualizar",
+			"later":              "Más tarde",
+			"upToDate":           "Todo está actualizado",
+			"updateError":        "No se pueden buscar actualizaciones",
+			"updateErrorMessage": "Se ha producido un error al buscar actualizaciones. Inténtalo de nuevo más tarde.",
+			"installError":       "No se puede instalar la actualización",
+			"openPage":           "Abrir página",
+			"ok":                 "Aceptar",
+			"updateDevelopment":  "Esta es una compilación de desarrollo. No se actualiza sola.",
+			"updateChannel":      "Esta compilación se actualiza a través de su canal de distribución, no desde esta app.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Hay una nueva versión de " + app + " disponible"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " ya está disponible. Tienes la " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Hay una nueva compilación de " + app + " lista. Reinicia para usarla."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " es la versión más reciente disponible."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return "No se ha podido descargar o instalar " + app + " " + version + ". Puedes obtenerlo desde su página."
+		},
+		UpdateStore: func(store string) string {
+			return store + " ha instalado esta app y gestiona sus actualizaciones."
+		},
+	})
+	updaterlocales.Supply("fr", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Mettre à jour",
+			"later":              "Plus tard",
+			"upToDate":           "Vous êtes à jour",
+			"updateError":        "Impossible de rechercher les mises à jour",
+			"updateErrorMessage": "Un problème est survenu lors de la recherche de mises à jour. Réessayez plus tard.",
+			"installError":       "Impossible d’installer la mise à jour",
+			"openPage":           "Ouvrir la page",
+			"ok":                 "OK",
+			"updateDevelopment":  "Ceci est une version de développement. Elle ne se met pas à jour toute seule.",
+			"updateChannel":      "Cette version est mise à jour par son canal de distribution, pas par cette app.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Une nouvelle version de " + app + " est disponible"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " est disponible. Vous avez la version " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Une nouvelle version de " + app + " est prête. Redémarrez pour l’utiliser."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " est la version la plus récente disponible."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + " n’a pas pu être téléchargé ou installé. Vous pouvez l’obtenir depuis sa page."
+		},
+		UpdateStore: func(store string) string {
+			return store + " a installé cette app et gère ses mises à jour."
+		},
+	})
+	updaterlocales.Supply("id", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Perbarui",
+			"later":              "Nanti",
+			"upToDate":           "Anda sudah menggunakan versi terbaru",
+			"updateError":        "Tidak dapat memeriksa pembaruan",
+			"updateErrorMessage": "Terjadi kesalahan saat memeriksa pembaruan. Coba lagi nanti.",
+			"installError":       "Tidak dapat memasang pembaruan",
+			"openPage":           "Buka Halaman",
+			"ok":                 "OK",
+			"updateDevelopment":  "Ini adalah build pengembangan. Build ini tidak memperbarui dirinya sendiri.",
+			"updateChannel":      "Build ini diperbarui melalui saluran distribusinya, bukan melalui app ini.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Versi baru " + app + " tersedia"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " tersedia. Anda memiliki " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Build baru " + app + " sudah siap. Mulai ulang untuk menggunakannya."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " adalah versi terbaru yang tersedia."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + " tidak dapat diunduh atau dipasang. Anda dapat mengunduhnya dari halamannya."
+		},
+		UpdateStore: func(store string) string {
+			return store + " memasang app ini dan mengelola pembaruannya."
+		},
+	})
+	updaterlocales.Supply("it", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Aggiorna",
+			"later":              "Più tardi",
+			"upToDate":           "Hai la versione più recente",
+			"updateError":        "Impossibile verificare gli aggiornamenti",
+			"updateErrorMessage": "Si è verificato un problema durante la verifica degli aggiornamenti. Riprova più tardi.",
+			"installError":       "Impossibile installare l’aggiornamento",
+			"openPage":           "Apri pagina",
+			"ok":                 "OK",
+			"updateDevelopment":  "Questa è una build di sviluppo. Non si aggiorna da sola.",
+			"updateChannel":      "Questa build viene aggiornata tramite il suo canale di distribuzione, non da questa app.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "È disponibile una nuova versione di " + app
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " è disponibile. Hai la " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Una nuova build di " + app + " è pronta. Riavvia per usarla."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " è la versione più recente disponibile."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return "Non è stato possibile scaricare o installare " + app + " " + version + ". Puoi scaricarlo dalla sua pagina."
+		},
+		UpdateStore: func(store string) string {
+			return store + " ha installato questa app e ne gestisce gli aggiornamenti."
+		},
+	})
+	updaterlocales.Supply("ja", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "アップデート",
+			"later":              "あとで",
+			"upToDate":           "最新の状態です",
+			"updateError":        "アップデートを確認できません",
+			"updateErrorMessage": "アップデートの確認中に問題が起きました。あとでもう一度お試しください。",
+			"installError":       "アップデートをインストールできません",
+			"openPage":           "ページを開く",
+			"ok":                 "OK",
+			"updateDevelopment":  "これは開発ビルドです。自動ではアップデートされません。",
+			"updateChannel":      "このビルドは配布元のチャネルを通じてアップデートされます。このアプリからはアップデートされません。",
+		},
+		UpdateAvailable: func(app string) string {
+			return app + " の新しいバージョンがあります"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " が利用可能です。現在のバージョンは " + current + " です。"
+		},
+		UpdateReadyMessage: func(app string) string {
+			return app + " の新しいビルドの準備ができました。再起動すると使えます。"
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " は利用可能な最新バージョンです。"
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + " をダウンロードまたはインストールできませんでした。代わりに配布ページから入手できます。"
+		},
+		UpdateStore: func(store string) string {
+			return "このアプリは " + store + " からインストールされ、アップデートも " + store + " が管理しています。"
+		},
+	})
+	updaterlocales.Supply("ko", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "업데이트",
+			"later":              "나중에",
+			"upToDate":           "최신 버전입니다",
+			"updateError":        "업데이트를 확인할 수 없음",
+			"updateErrorMessage": "업데이트를 확인하는 중 문제가 발생했습니다. 나중에 다시 시도하세요.",
+			"installError":       "업데이트를 설치할 수 없음",
+			"openPage":           "페이지 열기",
+			"ok":                 "확인",
+			"updateDevelopment":  "개발 빌드입니다. 자동으로 업데이트되지 않습니다.",
+			"updateChannel":      "이 빌드는 이 앱이 아니라 배포 채널을 통해 업데이트됩니다.",
+		},
+		UpdateAvailable: func(app string) string {
+			return app + "의 새 버전을 사용할 수 있습니다"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + "을(를) 사용할 수 있습니다. 현재 버전은 " + current + "입니다."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return app + "의 새 빌드가 준비되었습니다. 다시 시작하면 사용할 수 있습니다."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + "은(는) 사용 가능한 최신 버전입니다."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + "을(를) 다운로드하거나 설치할 수 없습니다. 대신 해당 페이지에서 받을 수 있습니다."
+		},
+		UpdateStore: func(store string) string {
+			return store + "에서 이 앱을 설치했으며 업데이트도 관리합니다."
+		},
+	})
+	updaterlocales.Supply("pl", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Uaktualnij",
+			"later":              "Później",
+			"upToDate":           "Masz najnowszą wersję",
+			"updateError":        "Nie można sprawdzić uaktualnień",
+			"updateErrorMessage": "Podczas sprawdzania uaktualnień coś poszło nie tak. Spróbuj ponownie później.",
+			"installError":       "Nie można zainstalować uaktualnienia",
+			"openPage":           "Otwórz stronę",
+			"ok":                 "OK",
+			"updateDevelopment":  "To kompilacja deweloperska. Nie uaktualnia się sama.",
+			"updateChannel":      "Ta kompilacja jest uaktualniana przez swój kanał dystrybucji, a nie przez tę aplikację.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Dostępna jest nowa wersja " + app
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return "Dostępna jest wersja " + app + " " + version + ". Masz " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Nowa kompilacja " + app + " jest gotowa. Uruchom ponownie, by z niej korzystać."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " to najnowsza dostępna wersja."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return "Nie udało się pobrać ani zainstalować " + app + " " + version + ". Możesz pobrać tę wersję z jej strony."
+		},
+		UpdateStore: func(store string) string {
+			return "Tę aplikację zainstalowano z: " + store + ". Jej uaktualnieniami zarządza ten sklep."
+		},
+	})
+	updaterlocales.Supply("pt-BR", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Atualizar",
+			"later":              "Mais tarde",
+			"upToDate":           "Tudo atualizado",
+			"updateError":        "Não é possível buscar atualizações",
+			"updateErrorMessage": "Algo deu errado ao buscar atualizações. Tente novamente mais tarde.",
+			"installError":       "Não é possível instalar a atualização",
+			"openPage":           "Abrir Página",
+			"ok":                 "OK",
+			"updateDevelopment":  "Esta é uma compilação de desenvolvimento. Ela não se atualiza sozinha.",
+			"updateChannel":      "Esta compilação é atualizada pelo seu canal de distribuição, não por este app.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Há uma nova versão de " + app + " disponível"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " está disponível. Você tem a " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Uma nova compilação de " + app + " está pronta. Reinicie para usá-la."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " é a versão mais recente disponível."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return "Não foi possível baixar ou instalar " + app + " " + version + ". Você pode obtê-lo na página do app."
+		},
+		UpdateStore: func(store string) string {
+			return store + " instalou este app e gerencia as atualizações dele."
+		},
+	})
+	updaterlocales.Supply("ru", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Обновить",
+			"later":              "Позже",
+			"upToDate":           "У вас последняя версия",
+			"updateError":        "Не удалось проверить обновления",
+			"updateErrorMessage": "При проверке обновлений что-то пошло не так. Повторите попытку позже.",
+			"installError":       "Не удалось установить обновление",
+			"openPage":           "Открыть страницу",
+			"ok":                 "ОК",
+			"updateDevelopment":  "Это сборка для разработки. Она не обновляется сама.",
+			"updateChannel":      "Эта сборка обновляется через свой канал распространения, а не через это приложение.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Доступна новая версия " + app
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return "Доступна версия " + app + " " + version + ". У вас установлена " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Новая сборка " + app + " готова. Перезапустите приложение, чтобы начать ею пользоваться."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " — последняя доступная версия."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return "Не удалось загрузить или установить " + app + " " + version + ". Вместо этого можно скачать версию с её страницы."
+		},
+		UpdateStore: func(store string) string {
+			return "Это приложение установлено из " + store + ", там же выполняются его обновления."
+		},
+	})
+	updaterlocales.Supply("th", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "อัปเดต",
+			"later":              "ภายหลัง",
+			"upToDate":           "คุณใช้เวอร์ชันล่าสุดแล้ว",
+			"updateError":        "ตรวจหาอัปเดตไม่ได้",
+			"updateErrorMessage": "เกิดข้อผิดพลาดขณะตรวจหาอัปเดต ลองอีกครั้งภายหลัง",
+			"installError":       "ติดตั้งอัปเดตไม่ได้",
+			"openPage":           "เปิดหน้าเว็บ",
+			"ok":                 "ตกลง",
+			"updateDevelopment":  "นี่เป็นบิลด์สำหรับพัฒนา ซึ่งจะไม่อัปเดตตัวเอง",
+			"updateChannel":      "บิลด์นี้อัปเดตผ่านช่องทางการจัดจำหน่าย ไม่ใช่ผ่านแอปนี้",
+		},
+		UpdateAvailable: func(app string) string {
+			return app + " มีเวอร์ชันใหม่แล้ว"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " พร้อมให้ใช้งานแล้ว คุณใช้ " + current + " อยู่"
+		},
+		UpdateReadyMessage: func(app string) string {
+			return app + " บิลด์ใหม่พร้อมแล้ว เปิดใหม่เพื่อใช้งาน"
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " เป็นเวอร์ชันล่าสุด"
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return "ดาวน์โหลดหรือติดตั้ง " + app + " " + version + " ไม่ได้ คุณดาวน์โหลดจากหน้าเว็บของเวอร์ชันนี้แทนได้"
+		},
+		UpdateStore: func(store string) string {
+			return store + " ติดตั้งแอปนี้และจัดการการอัปเดตให้"
+		},
+	})
+	updaterlocales.Supply("tr", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Güncelle",
+			"later":              "Daha Sonra",
+			"upToDate":           "Güncelsiniz",
+			"updateError":        "Güncellemeler denetlenemiyor",
+			"updateErrorMessage": "Güncellemeler denetlenirken bir sorun oluştu. Daha sonra yeniden deneyin.",
+			"installError":       "Güncelleme yüklenemiyor",
+			"openPage":           "Sayfayı Aç",
+			"ok":                 "Tamam",
+			"updateDevelopment":  "Bu bir geliştirme derlemesi. Kendini güncellemez.",
+			"updateChannel":      "Bu derleme, bu uygulama üzerinden değil kendi dağıtım kanalı üzerinden güncellenir.",
+		},
+		UpdateAvailable: func(app string) string {
+			return app + " uygulamasının yeni bir sürümü var"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " kullanılabilir. Sizdeki sürüm: " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return app + " için yeni bir derleme hazır. Kullanmak için yeniden başlatın."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + ", kullanılabilen en yeni sürüm."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + " indirilemedi veya yüklenemedi. Bunun yerine sürümün sayfasından edinebilirsiniz."
+		},
+		UpdateStore: func(store string) string {
+			return "Bu uygulamayı " + store + " yükledi ve güncellemelerini o yönetiyor."
+		},
+	})
+	updaterlocales.Supply("vi", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "Cập nhật",
+			"later":              "Để sau",
+			"upToDate":           "Bạn đang dùng bản mới nhất",
+			"updateError":        "Không thể kiểm tra bản cập nhật",
+			"updateErrorMessage": "Đã xảy ra lỗi khi kiểm tra bản cập nhật. Hãy thử lại sau.",
+			"installError":       "Không thể cài đặt bản cập nhật",
+			"openPage":           "Mở trang",
+			"ok":                 "OK",
+			"updateDevelopment":  "Đây là bản dựng phát triển. Bản này không tự cập nhật.",
+			"updateChannel":      "Bản dựng này được cập nhật qua kênh phân phối của nó, không phải qua ứng dụng này.",
+		},
+		UpdateAvailable: func(app string) string {
+			return "Đã có phiên bản mới của " + app
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return "Đã có " + app + " " + version + ". Bạn đang dùng " + current + "."
+		},
+		UpdateReadyMessage: func(app string) string {
+			return "Bản dựng mới của " + app + " đã sẵn sàng. Khởi động lại để sử dụng."
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " là phiên bản mới nhất hiện có."
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return "Không thể tải về hoặc cài đặt " + app + " " + version + ". Bạn có thể tải từ trang của phiên bản này."
+		},
+		UpdateStore: func(store string) string {
+			return store + " đã cài đặt ứng dụng này và quản lý các bản cập nhật của nó."
+		},
+	})
+	updaterlocales.Supply("zh-Hant", updaterlocales.Translation{
+		Texts: map[string]string{
+			"update":             "更新",
+			"later":              "稍後",
+			"upToDate":           "已是最新版本",
+			"updateError":        "無法檢查更新",
+			"updateErrorMessage": "檢查更新時發生錯誤，請稍後再試。",
+			"installError":       "無法安裝更新",
+			"openPage":           "打開頁面",
+			"ok":                 "好",
+			"updateDevelopment":  "這是開發版本，不會自動更新。",
+			"updateChannel":      "此版本透過其發佈管道更新，無法在 App 內更新。",
+		},
+		UpdateAvailable: func(app string) string {
+			return app + " 有新版本可用"
+		},
+		UpdateAvailableMessage: func(app string, version string, current string) string {
+			return app + " " + version + " 現已推出，你目前的版本是 " + current + "。"
+		},
+		UpdateReadyMessage: func(app string) string {
+			return app + " 的新版本已準備好，重新啟動即可使用。"
+		},
+		UpToDateMessage: func(app string, version string) string {
+			return app + " " + version + " 是目前最新的版本。"
+		},
+		InstallErrorMessage: func(app string, version string) string {
+			return app + " " + version + " 無法下載或安裝，你可以改從它的頁面取得。"
+		},
+		UpdateStore: func(store string) string {
+			return "此 App 由 " + store + " 安裝並負責更新。"
+		},
+	})
 }
 
 // Messages say the messages in one language, their times in the hour
@@ -790,12 +4327,4767 @@ var textsEn = i18n.NewTexts(""+
 		48,
 	})
 
+// textsDe are the messages without arguments in de.
+var textsDe = i18n.NewTexts(""+
+	"Reel"+
+	"Abbrechen"+
+	"Aufnehmen"+
+	"Esc"+
+	"Leertaste"+
+	"Seitenverhältnis"+
+	"Frei"+
+	"Kopiert"+
+	"Rückgängig"+
+	"Das System hat Reel die Bildschirmaufnahme nicht erlaubt."+
+	"Es ist kein Bildschirm zum Aufnehmen vorhanden."+
+	"OK"+
+	"Wähle, was du aufnehmen willst"+
+	"Irgendwo ziehen für neue Auswahl"+
+	"Innen ziehen zum Verschieben · Ecken zum Skalieren"+
+	"Verhältnis fixiert die Form"+
+	"Zeiger auf ein Fenster bewegen, zum Aufnehmen klicken"+
+	"Bildschirm anklicken oder Leertaste drücken"+
+	"Aufnahme · Bereich"+
+	"Aufnahme · Bildschirm"+
+	"Jetzt starten"+
+	"Aufnahmeoptionen"+
+	"Countdown"+
+	"Countdown: aus"+
+	"Zeiger anzeigen"+
+	"Zeiger: sichtbar"+
+	"Zeiger: ausgeblendet"+
+	"Bereich wählen"+
+	"Ziehen, um einen Bereich zu wählen"+
+	"Eingefrorener Bildschirm zur Bereichsauswahl"+
+	"Reel · Startet"+
+	"Reel · Stoppt"+
+	"Reel · Exportiert"+
+	"Aufnahme stoppen"+
+	"Exportiert"+
+	"Einstellungen …"+
+	"Reel beenden"+
+	"Stopp"+
+	"Neustart"+
+	"Verwerfen"+
+	"Bereich aufnehmen"+
+	"Bildschirm aufnehmen"+
+	"Fenster aufnehmen"+
+	"Letzte Aufnahme öffnen"+
+	"Reel-Schnellpanel"+
+	"Aufnahme starten"+
+	"Was aufnehmen"+
+	"Bildschirm"+
+	"Fenster"+
+	"Bereich"+
+	"Zuletzt"+
+	"Noch keine Aufnahmen"+
+	"Datei kopieren"+
+	"Einstellungen"+
+	"Beenden"+
+	"Gerade eben"+
+	"Gestern"+
+	"Reel-Einstellungen"+
+	"Allgemein"+
+	"Sprache"+
+	"System"+
+	"Video"+
+	"Bildrate"+
+	"Countdown"+
+	"Aus"+
+	"Videocodec"+
+	"Während der Aufnahme"+
+	"Zeiger anzeigen"+
+	"Den Zeiger mit aufnehmen"+
+	"Klicks hervorheben"+
+	"Ein Ring erscheint, wo du klickst"+
+	"Auf diesem System nicht verfügbar"+
+	"Kurzbefehl"+
+	"Aufnahme starten/stoppen"+
+	"Zoom markieren"+
+	"Während der Aufnahme auf den Zeiger zoomen"+
+	"Tasten drücken"+
+	"Keiner"+
+	"Kein Kurzbefehl"+
+	"Kurzbefehl entfernen"+
+	"Eine andere App nutzt diesen Kurzbefehl"+
+	"Zoom"+
+	"Auto-Zoom bei Klicks"+
+	"In neuen Aufnahmen dorthin zoomen, wo du klickst"+
+	"Zoomstufe"+
+	"Speichern"+
+	"Speichern in"+
+	"Standard"+
+	"Wählen …"+
+	"Aufnahmen speichern in"+
+	"Wählen"+
+	"Standardformat"+
+	"GIF-Bildrate"+
+	"GIF-Größe"+
+	"Über"+
+	"Danksagungen"+
+	"Open-Source-Software, die Reel nutzt"+
+	"Anzeigen"+
+	"Titel der Aufnahme"+
+	"Vorschau"+
+	"Zeitleiste"+
+	"Anfang trimmen"+
+	"Ende trimmen"+
+	"Griffe ziehen zum Trimmen · Spur anklicken zum Springen"+
+	"Format"+
+	"Verwerfen"+
+	"Speichern unter …"+
+	"Kopieren"+
+	"Speichern"+
+	"Exportiert"+
+	"Aufnahme verworfen"+
+	"Kopiert – überall einsetzen"+
+	"Die Vorschau braucht den H.264-Decoder von GStreamer: Installiere gst-libav (gstreamer1.0-libav unter Debian und Ubuntu). Speichern und Exportieren funktionieren weiterhin."+
+	"Zoomspur"+
+	"Zoomanfang"+
+	"Zoomende"+
+	"Zoom entfernen"+
+	"Zoom entfernt"+
+	"Zoom am Abspielkopf hinzufügen"+
+	"Aufnahmesteuerung"+
+	"Stoppen und speichern"+
+	"Einklappen"+
+	"Aufnahmesteuerung anzeigen"+
+	"Aufnahmesteuerung verschieben"+
+	"Aufnahme startet"+
+	"Aufnahme wird gestoppt"+
+	"Aufnahme läuft"+
+	"Zoom markiert"+
+	"Willkommen bei Reel"+
+	"Willkommen"+
+	"Bildschirmaufnahme"+
+	"Kurzbefehl"+
+	"Erteile eine Berechtigung, und schon kannst du aufnehmen."+
+	"Los geht’s"+
+	"Reel nimmt einen Bereich eines Fensters auf"+
+	"Bildschirmaufnahme erlauben"+
+	"Aktiviere Reel unter Systemeinstellungen › Datenschutz & Sicherheit › Bildschirmaufnahme und öffne Reel dann erneut."+
+	"Systemeinstellungen öffnen"+
+	"Ich habe es aktiviert"+
+	"Aktiviert"+
+	"Reel neu starten"+
+	"Warte, bis du es in den Systemeinstellungen aktivierst …"+
+	"Reel kann den Bildschirm aufnehmen"+
+	"macOS übernimmt die Berechtigung erst, wenn Reel neu geöffnet wird."+
+	"Meeting-App"+
+	"Browser"+
+	"Merk dir diesen Kurzbefehl"+
+	"Drück ihn in einer beliebigen App, um eine Bereichsaufnahme zu starten."+
+	"Kein Kurzbefehl festgelegt."+
+	"Kurzbefehl ändern"+
+	"Zurück"+
+	"Weiter"+
+	"Abschließen und aufnehmen"+
+	"Reel nutzt Bibliotheken des FFmpeg-Projekts (ffmpeg.org) unter der GNU Lesser General Public License 2.1, mit darin eingebundenem LAME unter derselben Lizenz, sowie libvpx, Opus, libxml2, Intels libvpl (Windows) und Ciscos OpenH264 (Linux) unter den unten aufgeführten BSD- und MIT-Lizenzen. Die Bibliotheken werden neben Reel als gemeinsam genutzte Bibliotheken ausgeliefert, die du durch eigene Versionen ersetzen darfst, und du darfst Reel per Reverse Engineering analysieren, um solche Änderungen zu debuggen. Ihr vollständiger Quellcode, die Release-Archive von FFmpeg und LAME mit dem auf FFmpeg angewendeten Patch, liegt jedem Reel-Release für Windows und Linux unter https://github.com/nsgo-dev/nsgo-reel/releases bei."+
+	"Dieser Build von Reel enthält keine Hinweise zu Drittanbieter-Software.",
+	[]uint16{
+		4,
+		9,
+		9,
+		3,
+		9,
+		17,
+		4,
+		7,
+		12,
+		57,
+		47,
+		2,
+		31,
+		33,
+		51,
+		28,
+		53,
+		44,
+		19,
+		22,
+		13,
+		16,
+		9,
+		14,
+		15,
+		16,
+		20,
+		15,
+		35,
+		44,
+		15,
+		14,
+		18,
+		16,
+		10,
+		17,
+		12,
+		5,
+		8,
+		9,
+		17,
+		20,
+		17,
+		23,
+		17,
+		16,
+		13,
+		10,
+		7,
+		7,
+		7,
+		20,
+		14,
+		13,
+		7,
+		11,
+		7,
+		18,
+		9,
+		7,
+		6,
+		5,
+		8,
+		9,
+		3,
+		10,
+		21,
+		15,
+		24,
+		18,
+		33,
+		34,
+		10,
+		24,
+		14,
+		43,
+		15,
+		6,
+		15,
+		20,
+		39,
+		4,
+		20,
+		48,
+		9,
+		9,
+		12,
+		8,
+		11,
+		22,
+		7,
+		14,
+		12,
+		11,
+		5,
+		12,
+		36,
+		8,
+		18,
+		8,
+		10,
+		14,
+		12,
+		56,
+		6,
+		9,
+		19,
+		8,
+		9,
+		10,
+		18,
+		30,
+		172,
+		8,
+		10,
+		8,
+		14,
+		13,
+		31,
+		17,
+		21,
+		10,
+		26,
+		29,
+		16,
+		22,
+		15,
+		13,
+		19,
+		10,
+		18,
+		10,
+		57,
+		12,
+		43,
+		27,
+		121,
+		27,
+		21,
+		9,
+		16,
+		58,
+		34,
+		69,
+		11,
+		7,
+		26,
+		72,
+		27,
+		18,
+		7,
+		6,
+		26,
+		730,
+		72,
+	})
+
+// textsEs are the messages without arguments in es.
+var textsEs = i18n.NewTexts(""+
+	"Reel"+
+	"Cancelar"+
+	"Grabar"+
+	"Esc"+
+	"Espacio"+
+	"Proporción"+
+	"Libre"+
+	"Copiado"+
+	"Deshacer"+
+	"El sistema no ha permitido que Reel grabe la pantalla."+
+	"No hay ninguna pantalla que grabar."+
+	"Aceptar"+
+	"Elige qué grabar"+
+	"Arrastra donde quieras para seleccionar"+
+	"Arrastra dentro para mover · las esquinas para redimensionar"+
+	"La proporción fija la forma"+
+	"Mueve el puntero para resaltar una ventana y haz clic para grabar"+
+	"Haz clic en una pantalla para elegirla o pulsa Espacio"+
+	"Grabando · Región"+
+	"Grabando · Pantalla"+
+	"Empezar ya"+
+	"Opciones de grabación"+
+	"Cuenta atrás"+
+	"Cuenta atrás: desactivada"+
+	"Mostrar puntero"+
+	"Puntero: visible"+
+	"Puntero: oculto"+
+	"Elige una región"+
+	"Arrastra para elegir una región"+
+	"Pantalla congelada para elegir una región"+
+	"Reel · Iniciando"+
+	"Reel · Deteniendo"+
+	"Reel · Exportando"+
+	"Detener grabación"+
+	"Exportando"+
+	"Ajustes…"+
+	"Salir de Reel"+
+	"Detener"+
+	"Reiniciar"+
+	"Descartar"+
+	"Grabar región"+
+	"Grabar pantalla"+
+	"Grabar ventana"+
+	"Abrir la última grabación"+
+	"Panel rápido de Reel"+
+	"Empezar a grabar"+
+	"Qué grabar"+
+	"Pantalla"+
+	"Ventana"+
+	"Región"+
+	"Recientes"+
+	"Aún no hay grabaciones"+
+	"Copiar archivo"+
+	"Ajustes"+
+	"Salir"+
+	"Ahora mismo"+
+	"Ayer"+
+	"Ajustes de Reel"+
+	"General"+
+	"Idioma"+
+	"Sistema"+
+	"Vídeo"+
+	"Fotogramas por segundo"+
+	"Cuenta atrás"+
+	"No"+
+	"Códec de vídeo"+
+	"Durante la grabación"+
+	"Mostrar puntero"+
+	"Incluir el puntero en las grabaciones"+
+	"Resaltar clics"+
+	"Aparece un anillo donde haces clic"+
+	"No disponible en este sistema"+
+	"Atajo de teclado"+
+	"Empezar / detener grabación"+
+	"Marcar un zoom"+
+	"Al grabar, hace zoom en el puntero"+
+	"Pulsa un atajo"+
+	"Ninguno"+
+	"Sin atajo"+
+	"Quitar atajo"+
+	"Otra app usa este atajo"+
+	"Zoom"+
+	"Zoom automático en los clics"+
+	"Hace zoom donde haces clic en las grabaciones nuevas"+
+	"Nivel de zoom"+
+	"Guardado"+
+	"Guardar en"+
+	"Predeterminada"+
+	"Elegir…"+
+	"Guardar grabaciones en"+
+	"Elegir"+
+	"Formato predeterminado"+
+	"Fotogramas por segundo del GIF"+
+	"Tamaño del GIF"+
+	"Acerca de"+
+	"Reconocimientos"+
+	"Software de código abierto que usa Reel"+
+	"Mostrar"+
+	"Título de la grabación"+
+	"Vista previa"+
+	"Línea de tiempo"+
+	"Inicio del recorte"+
+	"Final del recorte"+
+	"Arrastra los tiradores para recortar · haz clic en la pista para saltar"+
+	"Formato"+
+	"Descartar"+
+	"Guardar como…"+
+	"Copiar"+
+	"Guardar"+
+	"Exportando"+
+	"Grabación descartada"+
+	"Copiado: pégalo donde quieras"+
+	"La vista previa necesita el decodificador H.264 de GStreamer: instala gst-libav (gstreamer1.0-libav en Debian y Ubuntu). Guardar y exportar siguen funcionando."+
+	"Pista de zoom"+
+	"Inicio del zoom"+
+	"Final del zoom"+
+	"Quitar zoom"+
+	"Zoom quitado"+
+	"Añadir zoom en el cabezal"+
+	"Controles de grabación"+
+	"Detener y guardar"+
+	"Contraer"+
+	"Mostrar controles de grabación"+
+	"Mover controles de grabación"+
+	"Iniciando grabación"+
+	"Deteniendo grabación"+
+	"Grabando"+
+	"Zoom marcado"+
+	"Te damos la bienvenida a Reel"+
+	"Bienvenida"+
+	"Grabación de pantalla"+
+	"Atajo"+
+	"Concede un permiso y ya podrás grabar."+
+	"Empezar"+
+	"Reel grabando una región de una ventana"+
+	"Permite grabar la pantalla"+
+	"Activa Reel en Ajustes del Sistema › Privacidad y seguridad › Grabación de pantalla y vuelve a abrir Reel."+
+	"Abrir Ajustes del Sistema"+
+	"Ya lo he activado"+
+	"Activado"+
+	"Reiniciar Reel"+
+	"Esperando a que lo actives en Ajustes del Sistema…"+
+	"Reel puede grabar la pantalla"+
+	"macOS lo aplica cuando Reel se vuelve a abrir."+
+	"Reuniones"+
+	"Navegador"+
+	"Recuerda este atajo"+
+	"Púlsalo en cualquier app para grabar una región."+
+	"No hay ningún atajo definido."+
+	"Cambiar atajo"+
+	"Atrás"+
+	"Siguiente"+
+	"Terminar y grabar"+
+	"Reel usa bibliotecas del proyecto FFmpeg (ffmpeg.org) bajo la GNU Lesser General Public License 2.1, con LAME enlazado en ellas bajo la misma licencia, y libvpx, Opus, libxml2, libvpl de Intel (Windows) y OpenH264 de Cisco (Linux) bajo las licencias BSD y MIT que figuran a continuación. Las bibliotecas se distribuyen junto a Reel como bibliotecas compartidas, que puedes sustituir por versiones propias, y puedes aplicar ingeniería inversa a Reel para depurar esos cambios. Su código fuente completo, los archivos de las versiones de FFmpeg y LAME con el parche aplicado a FFmpeg, se adjunta a cada versión de Reel para Windows y Linux en https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"Esta compilación de Reel no incluye avisos de terceros.",
+	[]uint16{
+		4,
+		8,
+		6,
+		3,
+		7,
+		11,
+		5,
+		7,
+		8,
+		54,
+		35,
+		7,
+		17,
+		39,
+		61,
+		28,
+		65,
+		54,
+		19,
+		20,
+		10,
+		22,
+		13,
+		26,
+		15,
+		16,
+		15,
+		17,
+		32,
+		42,
+		17,
+		18,
+		18,
+		18,
+		10,
+		10,
+		13,
+		7,
+		9,
+		9,
+		14,
+		15,
+		14,
+		27,
+		21,
+		16,
+		11,
+		8,
+		7,
+		7,
+		9,
+		23,
+		14,
+		7,
+		5,
+		11,
+		4,
+		15,
+		7,
+		6,
+		7,
+		6,
+		22,
+		13,
+		2,
+		16,
+		21,
+		15,
+		37,
+		14,
+		34,
+		29,
+		16,
+		28,
+		14,
+		34,
+		14,
+		7,
+		9,
+		12,
+		23,
+		4,
+		29,
+		52,
+		13,
+		8,
+		10,
+		14,
+		9,
+		22,
+		6,
+		22,
+		30,
+		15,
+		9,
+		15,
+		40,
+		7,
+		24,
+		12,
+		16,
+		18,
+		17,
+		72,
+		7,
+		9,
+		15,
+		6,
+		7,
+		10,
+		21,
+		30,
+		159,
+		13,
+		15,
+		14,
+		11,
+		12,
+		26,
+		23,
+		17,
+		8,
+		31,
+		29,
+		20,
+		21,
+		8,
+		12,
+		29,
+		10,
+		22,
+		5,
+		39,
+		7,
+		40,
+		26,
+		111,
+		25,
+		17,
+		8,
+		14,
+		52,
+		29,
+		46,
+		9,
+		9,
+		19,
+		50,
+		30,
+		13,
+		6,
+		9,
+		17,
+		692,
+		56,
+	})
+
+// textsFr are the messages without arguments in fr.
+var textsFr = i18n.NewTexts(""+
+	"Reel"+
+	"Annuler"+
+	"Enregistrer"+
+	"Échap"+
+	"Espace"+
+	"Format"+
+	"Libre"+
+	"Copié"+
+	"Annuler"+
+	"Le système n’a pas autorisé Reel à enregistrer l’écran."+
+	"Aucun écran à enregistrer."+
+	"OK"+
+	"Choisissez quoi enregistrer"+
+	"Glissez n’importe où pour sélectionner"+
+	"Glissez à l’intérieur pour déplacer · les coins pour redimensionner"+
+	"Le format verrouille la forme"+
+	"Survolez une fenêtre pour la mettre en évidence, cliquez pour l’enregistrer"+
+	"Cliquez sur un écran pour le choisir, ou appuyez sur Espace"+
+	"Enregistrement · Zone"+
+	"Enregistrement · Écran"+
+	"Commencer"+
+	"Options d’enregistrement"+
+	"Compte à rebours"+
+	"Compte à rebours\u00a0: désactivé"+
+	"Afficher le pointeur"+
+	"Pointeur\u00a0: affiché"+
+	"Pointeur\u00a0: masqué"+
+	"Choisir une zone"+
+	"Faites glisser pour choisir une zone"+
+	"Écran figé sur lequel choisir une zone"+
+	"Reel · Démarrage"+
+	"Reel · Arrêt"+
+	"Reel · Exportation"+
+	"Arrêter l’enregistrement"+
+	"Exportation"+
+	"Réglages…"+
+	"Quitter Reel"+
+	"Arrêter"+
+	"Recommencer"+
+	"Supprimer"+
+	"Enregistrer une zone"+
+	"Enregistrer un écran"+
+	"Enregistrer une fenêtre"+
+	"Ouvrir le dernier enregistrement"+
+	"Panneau rapide de Reel"+
+	"Lancer l’enregistrement"+
+	"Quoi enregistrer"+
+	"Écran"+
+	"Fenêtre"+
+	"Zone"+
+	"Récents"+
+	"Aucun enregistrement pour l’instant"+
+	"Copier le fichier"+
+	"Réglages"+
+	"Quitter"+
+	"À l’instant"+
+	"Hier"+
+	"Réglages de Reel"+
+	"Général"+
+	"Langue"+
+	"Système"+
+	"Vidéo"+
+	"Fréquence d’images"+
+	"Compte à rebours"+
+	"Non"+
+	"Codec vidéo"+
+	"Pendant l’enregistrement"+
+	"Afficher le pointeur"+
+	"Inclure le pointeur dans les enregistrements"+
+	"Mettre en évidence les clics"+
+	"Un cercle apparaît là où vous cliquez"+
+	"Non disponible sur ce système"+
+	"Raccourci clavier"+
+	"Lancer / arrêter l’enregistrement"+
+	"Marquer un zoom"+
+	"Pendant l’enregistrement, zoome sur le pointeur"+
+	"Tapez un raccourci"+
+	"Aucun"+
+	"Aucun raccourci"+
+	"Supprimer le raccourci"+
+	"Une autre app utilise ce raccourci"+
+	"Zoom"+
+	"Zoom automatique sur les clics"+
+	"Zoome là où vous cliquez dans les nouveaux enregistrements"+
+	"Niveau de zoom"+
+	"Sauvegarde"+
+	"Sauvegarder dans"+
+	"Par défaut"+
+	"Choisir…"+
+	"Sauvegarder les enregistrements dans"+
+	"Choisir"+
+	"Format par défaut"+
+	"Fréquence d’images du GIF"+
+	"Taille du GIF"+
+	"À propos"+
+	"Remerciements"+
+	"Logiciels open source utilisés par Reel"+
+	"Afficher"+
+	"Titre de l’enregistrement"+
+	"Aperçu"+
+	"Barre de montage"+
+	"Début de la coupe"+
+	"Fin de la coupe"+
+	"Faites glisser les poignées pour couper · cliquez sur la piste pour vous déplacer"+
+	"Format"+
+	"Supprimer"+
+	"Sauvegarder sous…"+
+	"Copier"+
+	"Sauvegarder"+
+	"Exportation"+
+	"Enregistrement supprimé"+
+	"Copié — collez-le où vous voulez"+
+	"L’aperçu nécessite le décodeur H.264 de GStreamer\u00a0: installez gst-libav (gstreamer1.0-libav sur Debian et Ubuntu). La sauvegarde et l’exportation fonctionnent toujours."+
+	"Piste de zoom"+
+	"Début du zoom"+
+	"Fin du zoom"+
+	"Supprimer le zoom"+
+	"Zoom supprimé"+
+	"Ajouter un zoom à la tête de lecture"+
+	"Commandes d’enregistrement"+
+	"Arrêter et sauvegarder"+
+	"Réduire"+
+	"Afficher les commandes d’enregistrement"+
+	"Déplacer les commandes d’enregistrement"+
+	"Démarrage de l’enregistrement"+
+	"Arrêt de l’enregistrement"+
+	"Enregistrement"+
+	"Zoom marqué"+
+	"Bienvenue dans Reel"+
+	"Bienvenue"+
+	"Enregistrement de l’écran"+
+	"Raccourci"+
+	"Une seule autorisation à accorder, et vous pouvez enregistrer."+
+	"Commencer"+
+	"Reel enregistrant une zone d’une fenêtre"+
+	"Autorisez l’enregistrement de l’écran"+
+	"Activez Reel dans Réglages Système › Confidentialité et sécurité › Enregistrement de l’écran, puis rouvrez Reel."+
+	"Ouvrir Réglages Système"+
+	"C’est activé"+
+	"Activé"+
+	"Redémarrer Reel"+
+	"En attente de l’activation dans Réglages Système…"+
+	"Reel peut enregistrer l’écran"+
+	"macOS l’applique une fois Reel rouvert."+
+	"App de réunion"+
+	"Navigateur"+
+	"Retenez ce raccourci"+
+	"Utilisez-le dans n’importe quelle app pour enregistrer une zone."+
+	"Aucun raccourci n’est défini."+
+	"Modifier le raccourci"+
+	"Retour"+
+	"Suivant"+
+	"Terminer et enregistrer"+
+	"Reel utilise des bibliothèques du projet FFmpeg (ffmpeg.org) sous la GNU Lesser General Public License 2.1, avec LAME lié à celles-ci sous la même licence, ainsi que libvpx, Opus, libxml2, libvpl d’Intel (Windows) et OpenH264 de Cisco (Linux) sous les licences BSD et MIT ci-dessous. Les bibliothèques sont fournies avec Reel sous forme de bibliothèques partagées, que vous pouvez remplacer par vos propres versions, et vous pouvez procéder à l’ingénierie inverse de Reel pour déboguer de telles modifications. Leur code source complet, les archives des versions de FFmpeg et de LAME avec le correctif appliqué à FFmpeg, est joint à chaque version de Reel pour Windows et Linux sur https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"Cette version de Reel ne comporte aucune mention de tiers.",
+	[]uint16{
+		4,
+		7,
+		11,
+		6,
+		6,
+		6,
+		5,
+		6,
+		7,
+		63,
+		28,
+		2,
+		27,
+		42,
+		73,
+		29,
+		79,
+		60,
+		22,
+		24,
+		9,
+		26,
+		17,
+		32,
+		20,
+		20,
+		19,
+		16,
+		36,
+		40,
+		18,
+		14,
+		19,
+		27,
+		11,
+		12,
+		12,
+		8,
+		11,
+		9,
+		20,
+		21,
+		24,
+		32,
+		22,
+		25,
+		16,
+		6,
+		8,
+		4,
+		8,
+		37,
+		17,
+		9,
+		7,
+		14,
+		4,
+		17,
+		9,
+		6,
+		8,
+		6,
+		21,
+		17,
+		3,
+		12,
+		26,
+		20,
+		44,
+		29,
+		40,
+		30,
+		17,
+		36,
+		15,
+		49,
+		18,
+		5,
+		15,
+		22,
+		34,
+		4,
+		30,
+		60,
+		14,
+		10,
+		16,
+		11,
+		10,
+		36,
+		7,
+		18,
+		28,
+		13,
+		9,
+		13,
+		40,
+		8,
+		27,
+		7,
+		16,
+		18,
+		15,
+		84,
+		6,
+		9,
+		19,
+		6,
+		11,
+		11,
+		24,
+		36,
+		176,
+		13,
+		14,
+		11,
+		17,
+		14,
+		38,
+		28,
+		23,
+		8,
+		41,
+		42,
+		32,
+		28,
+		14,
+		12,
+		19,
+		9,
+		28,
+		9,
+		63,
+		9,
+		43,
+		42,
+		124,
+		25,
+		15,
+		7,
+		16,
+		55,
+		32,
+		41,
+		15,
+		10,
+		20,
+		66,
+		32,
+		21,
+		6,
+		7,
+		23,
+		747,
+		58,
+	})
+
+// textsId are the messages without arguments in id.
+var textsId = i18n.NewTexts(""+
+	"Reel"+
+	"Batal"+
+	"Rekam"+
+	"Esc"+
+	"Spasi"+
+	"Rasio aspek"+
+	"Bebas"+
+	"Disalin"+
+	"Urungkan"+
+	"Sistem tidak mengizinkan Reel merekam layar."+
+	"Tidak ada layar untuk direkam."+
+	"OK"+
+	"Pilih yang akan direkam"+
+	"Seret di mana saja untuk pilihan baru"+
+	"Seret di dalam untuk memindahkan · seret sudut untuk mengubah ukuran"+
+	"Rasio mengunci bentuk"+
+	"Arahkan penunjuk untuk menyorot jendela, klik untuk merekam"+
+	"Klik layar untuk memilihnya, atau tekan Spasi"+
+	"Merekam · Area"+
+	"Merekam · Layar"+
+	"Mulai sekarang"+
+	"Opsi rekaman"+
+	"Hitung mundur"+
+	"Hitung mundur: mati"+
+	"Tampilkan Penunjuk"+
+	"Penunjuk: ditampilkan"+
+	"Penunjuk: disembunyikan"+
+	"Pilih Area"+
+	"Seret untuk memilih area"+
+	"Layar yang dibekukan untuk memilih area"+
+	"Reel · Memulai"+
+	"Reel · Menghentikan"+
+	"Reel · Mengekspor"+
+	"Hentikan rekaman"+
+	"Mengekspor"+
+	"Pengaturan…"+
+	"Keluar dari Reel"+
+	"Hentikan"+
+	"Mulai Ulang"+
+	"Buang"+
+	"Rekam Area"+
+	"Rekam Layar"+
+	"Rekam Jendela"+
+	"Buka Rekaman Terakhir"+
+	"Panel cepat Reel"+
+	"Mulai Merekam"+
+	"Yang akan direkam"+
+	"Layar"+
+	"Jendela"+
+	"Area"+
+	"Terbaru"+
+	"Belum ada rekaman"+
+	"Salin file"+
+	"Pengaturan"+
+	"Keluar"+
+	"Baru saja"+
+	"Kemarin"+
+	"Pengaturan Reel"+
+	"Umum"+
+	"Bahasa"+
+	"Sistem"+
+	"Video"+
+	"Laju bingkai"+
+	"Hitung mundur"+
+	"Mati"+
+	"Codec video"+
+	"Saat merekam"+
+	"Tampilkan penunjuk"+
+	"Sertakan penunjuk dalam rekaman"+
+	"Sorot klik"+
+	"Lingkaran muncul di tempat Anda mengeklik"+
+	"Tidak tersedia di sistem ini"+
+	"Pintasan"+
+	"Mulai / hentikan rekaman"+
+	"Tandai zoom"+
+	"Saat merekam, zoom ke arah penunjuk"+
+	"Ketik pintasan"+
+	"Tidak ada"+
+	"Tanpa pintasan"+
+	"Hapus pintasan"+
+	"App lain memakai pintasan ini"+
+	"Zoom"+
+	"Zoom otomatis saat klik"+
+	"Zoom ke tempat Anda mengeklik di rekaman baru"+
+	"Tingkat zoom"+
+	"Penyimpanan"+
+	"Simpan ke"+
+	"Bawaan"+
+	"Pilih…"+
+	"Simpan Rekaman Ke"+
+	"Pilih"+
+	"Format bawaan"+
+	"Laju bingkai GIF"+
+	"Ukuran GIF"+
+	"Tentang"+
+	"Pengakuan"+
+	"Perangkat lunak sumber terbuka yang digunakan Reel"+
+	"Tampilkan"+
+	"Judul rekaman"+
+	"Pratinjau"+
+	"Linimasa"+
+	"Awal pangkasan"+
+	"Akhir pangkasan"+
+	"Seret gagang untuk memangkas · klik trek untuk melompat"+
+	"Format"+
+	"Buang"+
+	"Simpan Sebagai…"+
+	"Salin"+
+	"Simpan"+
+	"Mengekspor"+
+	"Rekaman dibuang"+
+	"Disalin — tempel di mana saja"+
+	"Pratinjau memerlukan dekoder H.264 dari GStreamer: pasang gst-libav (gstreamer1.0-libav di Debian dan Ubuntu). Menyimpan dan mengekspor tetap berfungsi."+
+	"Trek zoom"+
+	"Awal zoom"+
+	"Akhir zoom"+
+	"Hapus zoom"+
+	"Zoom dihapus"+
+	"Tambah zoom di posisi putar"+
+	"Kontrol rekaman"+
+	"Hentikan dan simpan"+
+	"Ciutkan"+
+	"Tampilkan kontrol rekaman"+
+	"Pindahkan kontrol rekaman"+
+	"Memulai rekaman"+
+	"Menghentikan rekaman"+
+	"Merekam"+
+	"Zoom ditandai"+
+	"Selamat datang di Reel"+
+	"Selamat Datang"+
+	"Perekaman Layar"+
+	"Pintasan"+
+	"Berikan satu izin, lalu Anda siap merekam."+
+	"Mulai"+
+	"Reel merekam area sebuah jendela"+
+	"Izinkan perekaman layar"+
+	"Nyalakan Reel di Pengaturan Sistem › Privasi & Keamanan › Perekaman Layar, lalu buka kembali Reel."+
+	"Buka Pengaturan Sistem"+
+	"Sudah saya nyalakan"+
+	"Sudah menyala"+
+	"Mulai Ulang Reel"+
+	"Menunggu Anda menyalakannya di Pengaturan Sistem…"+
+	"Reel dapat merekam layar"+
+	"macOS menerapkannya setelah Reel dibuka kembali."+
+	"App rapat"+
+	"Peramban"+
+	"Ingat pintasan ini"+
+	"Tekan di app mana pun untuk mulai merekam area."+
+	"Belum ada pintasan."+
+	"Ubah pintasan"+
+	"Kembali"+
+	"Lanjut"+
+	"Selesai dan rekam"+
+	"Reel menggunakan pustaka dari proyek FFmpeg (ffmpeg.org) di bawah GNU Lesser General Public License 2.1, dengan LAME yang ditautkan ke dalamnya di bawah lisensi yang sama, serta libvpx, Opus, libxml2, libvpl dari Intel (Windows), dan OpenH264 dari Cisco (Linux) di bawah lisensi BSD dan MIT berikut. Pustaka-pustaka ini disertakan bersama Reel sebagai pustaka bersama (shared library) yang boleh Anda ganti dengan versi Anda sendiri, dan Anda boleh merekayasa balik Reel untuk men-debug perubahan tersebut. Kode sumber lengkapnya, yaitu arsip rilis FFmpeg dan LAME beserta patch yang diterapkan pada FFmpeg, dilampirkan pada setiap rilis Reel untuk Windows dan Linux di https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"Build Reel ini tidak mencantumkan pemberitahuan pihak ketiga.",
+	[]uint16{
+		4,
+		5,
+		5,
+		3,
+		5,
+		11,
+		5,
+		7,
+		8,
+		44,
+		30,
+		2,
+		23,
+		37,
+		69,
+		21,
+		59,
+		45,
+		15,
+		16,
+		14,
+		12,
+		13,
+		19,
+		18,
+		21,
+		23,
+		10,
+		24,
+		39,
+		15,
+		20,
+		18,
+		16,
+		10,
+		13,
+		16,
+		8,
+		11,
+		5,
+		10,
+		11,
+		13,
+		21,
+		16,
+		13,
+		17,
+		5,
+		7,
+		4,
+		7,
+		17,
+		10,
+		10,
+		6,
+		9,
+		7,
+		15,
+		4,
+		6,
+		6,
+		5,
+		12,
+		13,
+		4,
+		11,
+		12,
+		18,
+		31,
+		10,
+		41,
+		28,
+		8,
+		24,
+		11,
+		35,
+		14,
+		9,
+		14,
+		14,
+		29,
+		4,
+		23,
+		45,
+		12,
+		11,
+		9,
+		6,
+		8,
+		17,
+		5,
+		13,
+		16,
+		10,
+		7,
+		9,
+		50,
+		9,
+		13,
+		9,
+		8,
+		14,
+		15,
+		56,
+		6,
+		5,
+		17,
+		5,
+		6,
+		10,
+		15,
+		31,
+		152,
+		9,
+		9,
+		10,
+		10,
+		12,
+		27,
+		15,
+		19,
+		7,
+		25,
+		25,
+		15,
+		20,
+		7,
+		13,
+		22,
+		14,
+		15,
+		8,
+		42,
+		5,
+		32,
+		23,
+		102,
+		22,
+		19,
+		13,
+		16,
+		51,
+		24,
+		48,
+		9,
+		8,
+		18,
+		47,
+		19,
+		13,
+		7,
+		6,
+		17,
+		717,
+		61,
+	})
+
+// textsIt are the messages without arguments in it.
+var textsIt = i18n.NewTexts(""+
+	"Reel"+
+	"Annulla"+
+	"Registra"+
+	"Esc"+
+	"Spazio"+
+	"Proporzioni"+
+	"Libero"+
+	"Copiato"+
+	"Annulla"+
+	"Il sistema non ha consentito a Reel di registrare lo schermo."+
+	"Nessuno schermo da registrare."+
+	"OK"+
+	"Scegli cosa registrare"+
+	"Trascina ovunque per una nuova selezione"+
+	"Trascina all’interno per spostare · gli angoli per ridimensionare"+
+	"Le proporzioni bloccano la forma"+
+	"Sposta il puntatore per evidenziare una finestra, fai clic per registrare"+
+	"Fai clic su uno schermo per sceglierlo o premi Spazio"+
+	"Registrazione · Area"+
+	"Registrazione · Schermo"+
+	"Inizia ora"+
+	"Opzioni di registrazione"+
+	"Conto alla rovescia"+
+	"Conto alla rovescia: disattivato"+
+	"Mostra puntatore"+
+	"Puntatore: visibile"+
+	"Puntatore: nascosto"+
+	"Scegli un’area"+
+	"Trascina per scegliere un’area"+
+	"Schermata fissa su cui scegliere un’area"+
+	"Reel · Avvio"+
+	"Reel · Interruzione"+
+	"Reel · Esportazione"+
+	"Interrompi registrazione"+
+	"Esportazione in corso"+
+	"Impostazioni…"+
+	"Esci da Reel"+
+	"Interrompi"+
+	"Ricomincia"+
+	"Scarta"+
+	"Registra area"+
+	"Registra schermo"+
+	"Registra finestra"+
+	"Apri ultima registrazione"+
+	"Pannello rapido di Reel"+
+	"Avvia registrazione"+
+	"Cosa registrare"+
+	"Schermo"+
+	"Finestra"+
+	"Area"+
+	"Recenti"+
+	"Ancora nessuna registrazione"+
+	"Copia file"+
+	"Impostazioni"+
+	"Esci"+
+	"Adesso"+
+	"Ieri"+
+	"Impostazioni di Reel"+
+	"Generali"+
+	"Lingua"+
+	"Sistema"+
+	"Video"+
+	"Frequenza fotogrammi"+
+	"Conto alla rovescia"+
+	"No"+
+	"Codec video"+
+	"Durante la registrazione"+
+	"Mostra puntatore"+
+	"Includi il puntatore nelle registrazioni"+
+	"Evidenzia clic"+
+	"Compare un cerchio dove fai clic"+
+	"Non disponibile su questo sistema"+
+	"Scorciatoia da tastiera"+
+	"Avvia / interrompi registrazione"+
+	"Segna uno zoom"+
+	"Durante la registrazione, ingrandisce sul puntatore"+
+	"Premi una scorciatoia"+
+	"Nessuna"+
+	"Nessuna scorciatoia"+
+	"Rimuovi scorciatoia"+
+	"Un’altra app usa questa scorciatoia"+
+	"Zoom"+
+	"Zoom automatico sui clic"+
+	"Ingrandisce dove fai clic nelle nuove registrazioni"+
+	"Livello di zoom"+
+	"Salvataggio"+
+	"Salva in"+
+	"Predefinita"+
+	"Scegli…"+
+	"Salva le registrazioni in"+
+	"Scegli"+
+	"Formato predefinito"+
+	"Frequenza fotogrammi GIF"+
+	"Dimensioni GIF"+
+	"Info"+
+	"Riconoscimenti"+
+	"Software open source usato da Reel"+
+	"Mostra"+
+	"Titolo della registrazione"+
+	"Anteprima"+
+	"Timeline"+
+	"Inizio taglio"+
+	"Fine taglio"+
+	"Trascina le maniglie per tagliare · fai clic sulla traccia per spostarti"+
+	"Formato"+
+	"Scarta"+
+	"Salva con nome…"+
+	"Copia"+
+	"Salva"+
+	"Esportazione in corso"+
+	"Registrazione scartata"+
+	"Copiato: incolla dove vuoi"+
+	"L’anteprima richiede il decodificatore H.264 di GStreamer: installa gst-libav (gstreamer1.0-libav su Debian e Ubuntu). Salvataggio ed esportazione funzionano comunque."+
+	"Traccia zoom"+
+	"Inizio zoom"+
+	"Fine zoom"+
+	"Rimuovi zoom"+
+	"Zoom rimosso"+
+	"Aggiungi zoom alla testina"+
+	"Controlli di registrazione"+
+	"Interrompi e salva"+
+	"Riduci"+
+	"Mostra controlli di registrazione"+
+	"Sposta controlli di registrazione"+
+	"Avvio della registrazione"+
+	"Interruzione della registrazione"+
+	"Registrazione in corso"+
+	"Zoom segnato"+
+	"Ti diamo il benvenuto in Reel"+
+	"Benvenuto"+
+	"Registrazione schermo"+
+	"Scorciatoia"+
+	"Concedi un’autorizzazione e puoi iniziare a registrare."+
+	"Inizia"+
+	"Reel che registra un’area di una finestra"+
+	"Consenti la registrazione dello schermo"+
+	"Attiva Reel in Impostazioni di Sistema › Privacy e sicurezza › Registrazione schermo, poi riapri Reel."+
+	"Apri Impostazioni di Sistema"+
+	"L’ho attivato"+
+	"Attivato"+
+	"Riavvia Reel"+
+	"In attesa che tu lo attivi in Impostazioni di Sistema…"+
+	"Reel può registrare lo schermo"+
+	"macOS lo applica quando Reel viene riaperto."+
+	"App riunioni"+
+	"Browser"+
+	"Ricorda questa scorciatoia"+
+	"Premila in qualsiasi app per registrare un’area."+
+	"Nessuna scorciatoia impostata."+
+	"Cambia scorciatoia"+
+	"Indietro"+
+	"Avanti"+
+	"Termina e registra"+
+	"Reel usa librerie del progetto FFmpeg (ffmpeg.org) con licenza GNU Lesser General Public License 2.1, a cui è collegato LAME con la stessa licenza, e libvpx, Opus, libxml2, libvpl di Intel (Windows) e OpenH264 di Cisco (Linux) con le licenze BSD e MIT riportate di seguito. Le librerie sono distribuite insieme a Reel come librerie condivise, che puoi sostituire con versioni tue, e puoi effettuare il reverse engineering di Reel per eseguire il debug di tali modifiche. Il loro codice sorgente completo, gli archivi delle versioni di FFmpeg e LAME con la patch applicata a FFmpeg, è allegato a ogni versione di Reel per Windows e Linux su https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"Questa build di Reel non elenca avvisi di terze parti.",
+	[]uint16{
+		4,
+		7,
+		8,
+		3,
+		6,
+		11,
+		6,
+		7,
+		7,
+		61,
+		30,
+		2,
+		22,
+		40,
+		68,
+		32,
+		73,
+		53,
+		21,
+		24,
+		10,
+		24,
+		19,
+		32,
+		16,
+		19,
+		19,
+		16,
+		32,
+		42,
+		13,
+		20,
+		20,
+		24,
+		21,
+		15,
+		12,
+		10,
+		10,
+		6,
+		13,
+		16,
+		17,
+		25,
+		23,
+		19,
+		15,
+		7,
+		8,
+		4,
+		7,
+		28,
+		10,
+		12,
+		4,
+		6,
+		4,
+		20,
+		8,
+		6,
+		7,
+		5,
+		20,
+		19,
+		2,
+		11,
+		24,
+		16,
+		40,
+		14,
+		32,
+		33,
+		23,
+		32,
+		14,
+		51,
+		21,
+		7,
+		19,
+		19,
+		37,
+		4,
+		24,
+		51,
+		15,
+		11,
+		8,
+		11,
+		9,
+		25,
+		6,
+		19,
+		24,
+		14,
+		4,
+		14,
+		34,
+		6,
+		26,
+		9,
+		8,
+		13,
+		11,
+		73,
+		7,
+		6,
+		17,
+		5,
+		5,
+		21,
+		22,
+		26,
+		169,
+		12,
+		11,
+		9,
+		12,
+		12,
+		26,
+		26,
+		18,
+		6,
+		33,
+		33,
+		25,
+		32,
+		22,
+		12,
+		29,
+		9,
+		21,
+		11,
+		57,
+		6,
+		43,
+		39,
+		106,
+		28,
+		15,
+		8,
+		12,
+		56,
+		31,
+		44,
+		12,
+		7,
+		26,
+		50,
+		30,
+		18,
+		8,
+		6,
+		18,
+		689,
+		54,
+	})
+
+// textsJa are the messages without arguments in ja.
+var textsJa = i18n.NewTexts(""+
+	"Reel"+
+	"キャンセル"+
+	"録画"+
+	"Esc"+
+	"スペース"+
+	"縦横比"+
+	"自由"+
+	"コピーしました"+
+	"取り消す"+
+	"システムが Reel による画面の録画を許可しませんでした。"+
+	"録画できるディスプレイがありません。"+
+	"OK"+
+	"録画する対象を選択"+
+	"どこでもドラッグして新しく選択"+
+	"内側をドラッグで移動 · 角をドラッグでサイズ変更"+
+	"比率を選ぶと形が固定されます"+
+	"ポインタを動かしてウインドウを選び、クリックで録画"+
+	"画面をクリックして選択、またはスペースキー"+
+	"録画 · 範囲"+
+	"録画 · 画面"+
+	"今すぐ開始"+
+	"録画オプション"+
+	"カウントダウン"+
+	"カウントダウン：オフ"+
+	"ポインタを表示"+
+	"ポインタ：表示"+
+	"ポインタ：非表示"+
+	"範囲を選択"+
+	"ドラッグして範囲を選択"+
+	"範囲を選ぶための画面の静止画"+
+	"Reel · 開始中"+
+	"Reel · 停止中"+
+	"Reel · 書き出し中"+
+	"録画を停止"+
+	"書き出し中"+
+	"設定…"+
+	"Reel を終了"+
+	"停止"+
+	"やり直す"+
+	"破棄"+
+	"範囲を録画"+
+	"画面を録画"+
+	"ウインドウを録画"+
+	"前回の録画を開く"+
+	"Reel クイックパネル"+
+	"録画を開始"+
+	"録画する対象"+
+	"画面"+
+	"ウインドウ"+
+	"範囲"+
+	"最近の録画"+
+	"まだ録画はありません"+
+	"ファイルをコピー"+
+	"設定"+
+	"終了"+
+	"たった今"+
+	"昨日"+
+	"Reel 設定"+
+	"一般"+
+	"言語"+
+	"システム"+
+	"ビデオ"+
+	"フレームレート"+
+	"カウントダウン"+
+	"オフ"+
+	"ビデオコーデック"+
+	"録画中"+
+	"ポインタを表示"+
+	"録画にポインタを含めます"+
+	"クリックを強調表示"+
+	"クリックした場所にリングが表示されます"+
+	"このシステムでは使用できません"+
+	"ショートカット"+
+	"録画の開始／停止"+
+	"ズームをマーク"+
+	"録画中にポインタの位置をズーム"+
+	"キーを入力"+
+	"なし"+
+	"ショートカットなし"+
+	"ショートカットを削除"+
+	"ほかのアプリがこのショートカットを使用しています"+
+	"ズーム"+
+	"クリック時に自動ズーム"+
+	"新しい録画でクリックした場所をズーム"+
+	"ズーム倍率"+
+	"保存"+
+	"保存先"+
+	"デフォルト"+
+	"選択…"+
+	"録画の保存先"+
+	"選択"+
+	"デフォルトの形式"+
+	"GIF のフレームレート"+
+	"GIF のサイズ"+
+	"情報"+
+	"謝辞"+
+	"Reel が使用しているオープンソースソフトウェア"+
+	"表示"+
+	"録画のタイトル"+
+	"プレビュー"+
+	"タイムライン"+
+	"トリムの開始点"+
+	"トリムの終了点"+
+	"ハンドルをドラッグしてトリム · トラックをクリックして移動"+
+	"形式"+
+	"破棄"+
+	"別名で保存…"+
+	"コピー"+
+	"保存"+
+	"書き出し中"+
+	"録画を破棄しました"+
+	"コピーしました。どこにでもペーストできます"+
+	"プレビューには GStreamer の H.264 デコーダが必要です。gst-libav（Debian と Ubuntu では gstreamer1.0-libav）をインストールしてください。保存と書き出しはこのままでも使えます。"+
+	"ズームトラック"+
+	"ズームの開始点"+
+	"ズームの終了点"+
+	"ズームを削除"+
+	"ズームを削除しました"+
+	"再生位置にズームを追加"+
+	"録画コントロール"+
+	"停止して保存"+
+	"折りたたむ"+
+	"録画コントロールを表示"+
+	"録画コントロールを移動"+
+	"録画を開始しています"+
+	"録画を停止しています"+
+	"録画中"+
+	"ズームをマークしました"+
+	"Reel へようこそ"+
+	"ようこそ"+
+	"画面収録"+
+	"ショートカット"+
+	"ひとつ許可するだけで、すぐに録画できます。"+
+	"はじめる"+
+	"ウインドウの一部の範囲を録画している Reel"+
+	"画面収録を許可"+
+	"「システム設定」›「プライバシーとセキュリティ」›「画面収録」で Reel をオンにして、Reel を開き直してください。"+
+	"システム設定を開く"+
+	"オンにしました"+
+	"オンになっています"+
+	"Reel を再起動"+
+	"システム設定でオンにするのを待っています…"+
+	"Reel で画面を録画できます"+
+	"Reel を開き直すと macOS で有効になります。"+
+	"会議アプリ"+
+	"ブラウザ"+
+	"このショートカットを覚えておきましょう"+
+	"どのアプリでもこれを押せば、範囲の録画を開始できます。"+
+	"ショートカットが設定されていません。"+
+	"ショートカットを変更"+
+	"戻る"+
+	"次へ"+
+	"完了して録画"+
+	"Reel は FFmpeg プロジェクト（ffmpeg.org）のライブラリを GNU Lesser General Public License 2.1 のもとで使用しており、それらには同じライセンスのもとで LAME がリンクされています。また、libvpx、Opus、libxml2、Intel の libvpl（Windows）、Cisco の OpenH264（Linux）を以下の BSD および MIT ライセンスのもとで使用しています。これらのライブラリは共有ライブラリとして Reel に同梱されており、ご自身で用意したバージョンに置き換えることができます。また、そうした変更をデバッグするために Reel をリバースエンジニアリングすることもできます。完全なソースコード（FFmpeg と LAME のリリースアーカイブ、および FFmpeg に適用したパッチ）は、Windows 版と Linux 版の Reel の各リリースに添付しています：https://github.com/nsgo-dev/nsgo-reel/releases"+
+	"このビルドの Reel には、サードパーティの通知はありません。",
+	[]uint16{
+		4,
+		15,
+		6,
+		3,
+		12,
+		9,
+		6,
+		21,
+		12,
+		78,
+		54,
+		2,
+		27,
+		45,
+		70,
+		42,
+		75,
+		63,
+		16,
+		16,
+		15,
+		21,
+		21,
+		30,
+		21,
+		21,
+		24,
+		15,
+		33,
+		42,
+		17,
+		17,
+		23,
+		15,
+		15,
+		9,
+		14,
+		6,
+		12,
+		6,
+		15,
+		15,
+		24,
+		24,
+		26,
+		15,
+		18,
+		6,
+		15,
+		6,
+		15,
+		30,
+		24,
+		6,
+		6,
+		12,
+		6,
+		11,
+		6,
+		6,
+		12,
+		9,
+		21,
+		21,
+		6,
+		24,
+		9,
+		21,
+		36,
+		27,
+		57,
+		45,
+		21,
+		24,
+		21,
+		45,
+		15,
+		6,
+		27,
+		30,
+		72,
+		9,
+		33,
+		54,
+		15,
+		6,
+		9,
+		15,
+		9,
+		18,
+		6,
+		24,
+		28,
+		16,
+		6,
+		6,
+		65,
+		6,
+		21,
+		15,
+		18,
+		21,
+		21,
+		85,
+		6,
+		6,
+		18,
+		9,
+		6,
+		15,
+		27,
+		63,
+		229,
+		21,
+		21,
+		21,
+		18,
+		30,
+		33,
+		24,
+		18,
+		15,
+		33,
+		33,
+		30,
+		30,
+		9,
+		33,
+		20,
+		12,
+		12,
+		21,
+		63,
+		12,
+		59,
+		21,
+		161,
+		27,
+		21,
+		27,
+		17,
+		63,
+		35,
+		57,
+		15,
+		12,
+		57,
+		81,
+		54,
+		30,
+		6,
+		6,
+		18,
+		967,
+		84,
+	})
+
+// textsKo are the messages without arguments in ko.
+var textsKo = i18n.NewTexts(""+
+	"Reel"+
+	"취소"+
+	"녹화"+
+	"Esc"+
+	"스페이스"+
+	"화면 비율"+
+	"자유"+
+	"복사됨"+
+	"실행 취소"+
+	"시스템이 Reel의 화면 녹화를 허용하지 않았습니다."+
+	"녹화할 디스플레이가 없습니다."+
+	"확인"+
+	"녹화할 대상 선택"+
+	"아무 곳이나 드래그하여 새로 선택"+
+	"안쪽을 드래그하여 이동 · 모서리를 드래그하여 크기 조절"+
+	"비율을 고르면 모양이 고정됨"+
+	"포인터를 움직여 윈도우를 강조하고, 클릭하여 녹화"+
+	"화면을 클릭하여 선택하거나 스페이스 바를 누르세요"+
+	"녹화 · 영역"+
+	"녹화 · 화면"+
+	"지금 시작"+
+	"녹화 옵션"+
+	"카운트다운"+
+	"카운트다운: 끔"+
+	"포인터 보기"+
+	"포인터: 표시"+
+	"포인터: 숨김"+
+	"영역 선택"+
+	"드래그하여 영역 선택"+
+	"영역을 선택할 화면 정지 이미지"+
+	"Reel · 시작하는 중"+
+	"Reel · 정지하는 중"+
+	"Reel · 내보내는 중"+
+	"녹화 정지"+
+	"내보내는 중"+
+	"설정…"+
+	"Reel 종료"+
+	"정지"+
+	"다시 녹화"+
+	"버리기"+
+	"영역 녹화"+
+	"화면 녹화"+
+	"윈도우 녹화"+
+	"마지막 녹화 열기"+
+	"Reel 빠른 패널"+
+	"녹화 시작"+
+	"녹화할 대상"+
+	"화면"+
+	"윈도우"+
+	"영역"+
+	"최근 녹화"+
+	"아직 녹화가 없습니다"+
+	"파일 복사"+
+	"설정"+
+	"종료"+
+	"방금"+
+	"어제"+
+	"Reel 설정"+
+	"일반"+
+	"언어"+
+	"시스템"+
+	"비디오"+
+	"프레임률"+
+	"카운트다운"+
+	"끔"+
+	"비디오 코덱"+
+	"녹화 중"+
+	"포인터 보기"+
+	"녹화에 포인터 포함"+
+	"클릭 강조"+
+	"클릭한 곳에 원이 나타납니다"+
+	"이 시스템에서는 사용할 수 없음"+
+	"단축키"+
+	"녹화 시작/정지"+
+	"확대 마커 추가"+
+	"녹화 중 포인터 위치 확대"+
+	"단축키 입력"+
+	"없음"+
+	"단축키 없음"+
+	"단축키 제거"+
+	"다른 앱에서 이 단축키를 사용 중입니다"+
+	"확대"+
+	"클릭 시 자동 확대"+
+	"새 녹화에서 클릭한 곳을 확대"+
+	"확대 배율"+
+	"저장"+
+	"저장 위치"+
+	"기본값"+
+	"선택…"+
+	"녹화 저장 위치"+
+	"선택"+
+	"기본 포맷"+
+	"GIF 프레임률"+
+	"GIF 크기"+
+	"정보"+
+	"감사의 말"+
+	"Reel이 사용하는 오픈 소스 소프트웨어"+
+	"보기"+
+	"녹화 제목"+
+	"미리보기"+
+	"타임라인"+
+	"다듬기 시작점"+
+	"다듬기 끝점"+
+	"핸들을 드래그하여 다듬기 · 트랙을 클릭하여 이동"+
+	"포맷"+
+	"버리기"+
+	"다른 이름으로 저장…"+
+	"복사"+
+	"저장"+
+	"내보내는 중"+
+	"녹화를 버렸습니다"+
+	"복사됨 — 어디에든 붙여넣을 수 있습니다"+
+	"미리보기에는 GStreamer의 H.264 디코더가 필요합니다. gst-libav(Debian과 Ubuntu에서는 gstreamer1.0-libav)를 설치하세요. 저장과 내보내기는 그대로 사용할 수 있습니다."+
+	"확대 트랙"+
+	"확대 시작점"+
+	"확대 끝점"+
+	"확대 제거"+
+	"확대 제거됨"+
+	"재생 위치에 확대 추가"+
+	"녹화 컨트롤"+
+	"정지 및 저장"+
+	"접기"+
+	"녹화 컨트롤 보기"+
+	"녹화 컨트롤 이동"+
+	"녹화를 시작하는 중"+
+	"녹화를 정지하는 중"+
+	"녹화 중"+
+	"확대 마커 추가됨"+
+	"Reel에 오신 것을 환영합니다"+
+	"환영합니다"+
+	"화면 기록"+
+	"단축키"+
+	"권한 하나만 허용하면 바로 녹화할 수 있습니다."+
+	"시작하기"+
+	"윈도우의 한 영역을 녹화하는 Reel"+
+	"화면 기록 허용"+
+	"시스템 설정 › 개인정보 보호 및 보안 › 화면 기록에서 Reel을 켠 다음, Reel을 다시 여세요."+
+	"시스템 설정 열기"+
+	"켰습니다"+
+	"켜짐"+
+	"Reel 다시 시작"+
+	"시스템 설정에서 켜기를 기다리는 중…"+
+	"Reel에서 화면을 녹화할 수 있습니다"+
+	"Reel을 다시 열어야 macOS에서 권한이 적용됩니다."+
+	"회의 앱"+
+	"브라우저"+
+	"이 단축키를 기억하세요"+
+	"어떤 앱에서든 누르면 영역 녹화가 시작됩니다."+
+	"설정된 단축키가 없습니다."+
+	"단축키 변경"+
+	"이전"+
+	"다음"+
+	"완료하고 녹화"+
+	"Reel은 FFmpeg 프로젝트(ffmpeg.org)의 라이브러리를 GNU Lesser General Public License 2.1에 따라 사용하며, 이 라이브러리에는 같은 라이선스에 따라 LAME이 링크되어 있습니다. 또한 libvpx, Opus, libxml2, Intel의 libvpl(Windows), Cisco의 OpenH264(Linux)를 아래의 BSD 및 MIT 라이선스에 따라 사용합니다. 이 라이브러리들은 공유 라이브러리로 Reel과 함께 배포되며, 직접 만든 버전으로 교체할 수 있고, 그러한 변경 사항을 디버그하기 위해 Reel을 리버스 엔지니어링할 수 있습니다. 전체 소스 코드, 즉 FFmpeg과 LAME의 릴리스 아카이브와 FFmpeg에 적용한 패치는 Windows 및 Linux용 Reel의 모든 릴리스에 첨부되어 있습니다: https://github.com/nsgo-dev/nsgo-reel/releases"+
+	"이 Reel 빌드에는 제3자 고지 사항이 없습니다.",
+	[]uint16{
+		4,
+		6,
+		6,
+		3,
+		12,
+		13,
+		6,
+		9,
+		13,
+		67,
+		42,
+		6,
+		23,
+		46,
+		78,
+		39,
+		69,
+		71,
+		16,
+		16,
+		13,
+		13,
+		15,
+		20,
+		16,
+		17,
+		17,
+		13,
+		29,
+		43,
+		24,
+		24,
+		24,
+		13,
+		16,
+		9,
+		11,
+		6,
+		13,
+		9,
+		13,
+		13,
+		16,
+		23,
+		18,
+		13,
+		16,
+		6,
+		9,
+		6,
+		13,
+		29,
+		13,
+		6,
+		6,
+		6,
+		6,
+		11,
+		6,
+		6,
+		9,
+		9,
+		12,
+		15,
+		3,
+		16,
+		10,
+		16,
+		26,
+		13,
+		39,
+		43,
+		9,
+		20,
+		20,
+		34,
+		16,
+		6,
+		16,
+		16,
+		53,
+		6,
+		24,
+		40,
+		13,
+		6,
+		13,
+		9,
+		9,
+		20,
+		6,
+		13,
+		16,
+		10,
+		6,
+		13,
+		50,
+		6,
+		13,
+		12,
+		12,
+		19,
+		16,
+		68,
+		6,
+		9,
+		29,
+		6,
+		6,
+		16,
+		25,
+		56,
+		207,
+		13,
+		16,
+		13,
+		13,
+		16,
+		30,
+		16,
+		17,
+		6,
+		23,
+		23,
+		26,
+		26,
+		10,
+		23,
+		37,
+		15,
+		13,
+		9,
+		64,
+		12,
+		44,
+		20,
+		121,
+		23,
+		12,
+		6,
+		18,
+		52,
+		47,
+		63,
+		10,
+		12,
+		32,
+		63,
+		36,
+		16,
+		6,
+		6,
+		19,
+		818,
+		60,
+	})
+
+// textsPl are the messages without arguments in pl.
+var textsPl = i18n.NewTexts(""+
+	"Reel"+
+	"Anuluj"+
+	"Nagrywaj"+
+	"Esc"+
+	"Spacja"+
+	"Proporcje"+
+	"Dowolne"+
+	"Skopiowano"+
+	"Cofnij"+
+	"System nie pozwolił aplikacji Reel nagrywać ekranu."+
+	"Brak ekranu do nagrania."+
+	"OK"+
+	"Wybierz, co nagrać"+
+	"Przeciągnij gdziekolwiek, by zaznaczyć od nowa"+
+	"Przeciągnij środek, by przesunąć · rogi, by zmienić rozmiar"+
+	"Proporcje blokują kształt"+
+	"Wskaż okno, by je podświetlić, i kliknij, by nagrać"+
+	"Kliknij ekran, by go wybrać, lub naciśnij Spację"+
+	"Nagrywanie · Obszar"+
+	"Nagrywanie · Ekran"+
+	"Zacznij teraz"+
+	"Opcje nagrywania"+
+	"Odliczanie"+
+	"Odliczanie: wył."+
+	"Pokaż wskaźnik"+
+	"Wskaźnik: widoczny"+
+	"Wskaźnik: ukryty"+
+	"Wybierz obszar"+
+	"Przeciągnij, by wybrać obszar"+
+	"Zatrzymany obraz ekranu do wyboru obszaru"+
+	"Reel · Uruchamianie"+
+	"Reel · Zatrzymywanie"+
+	"Reel · Eksportowanie"+
+	"Zatrzymaj nagrywanie"+
+	"Eksportowanie"+
+	"Ustawienia…"+
+	"Zakończ Reel"+
+	"Zatrzymaj"+
+	"Od nowa"+
+	"Odrzuć"+
+	"Nagraj obszar"+
+	"Nagraj ekran"+
+	"Nagraj okno"+
+	"Otwórz ostatnie nagranie"+
+	"Szybki panel Reel"+
+	"Zacznij nagrywanie"+
+	"Co nagrać"+
+	"Ekran"+
+	"Okno"+
+	"Obszar"+
+	"Ostatnie"+
+	"Nie ma jeszcze nagrań"+
+	"Kopiuj plik"+
+	"Ustawienia"+
+	"Zakończ"+
+	"Przed chwilą"+
+	"Wczoraj"+
+	"Ustawienia Reel"+
+	"Ogólne"+
+	"Język"+
+	"Systemowy"+
+	"Wideo"+
+	"Liczba klatek"+
+	"Odliczanie"+
+	"Wył."+
+	"Kodek wideo"+
+	"Podczas nagrywania"+
+	"Pokazuj wskaźnik"+
+	"Uwzględniaj wskaźnik w nagraniach"+
+	"Wyróżniaj kliknięcia"+
+	"W miejscu kliknięcia pojawia się pierścień"+
+	"Niedostępne w tym systemie"+
+	"Skrót"+
+	"Rozpocznij / zatrzymaj nagrywanie"+
+	"Oznacz powiększenie"+
+	"Podczas nagrywania powiększ miejsce przy wskaźniku"+
+	"Naciśnij skrót"+
+	"Brak"+
+	"Brak skrótu"+
+	"Usuń skrót"+
+	"Tego skrótu używa inna aplikacja"+
+	"Powiększenie"+
+	"Powiększanie przy kliknięciach"+
+	"W nowych nagraniach powiększaj miejsce kliknięcia"+
+	"Stopień powiększenia"+
+	"Zapisywanie"+
+	"Zapisuj w"+
+	"Domyślny"+
+	"Wybierz…"+
+	"Zapisuj nagrania w"+
+	"Wybierz"+
+	"Domyślny format"+
+	"Liczba klatek GIF"+
+	"Rozmiar GIF"+
+	"Informacje"+
+	"Podziękowania"+
+	"Oprogramowanie z otwartym kodem używane przez Reel"+
+	"Pokaż"+
+	"Tytuł nagrania"+
+	"Podgląd"+
+	"Oś czasu"+
+	"Początek przycięcia"+
+	"Koniec przycięcia"+
+	"Przeciągnij uchwyty, by przyciąć · kliknij oś, by przewinąć"+
+	"Format"+
+	"Odrzuć"+
+	"Zapisz jako…"+
+	"Kopiuj"+
+	"Zapisz"+
+	"Eksportowanie"+
+	"Nagranie odrzucone"+
+	"Skopiowano — wklej, gdzie chcesz"+
+	"Podgląd wymaga dekodera H.264 z GStreamera: zainstaluj gst-libav (gstreamer1.0-libav w Debianie i Ubuntu). Zapisywanie i eksport nadal działają."+
+	"Ścieżka powiększeń"+
+	"Początek powiększenia"+
+	"Koniec powiększenia"+
+	"Usuń powiększenie"+
+	"Usunięto powiększenie"+
+	"Dodaj powiększenie w miejscu odtwarzania"+
+	"Sterowanie nagrywaniem"+
+	"Zatrzymaj i zapisz"+
+	"Zwiń"+
+	"Pokaż sterowanie nagrywaniem"+
+	"Przenieś pasek nagrywania"+
+	"Rozpoczynanie nagrywania"+
+	"Zatrzymywanie nagrywania"+
+	"Nagrywanie"+
+	"Oznaczono powiększenie"+
+	"Witaj w Reel"+
+	"Powitanie"+
+	"Nagrywanie ekranu"+
+	"Skrót"+
+	"Udziel jednego pozwolenia i możesz nagrywać."+
+	"Zaczynamy"+
+	"Reel nagrywa obszar okna"+
+	"Zezwól na nagrywanie ekranu"+
+	"Włącz Reel w Ustawieniach systemowych › Prywatność i ochrona › Nagrywanie ekranu, a potem otwórz Reel ponownie."+
+	"Otwórz Ustawienia systemowe"+
+	"Gotowe, włączone"+
+	"Włączone"+
+	"Uruchom Reel ponownie"+
+	"Czekam, aż włączysz to w Ustawieniach systemowych…"+
+	"Reel może nagrywać ekran"+
+	"macOS zastosuje to po ponownym otwarciu Reel."+
+	"Spotkania"+
+	"Przeglądarka"+
+	"Zapamiętaj ten skrót"+
+	"Naciśnij go w dowolnej aplikacji, by zacząć nagrywanie obszaru."+
+	"Nie ustawiono skrótu."+
+	"Zmień skrót"+
+	"Wstecz"+
+	"Dalej"+
+	"Zakończ i nagraj"+
+	"Reel korzysta z bibliotek projektu FFmpeg (ffmpeg.org) na licencji GNU Lesser General Public License 2.1, z dołączonym do nich LAME na tej samej licencji, a także z libvpx, Opus, libxml2, libvpl firmy Intel (Windows) i OpenH264 firmy Cisco (Linux) na licencjach BSD i MIT podanych poniżej. Biblioteki są dostarczane obok Reel jako biblioteki współdzielone, które możesz zastąpić własnymi wersjami, i możesz poddawać Reel inżynierii wstecznej, by debugować takie zmiany. Ich pełny kod źródłowy, czyli archiwa wydań FFmpeg i LAME wraz z łatką zastosowaną do FFmpeg, jest dołączony do każdego wydania Reel dla Windows i Linuksa pod adresem https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"Ta kompilacja Reel nie zawiera informacji o oprogramowaniu innych firm.",
+	[]uint16{
+		4,
+		6,
+		8,
+		3,
+		6,
+		9,
+		7,
+		10,
+		6,
+		53,
+		24,
+		2,
+		19,
+		48,
+		65,
+		27,
+		55,
+		51,
+		20,
+		19,
+		13,
+		16,
+		10,
+		17,
+		16,
+		19,
+		17,
+		14,
+		31,
+		41,
+		20,
+		21,
+		21,
+		20,
+		13,
+		13,
+		13,
+		9,
+		7,
+		7,
+		13,
+		12,
+		11,
+		25,
+		17,
+		18,
+		10,
+		5,
+		4,
+		6,
+		8,
+		22,
+		11,
+		10,
+		8,
+		13,
+		7,
+		15,
+		7,
+		6,
+		9,
+		5,
+		13,
+		10,
+		5,
+		11,
+		18,
+		17,
+		35,
+		23,
+		46,
+		27,
+		6,
+		33,
+		20,
+		52,
+		16,
+		4,
+		12,
+		12,
+		34,
+		13,
+		32,
+		51,
+		22,
+		11,
+		9,
+		9,
+		10,
+		18,
+		7,
+		16,
+		17,
+		11,
+		10,
+		14,
+		51,
+		6,
+		15,
+		8,
+		9,
+		21,
+		18,
+		66,
+		6,
+		7,
+		14,
+		6,
+		6,
+		13,
+		18,
+		34,
+		147,
+		22,
+		23,
+		20,
+		19,
+		23,
+		41,
+		22,
+		18,
+		5,
+		29,
+		26,
+		24,
+		24,
+		10,
+		23,
+		12,
+		9,
+		17,
+		6,
+		46,
+		9,
+		24,
+		28,
+		120,
+		28,
+		18,
+		10,
+		21,
+		55,
+		26,
+		45,
+		9,
+		13,
+		22,
+		66,
+		22,
+		13,
+		6,
+		5,
+		17,
+		711,
+		71,
+	})
+
+// textsPtBR are the messages without arguments in pt-BR.
+var textsPtBR = i18n.NewTexts(""+
+	"Reel"+
+	"Cancelar"+
+	"Gravar"+
+	"Esc"+
+	"Espaço"+
+	"Proporção"+
+	"Livre"+
+	"Copiado"+
+	"Desfazer"+
+	"O sistema não permitiu que o Reel gravasse a tela."+
+	"Não há nenhuma tela para gravar."+
+	"OK"+
+	"Escolha o que gravar"+
+	"Arraste em qualquer lugar para selecionar"+
+	"Arraste por dentro para mover · os cantos para redimensionar"+
+	"A proporção trava o formato"+
+	"Mova o ponteiro para destacar uma janela e clique para gravar"+
+	"Clique em uma tela para escolhê-la ou pressione Espaço"+
+	"Gravando · Região"+
+	"Gravando · Tela"+
+	"Começar já"+
+	"Opções de gravação"+
+	"Contagem regressiva"+
+	"Contagem regressiva: desativada"+
+	"Mostrar ponteiro"+
+	"Ponteiro: visível"+
+	"Ponteiro: oculto"+
+	"Escolha uma região"+
+	"Arraste para escolher uma região"+
+	"Tela congelada para escolher uma região"+
+	"Reel · Iniciando"+
+	"Reel · Parando"+
+	"Reel · Exportando"+
+	"Parar gravação"+
+	"Exportando"+
+	"Ajustes…"+
+	"Encerrar Reel"+
+	"Parar"+
+	"Reiniciar"+
+	"Descartar"+
+	"Gravar região"+
+	"Gravar tela"+
+	"Gravar janela"+
+	"Abrir última gravação"+
+	"Painel rápido do Reel"+
+	"Iniciar gravação"+
+	"O que gravar"+
+	"Tela"+
+	"Janela"+
+	"Região"+
+	"Recentes"+
+	"Nenhuma gravação ainda"+
+	"Copiar arquivo"+
+	"Ajustes"+
+	"Encerrar"+
+	"Agora mesmo"+
+	"Ontem"+
+	"Ajustes do Reel"+
+	"Geral"+
+	"Idioma"+
+	"Sistema"+
+	"Vídeo"+
+	"Taxa de quadros"+
+	"Contagem regressiva"+
+	"Não"+
+	"Codec de vídeo"+
+	"Durante a gravação"+
+	"Mostrar ponteiro"+
+	"Incluir o ponteiro nas gravações"+
+	"Destacar cliques"+
+	"Um anel aparece onde você clica"+
+	"Indisponível neste sistema"+
+	"Atalho de teclado"+
+	"Iniciar / parar gravação"+
+	"Marcar um zoom"+
+	"Durante a gravação, dá zoom no ponteiro"+
+	"Pressione um atalho"+
+	"Nenhum"+
+	"Sem atalho"+
+	"Remover atalho"+
+	"Outro app usa este atalho"+
+	"Zoom"+
+	"Zoom automático nos cliques"+
+	"Dá zoom onde você clica nas novas gravações"+
+	"Nível de zoom"+
+	"Salvamento"+
+	"Salvar em"+
+	"Padrão"+
+	"Escolher…"+
+	"Salvar gravações em"+
+	"Escolher"+
+	"Formato padrão"+
+	"Taxa de quadros do GIF"+
+	"Tamanho do GIF"+
+	"Sobre"+
+	"Reconhecimentos"+
+	"Software de código aberto usado pelo Reel"+
+	"Mostrar"+
+	"Título da gravação"+
+	"Prévia"+
+	"Linha do tempo"+
+	"Início do corte"+
+	"Fim do corte"+
+	"Arraste as alças para aparar · clique na trilha para navegar"+
+	"Formato"+
+	"Descartar"+
+	"Salvar como…"+
+	"Copiar"+
+	"Salvar"+
+	"Exportando"+
+	"Gravação descartada"+
+	"Copiado — cole onde quiser"+
+	"A prévia precisa do decodificador H.264 do GStreamer: instale o gst-libav (gstreamer1.0-libav no Debian e no Ubuntu). Salvar e exportar continuam funcionando."+
+	"Trilha de zoom"+
+	"Início do zoom"+
+	"Fim do zoom"+
+	"Remover zoom"+
+	"Zoom removido"+
+	"Adicionar zoom no cursor de reprodução"+
+	"Controles de gravação"+
+	"Parar e salvar"+
+	"Recolher"+
+	"Mostrar controles de gravação"+
+	"Mover controles de gravação"+
+	"Iniciando gravação"+
+	"Parando gravação"+
+	"Gravando"+
+	"Zoom marcado"+
+	"Boas-vindas ao Reel"+
+	"Boas-vindas"+
+	"Gravação de Tela"+
+	"Atalho"+
+	"Conceda uma permissão e já pode gravar."+
+	"Começar"+
+	"O Reel gravando uma região de uma janela"+
+	"Permita a gravação de tela"+
+	"Ative o Reel em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e reabra o Reel."+
+	"Abrir Ajustes do Sistema"+
+	"Já ativei"+
+	"Ativado"+
+	"Reiniciar o Reel"+
+	"Aguardando você ativar nos Ajustes do Sistema…"+
+	"O Reel pode gravar a tela"+
+	"O macOS aplica a mudança quando o Reel é reaberto."+
+	"App de reuniões"+
+	"Navegador"+
+	"Lembre-se deste atalho"+
+	"Pressione-o em qualquer app para gravar uma região."+
+	"Nenhum atalho definido."+
+	"Alterar atalho"+
+	"Voltar"+
+	"Próximo"+
+	"Concluir e gravar"+
+	"O Reel usa bibliotecas do projeto FFmpeg (ffmpeg.org) sob a GNU Lesser General Public License 2.1, com o LAME vinculado a elas sob a mesma licença, e libvpx, Opus, libxml2, libvpl da Intel (Windows) e OpenH264 da Cisco (Linux) sob as licenças BSD e MIT abaixo. As bibliotecas acompanham o Reel como bibliotecas compartilhadas, que você pode substituir por versões próprias, e você pode fazer engenharia reversa do Reel para depurar essas alterações. O código-fonte completo delas, os arquivos das versões do FFmpeg e do LAME com o patch aplicado ao FFmpeg, acompanha cada versão do Reel para Windows e Linux em https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"Esta compilação do Reel não lista avisos de terceiros.",
+	[]uint16{
+		4,
+		8,
+		6,
+		3,
+		7,
+		11,
+		5,
+		7,
+		8,
+		51,
+		34,
+		2,
+		20,
+		41,
+		61,
+		29,
+		61,
+		56,
+		19,
+		16,
+		12,
+		22,
+		19,
+		31,
+		16,
+		18,
+		16,
+		19,
+		33,
+		40,
+		17,
+		15,
+		18,
+		16,
+		10,
+		10,
+		13,
+		5,
+		9,
+		9,
+		14,
+		11,
+		13,
+		24,
+		22,
+		18,
+		12,
+		4,
+		6,
+		7,
+		8,
+		24,
+		14,
+		7,
+		8,
+		11,
+		5,
+		15,
+		5,
+		6,
+		7,
+		6,
+		15,
+		19,
+		4,
+		15,
+		20,
+		16,
+		34,
+		16,
+		32,
+		27,
+		17,
+		26,
+		14,
+		42,
+		19,
+		6,
+		10,
+		14,
+		25,
+		4,
+		28,
+		47,
+		14,
+		10,
+		9,
+		7,
+		11,
+		21,
+		8,
+		15,
+		22,
+		14,
+		5,
+		15,
+		42,
+		7,
+		21,
+		7,
+		14,
+		16,
+		12,
+		62,
+		7,
+		9,
+		14,
+		6,
+		6,
+		10,
+		21,
+		28,
+		159,
+		14,
+		15,
+		11,
+		12,
+		13,
+		40,
+		23,
+		14,
+		8,
+		31,
+		29,
+		20,
+		18,
+		8,
+		12,
+		19,
+		11,
+		18,
+		6,
+		41,
+		8,
+		41,
+		28,
+		103,
+		24,
+		10,
+		7,
+		16,
+		49,
+		25,
+		52,
+		16,
+		9,
+		22,
+		52,
+		23,
+		14,
+		6,
+		8,
+		17,
+		669,
+		57,
+	})
+
+// textsRu are the messages without arguments in ru.
+var textsRu = i18n.NewTexts(""+
+	"Reel"+
+	"Отменить"+
+	"Запись"+
+	"Esc"+
+	"Пробел"+
+	"Пропорции"+
+	"Свободно"+
+	"Скопировано"+
+	"Вернуть"+
+	"Система не разрешила Reel записывать экран."+
+	"Нет экрана для записи."+
+	"ОК"+
+	"Выберите, что записывать"+
+	"Тяните где угодно, чтобы выделить заново"+
+	"Тяните внутри — перемещение · за углы — размер"+
+	"Пропорции фиксируют форму"+
+	"Наведите указатель на окно и нажмите, чтобы записать"+
+	"Щёлкните экран, чтобы выбрать его, или нажмите Пробел"+
+	"Запись · Область"+
+	"Запись · Экран"+
+	"Начать сейчас"+
+	"Параметры записи"+
+	"Обратный отсчёт"+
+	"Обратный отсчёт: выкл."+
+	"Показывать указатель"+
+	"Указатель: виден"+
+	"Указатель: скрыт"+
+	"Выбор области"+
+	"Потяните, чтобы выбрать область"+
+	"Снимок экрана для выбора области"+
+	"Reel · Запуск"+
+	"Reel · Остановка"+
+	"Reel · Экспорт"+
+	"Остановить запись"+
+	"Экспорт"+
+	"Настройки…"+
+	"Завершить Reel"+
+	"Стоп"+
+	"Заново"+
+	"Удалить"+
+	"Записать область"+
+	"Записать экран"+
+	"Записать окно"+
+	"Открыть последнюю запись"+
+	"Быстрая панель Reel"+
+	"Начать запись"+
+	"Что записывать"+
+	"Экран"+
+	"Окно"+
+	"Область"+
+	"Недавние"+
+	"Записей пока нет"+
+	"Скопировать файл"+
+	"Настройки"+
+	"Выйти"+
+	"Только что"+
+	"Вчера"+
+	"Настройки Reel"+
+	"Основные"+
+	"Язык"+
+	"Системный"+
+	"Видео"+
+	"Частота кадров"+
+	"Обратный отсчёт"+
+	"Выкл."+
+	"Видеокодек"+
+	"Во время записи"+
+	"Показывать указатель"+
+	"Включать указатель в запись"+
+	"Подсвечивать клики"+
+	"В месте клика появляется кольцо"+
+	"Недоступно в этой системе"+
+	"Сочетание клавиш"+
+	"Начать / остановить запись"+
+	"Отметить увеличение"+
+	"Увеличивать область у указателя во время записи"+
+	"Нажмите клавиши"+
+	"Нет"+
+	"Нет сочетания клавиш"+
+	"Удалить сочетание клавиш"+
+	"Это сочетание занято другим приложением"+
+	"Увеличение"+
+	"Автоувеличение по кликам"+
+	"Увеличивать место клика в новых записях"+
+	"Степень увеличения"+
+	"Сохранение"+
+	"Сохранять в"+
+	"По умолчанию"+
+	"Выбрать…"+
+	"Сохранять записи в"+
+	"Выбрать"+
+	"Формат по умолчанию"+
+	"Частота кадров GIF"+
+	"Размер GIF"+
+	"О программе"+
+	"Благодарности"+
+	"ПО с открытым кодом, которое использует Reel"+
+	"Показать"+
+	"Название записи"+
+	"Предпросмотр"+
+	"Шкала времени"+
+	"Начало обрезки"+
+	"Конец обрезки"+
+	"Тяните маркеры, чтобы обрезать · нажмите на дорожку для перехода"+
+	"Формат"+
+	"Удалить"+
+	"Сохранить как…"+
+	"Копировать"+
+	"Сохранить"+
+	"Экспорт"+
+	"Запись удалена"+
+	"Скопировано — вставьте куда угодно"+
+	"Для предпросмотра нужен декодер H.264 из GStreamer: установите gst-libav (gstreamer1.0-libav в Debian и Ubuntu). Сохранение и экспорт по-прежнему работают."+
+	"Дорожка увеличения"+
+	"Начало увеличения"+
+	"Конец увеличения"+
+	"Удалить увеличение"+
+	"Увеличение удалено"+
+	"Добавить увеличение у точки воспроизведения"+
+	"Управление записью"+
+	"Остановить и сохранить"+
+	"Свернуть"+
+	"Показать управление записью"+
+	"Переместить панель записи"+
+	"Запись начинается"+
+	"Запись останавливается"+
+	"Идёт запись"+
+	"Увеличение отмечено"+
+	"Добро пожаловать в Reel"+
+	"Приветствие"+
+	"Запись экрана"+
+	"Сочетание клавиш"+
+	"Дайте одно разрешение — и можно записывать."+
+	"Начать"+
+	"Reel записывает область окна"+
+	"Разрешите запись экрана"+
+	"Включите Reel в разделе Системные настройки › Конфиденциальность и безопасность › Запись экрана, затем снова откройте Reel."+
+	"Открыть Системные настройки"+
+	"Готово, включено"+
+	"Включено"+
+	"Перезапустить Reel"+
+	"Ждём, пока вы включите его в Системных настройках…"+
+	"Reel может записывать экран"+
+	"macOS применит разрешение после перезапуска Reel."+
+	"Видеовстречи"+
+	"Браузер"+
+	"Запомните это сочетание"+
+	"Нажмите его в любом приложении, чтобы начать запись области."+
+	"Сочетание клавиш не задано."+
+	"Изменить сочетание"+
+	"Назад"+
+	"Далее"+
+	"Готово, начать запись"+
+	"Reel использует библиотеки проекта FFmpeg (ffmpeg.org) по лицензии GNU Lesser General Public License 2.1, со встроенной в них LAME по той же лицензии, а также libvpx, Opus, libxml2, libvpl от Intel (Windows) и OpenH264 от Cisco (Linux) по лицензиям BSD и MIT, приведённым ниже. Библиотеки поставляются рядом с Reel как общие библиотеки, которые вы можете заменить собственными версиями, и вы можете выполнять обратную разработку Reel для отладки таких изменений. Их полный исходный код — архивы выпусков FFmpeg и LAME с патчем, применённым к FFmpeg, — приложен к каждому выпуску Reel для Windows и Linux на https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"В этой сборке Reel нет уведомлений о стороннем ПО.",
+	[]uint16{
+		4,
+		16,
+		12,
+		3,
+		12,
+		18,
+		16,
+		22,
+		14,
+		76,
+		40,
+		4,
+		45,
+		74,
+		86,
+		48,
+		96,
+		97,
+		30,
+		26,
+		25,
+		31,
+		29,
+		40,
+		39,
+		30,
+		30,
+		25,
+		58,
+		60,
+		20,
+		26,
+		22,
+		33,
+		14,
+		21,
+		23,
+		8,
+		12,
+		14,
+		31,
+		27,
+		25,
+		46,
+		32,
+		25,
+		27,
+		10,
+		8,
+		14,
+		16,
+		30,
+		31,
+		18,
+		10,
+		19,
+		10,
+		23,
+		16,
+		8,
+		18,
+		10,
+		27,
+		29,
+		9,
+		20,
+		28,
+		39,
+		51,
+		35,
+		58,
+		47,
+		31,
+		48,
+		37,
+		88,
+		29,
+		6,
+		38,
+		46,
+		74,
+		20,
+		46,
+		73,
+		35,
+		20,
+		21,
+		23,
+		17,
+		34,
+		14,
+		36,
+		31,
+		16,
+		21,
+		26,
+		77,
+		16,
+		29,
+		24,
+		25,
+		27,
+		25,
+		118,
+		12,
+		14,
+		28,
+		20,
+		18,
+		14,
+		27,
+		65,
+		233,
+		35,
+		33,
+		31,
+		35,
+		35,
+		82,
+		35,
+		42,
+		16,
+		52,
+		48,
+		33,
+		43,
+		21,
+		37,
+		39,
+		22,
+		25,
+		31,
+		80,
+		12,
+		49,
+		44,
+		222,
+		52,
+		30,
+		16,
+		31,
+		93,
+		47,
+		83,
+		24,
+		14,
+		44,
+		110,
+		50,
+		35,
+		10,
+		10,
+		39,
+		995,
+		87,
+	})
+
+// textsTh are the messages without arguments in th.
+var textsTh = i18n.NewTexts(""+
+	"Reel"+
+	"ยกเลิก"+
+	"อัด"+
+	"Esc"+
+	"เว้นวรรค"+
+	"อัตราส่วนภาพ"+
+	"อิสระ"+
+	"คัดลอกแล้ว"+
+	"เลิกทำ"+
+	"ระบบไม่อนุญาตให้ Reel อัดหน้าจอ"+
+	"ไม่มีจอแสดงผลให้อัด"+
+	"ตกลง"+
+	"เลือกสิ่งที่จะอัด"+
+	"ลากที่ใดก็ได้เพื่อเลือกใหม่"+
+	"ลากด้านในเพื่อย้าย · ลากมุมเพื่อปรับขนาด"+
+	"สัดส่วนจะล็อกรูปทรงไว้"+
+	"เลื่อนตัวชี้เพื่อไฮไลต์หน้าต่าง แล้วคลิกเพื่ออัด"+
+	"คลิกหน้าจอเพื่อเลือก หรือกดเว้นวรรค"+
+	"กำลังอัด · พื้นที่"+
+	"กำลังอัด · หน้าจอ"+
+	"เริ่มเลย"+
+	"ตัวเลือกการอัด"+
+	"นับถอยหลัง"+
+	"นับถอยหลัง: ปิด"+
+	"แสดงตัวชี้"+
+	"ตัวชี้: แสดง"+
+	"ตัวชี้: ซ่อน"+
+	"เลือกพื้นที่"+
+	"ลากเพื่อเลือกพื้นที่"+
+	"ภาพนิ่งของหน้าจอสำหรับเลือกพื้นที่"+
+	"Reel · กำลังเริ่ม"+
+	"Reel · กำลังหยุด"+
+	"Reel · กำลังส่งออก"+
+	"หยุดอัด"+
+	"กำลังส่งออก"+
+	"การตั้งค่า…"+
+	"ออกจาก Reel"+
+	"หยุด"+
+	"เริ่มใหม่"+
+	"ทิ้ง"+
+	"อัดพื้นที่"+
+	"อัดหน้าจอ"+
+	"อัดหน้าต่าง"+
+	"เปิดคลิปล่าสุด"+
+	"แผงด่วนของ Reel"+
+	"เริ่มอัด"+
+	"สิ่งที่จะอัด"+
+	"หน้าจอ"+
+	"หน้าต่าง"+
+	"พื้นที่"+
+	"ล่าสุด"+
+	"ยังไม่มีคลิป"+
+	"คัดลอกไฟล์"+
+	"การตั้งค่า"+
+	"ออก"+
+	"เมื่อสักครู่"+
+	"เมื่อวาน"+
+	"การตั้งค่า Reel"+
+	"ทั่วไป"+
+	"ภาษา"+
+	"ระบบ"+
+	"วิดีโอ"+
+	"อัตราเฟรม"+
+	"นับถอยหลัง"+
+	"ปิด"+
+	"โคเดกวิดีโอ"+
+	"ขณะอัด"+
+	"แสดงตัวชี้"+
+	"ให้ตัวชี้ปรากฏในคลิป"+
+	"ไฮไลต์การคลิก"+
+	"มีวงแหวนขึ้นตรงที่คุณคลิก"+
+	"ใช้ไม่ได้บนระบบนี้"+
+	"คีย์ลัด"+
+	"เริ่ม / หยุดอัด"+
+	"กำหนดจุดซูม"+
+	"ขณะอัด ให้ซูมเข้าที่ตัวชี้"+
+	"กดคีย์ลัด"+
+	"ไม่มี"+
+	"ไม่มีคีย์ลัด"+
+	"ลบคีย์ลัด"+
+	"แอปอื่นใช้คีย์ลัดนี้อยู่"+
+	"ซูม"+
+	"ซูมอัตโนมัติเมื่อคลิก"+
+	"ซูมเข้าตรงที่คุณคลิกในคลิปใหม่"+
+	"ระดับการซูม"+
+	"การบันทึก"+
+	"บันทึกลง"+
+	"ค่าเริ่มต้น"+
+	"เลือก…"+
+	"บันทึกคลิปลง"+
+	"เลือก"+
+	"รูปแบบเริ่มต้น"+
+	"อัตราเฟรม GIF"+
+	"ขนาด GIF"+
+	"เกี่ยวกับ"+
+	"กิตติกรรมประกาศ"+
+	"ซอฟต์แวร์โอเพนซอร์สที่ Reel ใช้"+
+	"แสดง"+
+	"ชื่อคลิป"+
+	"ภาพตัวอย่าง"+
+	"ไทม์ไลน์"+
+	"จุดเริ่มต้นที่ตัด"+
+	"จุดสิ้นสุดที่ตัด"+
+	"ลากที่จับเพื่อตัด · คลิกแทร็กเพื่อข้ามไป"+
+	"รูปแบบ"+
+	"ทิ้ง"+
+	"บันทึกเป็น…"+
+	"คัดลอก"+
+	"บันทึก"+
+	"กำลังส่งออก"+
+	"ทิ้งคลิปแล้ว"+
+	"คัดลอกแล้ว — วางได้ทุกที่"+
+	"ภาพตัวอย่างต้องใช้ตัวถอดรหัส H.264 ของ GStreamer: ติดตั้ง gst-libav (gstreamer1.0-libav บน Debian และ Ubuntu) ส่วนการบันทึกและการส่งออกยังใช้ได้ตามปกติ"+
+	"แทร็กซูม"+
+	"จุดเริ่มซูม"+
+	"จุดสิ้นสุดซูม"+
+	"ลบการซูม"+
+	"ลบการซูมแล้ว"+
+	"เพิ่มการซูมที่หัวเล่น"+
+	"ตัวควบคุมการอัด"+
+	"หยุดและบันทึก"+
+	"ย่อ"+
+	"แสดงตัวควบคุมการอัด"+
+	"ย้ายตัวควบคุมการอัด"+
+	"กำลังเริ่มอัด"+
+	"กำลังหยุดอัด"+
+	"กำลังอัด"+
+	"กำหนดจุดซูมแล้ว"+
+	"ยินดีต้อนรับสู่ Reel"+
+	"ยินดีต้อนรับ"+
+	"การบันทึกหน้าจอ"+
+	"คีย์ลัด"+
+	"ให้สิทธิ์เพียงอย่างเดียว ก็พร้อมอัดแล้ว"+
+	"เริ่มต้นใช้งาน"+
+	"Reel กำลังอัดพื้นที่ส่วนหนึ่งของหน้าต่าง"+
+	"อนุญาตการบันทึกหน้าจอ"+
+	"เปิด Reel ในการตั้งค่าระบบ › ความเป็นส่วนตัวและความปลอดภัย › การบันทึกหน้าจอ แล้วเปิด Reel ใหม่"+
+	"เปิดการตั้งค่าระบบ"+
+	"เปิดแล้ว"+
+	"เปิดอยู่"+
+	"เปิด Reel ใหม่"+
+	"กำลังรอให้คุณเปิดในการตั้งค่าระบบ…"+
+	"Reel อัดหน้าจอได้แล้ว"+
+	"macOS จะใช้สิทธิ์นี้เมื่อเปิด Reel ใหม่"+
+	"แอปประชุม"+
+	"เบราว์เซอร์"+
+	"จำคีย์ลัดนี้ไว้"+
+	"กดในแอปใดก็ได้เพื่อเริ่มอัดพื้นที่"+
+	"ยังไม่ได้ตั้งคีย์ลัด"+
+	"เปลี่ยนคีย์ลัด"+
+	"ย้อนกลับ"+
+	"ถัดไป"+
+	"เสร็จแล้วเริ่มอัด"+
+	"Reel ใช้ไลบรารีของโครงการ FFmpeg (ffmpeg.org) ภายใต้ GNU Lesser General Public License 2.1 โดยมี LAME ลิงก์อยู่ภายในภายใต้สัญญาอนุญาตเดียวกัน รวมถึง libvpx, Opus, libxml2, libvpl ของ Intel (Windows) และ OpenH264 ของ Cisco (Linux) ภายใต้สัญญาอนุญาต BSD และ MIT ด้านล่าง ไลบรารีเหล่านี้มาพร้อมกับ Reel ในรูปแบบไลบรารีที่ใช้ร่วมกัน ซึ่งคุณแทนที่ด้วยเวอร์ชันของคุณเองได้ และคุณทำวิศวกรรมย้อนกลับ Reel เพื่อดีบักการเปลี่ยนแปลงดังกล่าวได้ ซอร์สโค้ดฉบับสมบูรณ์ ได้แก่ ไฟล์เก็บถาวรรุ่นเผยแพร่ของ FFmpeg และ LAME พร้อมแพตช์ที่ใช้กับ FFmpeg แนบไว้กับ Reel ทุกรุ่นสำหรับ Windows และ Linux ที่ https://github.com/nsgo-dev/nsgo-reel/releases"+
+	"Reel รุ่นบิลด์นี้ไม่มีประกาศของบุคคลที่สาม",
+	[]uint16{
+		4,
+		18,
+		9,
+		3,
+		24,
+		36,
+		15,
+		30,
+		18,
+		81,
+		57,
+		12,
+		51,
+		81,
+		115,
+		66,
+		142,
+		103,
+		49,
+		46,
+		24,
+		42,
+		30,
+		41,
+		30,
+		32,
+		32,
+		36,
+		60,
+		102,
+		38,
+		35,
+		41,
+		21,
+		33,
+		33,
+		23,
+		12,
+		27,
+		12,
+		30,
+		27,
+		33,
+		42,
+		35,
+		24,
+		36,
+		18,
+		24,
+		21,
+		18,
+		36,
+		30,
+		30,
+		9,
+		36,
+		24,
+		35,
+		18,
+		12,
+		12,
+		18,
+		27,
+		30,
+		9,
+		33,
+		18,
+		30,
+		60,
+		39,
+		75,
+		54,
+		21,
+		39,
+		33,
+		76,
+		27,
+		15,
+		36,
+		27,
+		72,
+		9,
+		63,
+		90,
+		33,
+		27,
+		24,
+		33,
+		18,
+		36,
+		15,
+		42,
+		31,
+		16,
+		27,
+		45,
+		81,
+		12,
+		24,
+		33,
+		24,
+		51,
+		48,
+		115,
+		18,
+		12,
+		33,
+		18,
+		18,
+		33,
+		36,
+		71,
+		319,
+		24,
+		33,
+		39,
+		24,
+		36,
+		63,
+		45,
+		39,
+		9,
+		57,
+		57,
+		39,
+		36,
+		24,
+		45,
+		50,
+		36,
+		45,
+		21,
+		115,
+		42,
+		110,
+		63,
+		251,
+		54,
+		24,
+		24,
+		30,
+		102,
+		53,
+		93,
+		27,
+		33,
+		45,
+		102,
+		60,
+		42,
+		24,
+		15,
+		51,
+		1356,
+		116,
+	})
+
+// textsTr are the messages without arguments in tr.
+var textsTr = i18n.NewTexts(""+
+	"Reel"+
+	"Vazgeç"+
+	"Kayıt"+
+	"Esc"+
+	"Boşluk"+
+	"En boy oranı"+
+	"Serbest"+
+	"Kopyalandı"+
+	"Geri Al"+
+	"Sistem, Reel'in ekranı kaydetmesine izin vermedi."+
+	"Kaydedilecek ekran yok."+
+	"Tamam"+
+	"Neyi kaydedeceğinizi seçin"+
+	"Yeni seçim için herhangi bir yere sürükleyin"+
+	"Taşımak için içini, boyutlandırmak için köşeleri sürükleyin"+
+	"Oran, şekli sabitler"+
+	"Vurgulamak için imleci bir pencereye getirin, kaydetmek için tıklayın"+
+	"Seçmek için bir ekrana tıklayın ya da Boşluk tuşuna basın"+
+	"Kayıt · Alan"+
+	"Kayıt · Ekran"+
+	"Hemen başla"+
+	"Kayıt seçenekleri"+
+	"Geri sayım"+
+	"Geri sayım: kapalı"+
+	"İmleci Göster"+
+	"İmleç: görünür"+
+	"İmleç: gizli"+
+	"Alan Seçin"+
+	"Bir alan seçmek için sürükleyin"+
+	"Alan seçmek için dondurulmuş ekran"+
+	"Reel · Başlatılıyor"+
+	"Reel · Durduruluyor"+
+	"Reel · Dışa aktarılıyor"+
+	"Kaydı durdur"+
+	"Dışa aktarılıyor"+
+	"Ayarlar…"+
+	"Reel'den Çık"+
+	"Durdur"+
+	"Baştan Al"+
+	"Sil"+
+	"Alanı Kaydet"+
+	"Ekranı Kaydet"+
+	"Pencereyi Kaydet"+
+	"Son Kaydı Aç"+
+	"Reel hızlı paneli"+
+	"Kaydı Başlat"+
+	"Ne kaydedilecek"+
+	"Ekran"+
+	"Pencere"+
+	"Alan"+
+	"Son kayıtlar"+
+	"Henüz kayıt yok"+
+	"Dosyayı kopyala"+
+	"Ayarlar"+
+	"Çık"+
+	"Az önce"+
+	"Dün"+
+	"Reel Ayarları"+
+	"Genel"+
+	"Dil"+
+	"Sistem"+
+	"Video"+
+	"Kare hızı"+
+	"Geri sayım"+
+	"Kapalı"+
+	"Video kodeki"+
+	"Kayıt sırasında"+
+	"İmleci göster"+
+	"İmleci kayıtlara dahil et"+
+	"Tıklamaları vurgula"+
+	"Tıkladığınız yerde bir halka belirir"+
+	"Bu sistemde kullanılamıyor"+
+	"Kısayol"+
+	"Kaydı başlat / durdur"+
+	"Yakınlaştırma işaretle"+
+	"Kayıt sırasında imlecin olduğu yeri yakınlaştırır"+
+	"Kısayola basın"+
+	"Yok"+
+	"Kısayol yok"+
+	"Kısayolu kaldır"+
+	"Bu kısayolu başka bir uygulama kullanıyor"+
+	"Yakınlaştırma"+
+	"Tıklamalarda otomatik yakınlaştır"+
+	"Yeni kayıtlarda tıkladığınız yeri yakınlaştırır"+
+	"Yakınlaştırma düzeyi"+
+	"Kaydetme"+
+	"Kayıt yeri"+
+	"Varsayılan"+
+	"Seç…"+
+	"Kayıtların Kaydedileceği Yer"+
+	"Seç"+
+	"Varsayılan biçim"+
+	"GIF kare hızı"+
+	"GIF boyutu"+
+	"Hakkında"+
+	"Teşekkürler"+
+	"Reel'in kullandığı açık kaynak yazılımlar"+
+	"Göster"+
+	"Kayıt başlığı"+
+	"Önizleme"+
+	"Zaman çizelgesi"+
+	"Kırpma başlangıcı"+
+	"Kırpma sonu"+
+	"Kırpmak için tutamaçları sürükleyin · atlamak için çizelgeye tıklayın"+
+	"Biçim"+
+	"Sil"+
+	"Farklı Kaydet…"+
+	"Kopyala"+
+	"Kaydet"+
+	"Dışa aktarılıyor"+
+	"Kayıt silindi"+
+	"Kopyalandı — istediğiniz yere yapıştırın"+
+	"Önizleme için GStreamer'ın H.264 kod çözücüsü gerekir: gst-libav paketini yükleyin (Debian ve Ubuntu'da gstreamer1.0-libav). Kaydetme ve dışa aktarma çalışmaya devam eder."+
+	"Yakınlaştırma izi"+
+	"Yakınlaştırma başlangıcı"+
+	"Yakınlaştırma sonu"+
+	"Yakınlaştırmayı kaldır"+
+	"Yakınlaştırma kaldırıldı"+
+	"Oynatma konumuna yakınlaştırma ekle"+
+	"Kayıt kontrolleri"+
+	"Durdur ve kaydet"+
+	"Daralt"+
+	"Kayıt kontrollerini göster"+
+	"Kayıt kontrollerini taşı"+
+	"Kayıt başlatılıyor"+
+	"Kayıt durduruluyor"+
+	"Kaydediliyor"+
+	"Yakınlaştırma işaretlendi"+
+	"Reel'e hoş geldiniz"+
+	"Hoş geldiniz"+
+	"Ekran Kaydı"+
+	"Kısayol"+
+	"Tek bir izin verin, kayda hazırsınız."+
+	"Başlayın"+
+	"Reel bir pencerenin bir alanını kaydediyor"+
+	"Ekran kaydına izin verin"+
+	"Sistem Ayarları › Gizlilik ve Güvenlik › Ekran Kaydı bölümünde Reel'i etkinleştirin, ardından Reel'i yeniden açın."+
+	"Sistem Ayarları'nı Aç"+
+	"Etkinleştirdim"+
+	"Etkin"+
+	"Reel'i Yeniden Başlat"+
+	"Sistem Ayarları'nda etkinleştirmeniz bekleniyor…"+
+	"Reel ekranı kaydedebilir"+
+	"macOS bunu Reel yeniden açıldığında uygular."+
+	"Toplantı uygulaması"+
+	"Tarayıcı"+
+	"Bu kısayolu unutmayın"+
+	"Alan kaydı başlatmak için herhangi bir uygulamada bu kısayola basın."+
+	"Kısayol ayarlanmadı."+
+	"Kısayolu değiştir"+
+	"Geri"+
+	"İleri"+
+	"Bitir ve kayda başla"+
+	"Reel, FFmpeg projesinin (ffmpeg.org) kitaplıklarını GNU Lesser General Public License 2.1 kapsamında, bunlara aynı lisansla bağlanmış LAME ile birlikte; libvpx, Opus, libxml2, Intel'in libvpl'ini (Windows) ve Cisco'nun OpenH264'ünü (Linux) ise aşağıdaki BSD ve MIT lisansları kapsamında kullanır. Kitaplıklar Reel'in yanında paylaşılan kitaplıklar olarak gelir; bunları kendi sürümlerinizle değiştirebilir ve bu değişikliklerde hata ayıklamak için Reel'e tersine mühendislik uygulayabilirsiniz. Tam kaynak kodları, yani FFmpeg'e uygulanan yamayla birlikte FFmpeg ve LAME sürüm arşivleri, Windows ve Linux için her Reel sürümüne https://github.com/nsgo-dev/nsgo-reel/releases adresinde eklenmiştir."+
+	"Reel'in bu derlemesinde üçüncü taraf bildirimi yok.",
+	[]uint16{
+		4,
+		7,
+		6,
+		3,
+		7,
+		13,
+		7,
+		11,
+		7,
+		50,
+		23,
+		5,
+		28,
+		48,
+		69,
+		21,
+		73,
+		64,
+		14,
+		15,
+		12,
+		19,
+		11,
+		20,
+		15,
+		19,
+		14,
+		11,
+		35,
+		37,
+		23,
+		20,
+		28,
+		13,
+		20,
+		10,
+		14,
+		6,
+		10,
+		3,
+		13,
+		14,
+		16,
+		14,
+		19,
+		14,
+		15,
+		5,
+		7,
+		4,
+		13,
+		17,
+		16,
+		7,
+		5,
+		8,
+		4,
+		14,
+		5,
+		3,
+		6,
+		5,
+		11,
+		11,
+		7,
+		12,
+		18,
+		15,
+		27,
+		21,
+		41,
+		28,
+		8,
+		23,
+		26,
+		57,
+		16,
+		3,
+		12,
+		17,
+		44,
+		16,
+		37,
+		57,
+		24,
+		8,
+		11,
+		11,
+		7,
+		31,
+		4,
+		18,
+		15,
+		10,
+		9,
+		13,
+		48,
+		7,
+		18,
+		9,
+		16,
+		21,
+		12,
+		80,
+		6,
+		3,
+		17,
+		7,
+		6,
+		20,
+		14,
+		48,
+		185,
+		20,
+		30,
+		21,
+		27,
+		30,
+		38,
+		18,
+		16,
+		6,
+		28,
+		27,
+		22,
+		19,
+		12,
+		29,
+		20,
+		13,
+		12,
+		8,
+		40,
+		10,
+		44,
+		25,
+		128,
+		24,
+		15,
+		5,
+		22,
+		52,
+		25,
+		49,
+		21,
+		10,
+		23,
+		73,
+		22,
+		20,
+		4,
+		6,
+		21,
+		737,
+		55,
+	})
+
+// textsVi are the messages without arguments in vi.
+var textsVi = i18n.NewTexts(""+
+	"Reel"+
+	"Hủy"+
+	"Ghi"+
+	"Esc"+
+	"Phím cách"+
+	"Tỷ lệ khung hình"+
+	"Tự do"+
+	"Đã sao chép"+
+	"Hoàn tác"+
+	"Hệ thống không cho phép Reel ghi màn hình."+
+	"Không có màn hình nào để ghi."+
+	"OK"+
+	"Chọn nội dung cần ghi"+
+	"Kéo ở bất kỳ đâu để chọn vùng mới"+
+	"Kéo bên trong để di chuyển · kéo góc để đổi kích thước"+
+	"Tỷ lệ giữ nguyên hình dạng"+
+	"Di con trỏ để làm nổi bật cửa sổ, nhấp để ghi"+
+	"Nhấp vào một màn hình để chọn, hoặc nhấn Phím cách"+
+	"Đang ghi · Vùng"+
+	"Đang ghi · Màn hình"+
+	"Bắt đầu ngay"+
+	"Tùy chọn ghi"+
+	"Đếm ngược"+
+	"Đếm ngược: tắt"+
+	"Hiện con trỏ"+
+	"Con trỏ: hiện"+
+	"Con trỏ: ẩn"+
+	"Chọn vùng"+
+	"Kéo để chọn vùng"+
+	"Ảnh tĩnh của màn hình để chọn vùng"+
+	"Reel · Đang bắt đầu"+
+	"Reel · Đang dừng"+
+	"Reel · Đang xuất"+
+	"Dừng ghi"+
+	"Đang xuất"+
+	"Cài đặt…"+
+	"Thoát Reel"+
+	"Dừng"+
+	"Bắt đầu lại"+
+	"Hủy"+
+	"Ghi vùng"+
+	"Ghi màn hình"+
+	"Ghi cửa sổ"+
+	"Mở bản ghi gần nhất"+
+	"Bảng nhanh Reel"+
+	"Bắt đầu ghi"+
+	"Nội dung cần ghi"+
+	"Màn hình"+
+	"Cửa sổ"+
+	"Vùng"+
+	"Gần đây"+
+	"Chưa có bản ghi nào"+
+	"Sao chép tệp"+
+	"Cài đặt"+
+	"Thoát"+
+	"Vừa xong"+
+	"Hôm qua"+
+	"Cài đặt Reel"+
+	"Chung"+
+	"Ngôn ngữ"+
+	"Hệ thống"+
+	"Video"+
+	"Tốc độ khung hình"+
+	"Đếm ngược"+
+	"Tắt"+
+	"Codec video"+
+	"Khi đang ghi"+
+	"Hiện con trỏ"+
+	"Hiển thị con trỏ trong bản ghi"+
+	"Làm nổi bật cú nhấp"+
+	"Một vòng tròn hiện ra nơi bạn nhấp"+
+	"Không khả dụng trên hệ thống này"+
+	"Phím tắt"+
+	"Bắt đầu / dừng ghi"+
+	"Đánh dấu phóng to"+
+	"Khi đang ghi, phóng to vào con trỏ"+
+	"Nhấn phím tắt"+
+	"Không có"+
+	"Không có phím tắt"+
+	"Xóa phím tắt"+
+	"Ứng dụng khác đang dùng phím tắt này"+
+	"Phóng to"+
+	"Tự động phóng to khi nhấp"+
+	"Phóng to nơi bạn nhấp trong các bản ghi mới"+
+	"Mức phóng to"+
+	"Lưu trữ"+
+	"Lưu vào"+
+	"Mặc định"+
+	"Chọn…"+
+	"Lưu bản ghi vào"+
+	"Chọn"+
+	"Định dạng mặc định"+
+	"Tốc độ khung hình GIF"+
+	"Kích thước GIF"+
+	"Giới thiệu"+
+	"Ghi công"+
+	"Phần mềm mã nguồn mở mà Reel sử dụng"+
+	"Xem"+
+	"Tiêu đề bản ghi"+
+	"Bản xem trước"+
+	"Dòng thời gian"+
+	"Điểm cắt đầu"+
+	"Điểm cắt cuối"+
+	"Kéo tay cầm để cắt · nhấp vào dòng thời gian để tua"+
+	"Định dạng"+
+	"Hủy"+
+	"Lưu thành…"+
+	"Sao chép"+
+	"Lưu"+
+	"Đang xuất"+
+	"Đã hủy bản ghi"+
+	"Đã sao chép — dán vào bất cứ đâu"+
+	"Bản xem trước cần bộ giải mã H.264 của GStreamer: hãy cài gst-libav (gstreamer1.0-libav trên Debian và Ubuntu). Việc lưu và xuất vẫn hoạt động bình thường."+
+	"Làn phóng to"+
+	"Đầu đoạn phóng to"+
+	"Cuối đoạn phóng to"+
+	"Xóa phóng to"+
+	"Đã xóa phóng to"+
+	"Thêm phóng to tại đầu phát"+
+	"Điều khiển ghi"+
+	"Dừng và lưu"+
+	"Thu gọn"+
+	"Hiện điều khiển ghi"+
+	"Di chuyển thanh điều khiển ghi"+
+	"Đang bắt đầu ghi"+
+	"Đang dừng ghi"+
+	"Đang ghi"+
+	"Đã đánh dấu phóng to"+
+	"Chào mừng đến với Reel"+
+	"Chào mừng"+
+	"Ghi màn hình"+
+	"Phím tắt"+
+	"Cấp một quyền là bạn có thể bắt đầu ghi."+
+	"Bắt đầu"+
+	"Reel đang ghi một vùng của cửa sổ"+
+	"Cho phép ghi màn hình"+
+	"Bật Reel trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Ghi màn hình, rồi mở lại Reel."+
+	"Mở Cài đặt hệ thống"+
+	"Tôi đã bật"+
+	"Đã bật"+
+	"Khởi động lại Reel"+
+	"Đang chờ bạn bật trong Cài đặt hệ thống…"+
+	"Reel có thể ghi màn hình"+
+	"macOS sẽ áp dụng sau khi Reel mở lại."+
+	"Ứng dụng họp"+
+	"Trình duyệt"+
+	"Hãy nhớ phím tắt này"+
+	"Nhấn trong bất kỳ ứng dụng nào để bắt đầu ghi một vùng."+
+	"Chưa đặt phím tắt."+
+	"Đổi phím tắt"+
+	"Quay lại"+
+	"Tiếp"+
+	"Hoàn tất và ghi"+
+	"Reel sử dụng các thư viện của dự án FFmpeg (ffmpeg.org) theo GNU Lesser General Public License 2.1, với LAME được liên kết vào chúng theo cùng giấy phép, cùng libvpx, Opus, libxml2, libvpl của Intel (Windows) và OpenH264 của Cisco (Linux) theo các giấy phép BSD và MIT dưới đây. Các thư viện này đi kèm Reel dưới dạng thư viện dùng chung, bạn có thể thay thế chúng bằng phiên bản của riêng mình, và bạn có thể dịch ngược Reel để gỡ lỗi những thay đổi đó. Mã nguồn đầy đủ của chúng, gồm các gói phát hành của FFmpeg và LAME cùng bản vá đã áp dụng cho FFmpeg, được đính kèm trong mọi bản phát hành Reel cho Windows và Linux tại https://github.com/nsgo-dev/nsgo-reel/releases."+
+	"Bản dựng Reel này không liệt kê thông báo nào của bên thứ ba.",
+	[]uint16{
+		4,
+		5,
+		3,
+		3,
+		11,
+		21,
+		7,
+		14,
+		10,
+		50,
+		37,
+		2,
+		27,
+		50,
+		74,
+		36,
+		64,
+		68,
+		18,
+		23,
+		17,
+		15,
+		15,
+		22,
+		16,
+		17,
+		15,
+		12,
+		23,
+		47,
+		26,
+		20,
+		20,
+		10,
+		12,
+		14,
+		11,
+		6,
+		18,
+		5,
+		9,
+		14,
+		14,
+		27,
+		17,
+		16,
+		20,
+		10,
+		10,
+		5,
+		11,
+		24,
+		15,
+		11,
+		6,
+		10,
+		8,
+		16,
+		5,
+		11,
+		12,
+		5,
+		23,
+		15,
+		5,
+		11,
+		13,
+		16,
+		38,
+		27,
+		45,
+		43,
+		11,
+		25,
+		22,
+		39,
+		18,
+		10,
+		22,
+		16,
+		47,
+		9,
+		33,
+		54,
+		15,
+		10,
+		9,
+		13,
+		9,
+		19,
+		6,
+		28,
+		27,
+		18,
+		14,
+		9,
+		50,
+		3,
+		21,
+		18,
+		17,
+		20,
+		20,
+		69,
+		14,
+		5,
+		14,
+		9,
+		4,
+		12,
+		20,
+		45,
+		190,
+		14,
+		24,
+		24,
+		14,
+		19,
+		34,
+		19,
+		15,
+		9,
+		26,
+		37,
+		22,
+		16,
+		9,
+		27,
+		30,
+		12,
+		14,
+		11,
+		57,
+		12,
+		43,
+		24,
+		121,
+		29,
+		15,
+		10,
+		25,
+		57,
+		29,
+		46,
+		18,
+		14,
+		27,
+		77,
+		25,
+		18,
+		10,
+		6,
+		19,
+		821,
+		78,
+	})
+
+// textsZhHans are the messages without arguments in zh-Hans.
+var textsZhHans = i18n.NewTexts(""+
+	"Reel"+
+	"取消"+
+	"录制"+
+	"Esc"+
+	"空格"+
+	"宽高比"+
+	"自由"+
+	"已复制"+
+	"撤销"+
+	"系统不允许 Reel 录制屏幕。"+
+	"没有可录制的显示器。"+
+	"好"+
+	"选择要录制的内容"+
+	"在任意处拖动以重新框选"+
+	"在框内拖动以移动 · 拖动边角以调整大小"+
+	"选定比例后形状固定"+
+	"移动指针以高亮窗口，点击即可录制"+
+	"点击屏幕进行选择，或按空格键"+
+	"录制 · 区域"+
+	"录制 · 屏幕"+
+	"立即开始"+
+	"录制选项"+
+	"倒计时"+
+	"倒计时：关"+
+	"显示指针"+
+	"指针：显示"+
+	"指针：隐藏"+
+	"选择区域"+
+	"拖动以选择区域"+
+	"用于框选区域的屏幕定格画面"+
+	"Reel · 正在开始"+
+	"Reel · 正在停止"+
+	"Reel · 正在导出"+
+	"停止录制"+
+	"正在导出"+
+	"设置…"+
+	"退出 Reel"+
+	"停止"+
+	"重录"+
+	"丢弃"+
+	"录制区域"+
+	"录制屏幕"+
+	"录制窗口"+
+	"打开上次的录制"+
+	"Reel 快捷面板"+
+	"开始录制"+
+	"录制内容"+
+	"屏幕"+
+	"窗口"+
+	"区域"+
+	"最近录制"+
+	"还没有录制"+
+	"复制文件"+
+	"设置"+
+	"退出"+
+	"刚刚"+
+	"昨天"+
+	"Reel 设置"+
+	"通用"+
+	"语言"+
+	"跟随系统"+
+	"视频"+
+	"帧率"+
+	"倒计时"+
+	"关"+
+	"视频编码"+
+	"录制时"+
+	"显示指针"+
+	"将指针录入画面"+
+	"突出显示点击"+
+	"点击处会出现一个圆环"+
+	"此系统不支持"+
+	"快捷键"+
+	"开始 / 停止录制"+
+	"标记放大"+
+	"录制时放大指针所在位置"+
+	"按下快捷键"+
+	"无"+
+	"无快捷键"+
+	"移除快捷键"+
+	"其他应用正在使用此快捷键"+
+	"放大"+
+	"点击时自动放大"+
+	"新录制中在点击处自动放大"+
+	"放大倍数"+
+	"保存"+
+	"保存到"+
+	"默认"+
+	"选择…"+
+	"将录制保存到"+
+	"选择"+
+	"默认格式"+
+	"GIF 帧率"+
+	"GIF 尺寸"+
+	"关于"+
+	"致谢"+
+	"Reel 使用的开源软件"+
+	"查看"+
+	"录制标题"+
+	"预览"+
+	"时间轴"+
+	"裁剪起点"+
+	"裁剪终点"+
+	"拖动手柄裁剪 · 点击轨道跳转"+
+	"格式"+
+	"丢弃"+
+	"另存为…"+
+	"复制"+
+	"保存"+
+	"正在导出"+
+	"录制已丢弃"+
+	"已复制，可粘贴到任何地方"+
+	"预览需要 GStreamer 的 H.264 解码器：请安装 gst-libav（Debian 和 Ubuntu 上为 gstreamer1.0-libav）。保存和导出不受影响。"+
+	"放大轨道"+
+	"放大起点"+
+	"放大终点"+
+	"移除放大"+
+	"已移除放大"+
+	"在播放头处添加放大"+
+	"录制控制"+
+	"停止并保存"+
+	"收起"+
+	"显示录制控制条"+
+	"移动录制控制条"+
+	"正在开始录制"+
+	"正在停止录制"+
+	"正在录制"+
+	"已标记放大"+
+	"欢迎使用 Reel"+
+	"欢迎"+
+	"录屏"+
+	"快捷键"+
+	"只需授予一项权限，就能开始录制。"+
+	"开始使用"+
+	"Reel 正在录制窗口中的一块区域"+
+	"允许录屏"+
+	"在“系统设置 › 隐私与安全性 › 录屏”中打开 Reel，然后重新打开 Reel。"+
+	"打开系统设置"+
+	"我已打开"+
+	"已打开"+
+	"重新启动 Reel"+
+	"正在等待你在系统设置中打开…"+
+	"Reel 可以录制屏幕了"+
+	"Reel 重新打开后，macOS 才会应用此权限。"+
+	"会议应用"+
+	"浏览器"+
+	"记住这个快捷键"+
+	"在任意应用中按下它，即可开始区域录制。"+
+	"未设置快捷键。"+
+	"更改快捷键"+
+	"上一步"+
+	"下一步"+
+	"完成并开始录制"+
+	"Reel 使用 FFmpeg 项目（ffmpeg.org）的库，依据 GNU Lesser General Public License 2.1 授权，其中链接的 LAME 也依据同一许可证授权；另使用 libvpx、Opus、libxml2、Intel 的 libvpl（Windows）和 Cisco 的 OpenH264（Linux），依据下方的 BSD 和 MIT 许可证授权。这些库以共享库的形式随 Reel 一同提供，你可以将其替换为自己的版本，也可以对 Reel 进行逆向工程以调试此类修改。它们的完整源代码，即 FFmpeg 和 LAME 的发布归档以及应用于 FFmpeg 的补丁，附在 Reel 每个 Windows 和 Linux 发布版本中：https://github.com/nsgo-dev/nsgo-reel/releases"+
+	"此 Reel 版本未列出任何第三方声明。",
+	[]uint16{
+		4,
+		6,
+		6,
+		3,
+		6,
+		9,
+		6,
+		9,
+		6,
+		36,
+		30,
+		3,
+		24,
+		33,
+		55,
+		27,
+		48,
+		42,
+		16,
+		16,
+		12,
+		12,
+		9,
+		15,
+		12,
+		15,
+		15,
+		12,
+		21,
+		39,
+		20,
+		20,
+		20,
+		12,
+		12,
+		9,
+		11,
+		6,
+		6,
+		6,
+		12,
+		12,
+		12,
+		21,
+		17,
+		12,
+		12,
+		6,
+		6,
+		6,
+		12,
+		15,
+		12,
+		6,
+		6,
+		6,
+		6,
+		11,
+		6,
+		6,
+		12,
+		6,
+		6,
+		9,
+		3,
+		12,
+		9,
+		12,
+		21,
+		18,
+		30,
+		18,
+		9,
+		21,
+		12,
+		33,
+		15,
+		3,
+		12,
+		15,
+		36,
+		6,
+		21,
+		36,
+		12,
+		6,
+		9,
+		6,
+		9,
+		18,
+		6,
+		12,
+		10,
+		10,
+		6,
+		6,
+		26,
+		6,
+		12,
+		6,
+		9,
+		12,
+		12,
+		40,
+		6,
+		6,
+		12,
+		6,
+		6,
+		12,
+		15,
+		36,
+		146,
+		12,
+		12,
+		12,
+		12,
+		15,
+		27,
+		12,
+		15,
+		6,
+		21,
+		21,
+		18,
+		18,
+		12,
+		15,
+		17,
+		6,
+		6,
+		9,
+		48,
+		12,
+		41,
+		12,
+		98,
+		18,
+		12,
+		9,
+		17,
+		42,
+		26,
+		53,
+		12,
+		9,
+		21,
+		57,
+		21,
+		15,
+		9,
+		9,
+		21,
+		659,
+		48,
+	})
+
+// textsZhHant are the messages without arguments in zh-Hant.
+var textsZhHant = i18n.NewTexts(""+
+	"Reel"+
+	"取消"+
+	"錄影"+
+	"Esc"+
+	"空白鍵"+
+	"長寬比"+
+	"自由"+
+	"已複製"+
+	"還原"+
+	"系統不允許 Reel 錄製螢幕。"+
+	"沒有可錄製的顯示器。"+
+	"好"+
+	"選擇要錄製的內容"+
+	"在任意處拖曳以重新選取"+
+	"在框內拖曳以移動 · 拖曳角落以調整大小"+
+	"選定比例後形狀固定"+
+	"移動指標以醒目標示視窗，點按即可錄影"+
+	"點按螢幕來選擇，或按空白鍵"+
+	"錄影 · 區域"+
+	"錄影 · 螢幕"+
+	"立即開始"+
+	"錄影選項"+
+	"倒數"+
+	"倒數：關閉"+
+	"顯示指標"+
+	"指標：顯示"+
+	"指標：隱藏"+
+	"選擇區域"+
+	"拖曳以選擇區域"+
+	"用來選取區域的螢幕靜止畫面"+
+	"Reel · 正在開始"+
+	"Reel · 正在停止"+
+	"Reel · 正在匯出"+
+	"停止錄影"+
+	"正在匯出"+
+	"設定…"+
+	"結束 Reel"+
+	"停止"+
+	"重錄"+
+	"捨棄"+
+	"錄製區域"+
+	"錄製螢幕"+
+	"錄製視窗"+
+	"打開上一段錄影"+
+	"Reel 快速面板"+
+	"開始錄影"+
+	"錄製內容"+
+	"螢幕"+
+	"視窗"+
+	"區域"+
+	"最近錄影"+
+	"還沒有錄影"+
+	"複製檔案"+
+	"設定"+
+	"結束"+
+	"剛剛"+
+	"昨天"+
+	"Reel 設定"+
+	"一般"+
+	"語言"+
+	"跟隨系統"+
+	"影片"+
+	"影格速率"+
+	"倒數"+
+	"關閉"+
+	"影片編碼"+
+	"錄影時"+
+	"顯示指標"+
+	"將指標錄進影片"+
+	"標示點按位置"+
+	"點按處會出現一個圓圈"+
+	"此系統不支援"+
+	"快速鍵"+
+	"開始／停止錄影"+
+	"標記縮放"+
+	"錄影時放大指標所在位置"+
+	"按下快速鍵"+
+	"無"+
+	"沒有快速鍵"+
+	"移除快速鍵"+
+	"其他 App 正在使用此快速鍵"+
+	"縮放"+
+	"點按時自動縮放"+
+	"在新的錄影中放大點按的位置"+
+	"縮放倍率"+
+	"儲存"+
+	"儲存到"+
+	"預設"+
+	"選擇…"+
+	"將錄影儲存到"+
+	"選擇"+
+	"預設格式"+
+	"GIF 影格速率"+
+	"GIF 尺寸"+
+	"關於"+
+	"致謝"+
+	"Reel 使用的開源軟體"+
+	"查看"+
+	"錄影標題"+
+	"預覽"+
+	"時間軸"+
+	"修剪起點"+
+	"修剪終點"+
+	"拖曳控點來修剪 · 點按軌道來跳轉"+
+	"格式"+
+	"捨棄"+
+	"另存新檔…"+
+	"複製"+
+	"儲存"+
+	"正在匯出"+
+	"已捨棄錄影"+
+	"已複製，可貼到任何地方"+
+	"預覽需要 GStreamer 的 H.264 解碼器：請安裝 gst-libav（在 Debian 和 Ubuntu 上為 gstreamer1.0-libav）。儲存和匯出不受影響。"+
+	"縮放軌道"+
+	"縮放起點"+
+	"縮放終點"+
+	"移除縮放"+
+	"已移除縮放"+
+	"在播放點加入縮放"+
+	"錄影控制項"+
+	"停止並儲存"+
+	"收合"+
+	"顯示錄影控制項"+
+	"移動錄影控制項"+
+	"正在開始錄影"+
+	"正在停止錄影"+
+	"正在錄影"+
+	"已標記縮放"+
+	"歡迎使用 Reel"+
+	"歡迎"+
+	"螢幕錄製"+
+	"快速鍵"+
+	"只要授予一項權限，就能開始錄影。"+
+	"開始使用"+
+	"Reel 正在錄製視窗中的一塊區域"+
+	"允許螢幕錄製"+
+	"在「系統設定 › 隱私權與安全性 › 螢幕錄製」中開啟 Reel，然後重新打開 Reel。"+
+	"打開系統設定"+
+	"我已開啟"+
+	"已開啟"+
+	"重新啟動 Reel"+
+	"正在等待你在系統設定中開啟…"+
+	"Reel 可以錄製螢幕了"+
+	"Reel 重新打開後，macOS 才會套用此權限。"+
+	"會議 App"+
+	"瀏覽器"+
+	"記住這組快速鍵"+
+	"在任何 App 中按下它，即可開始區域錄影。"+
+	"尚未設定快速鍵。"+
+	"更改快速鍵"+
+	"上一步"+
+	"下一步"+
+	"完成並開始錄影"+
+	"Reel 使用 FFmpeg 專案（ffmpeg.org）的程式庫，依 GNU Lesser General Public License 2.1 授權，其中連結的 LAME 也依同一授權條款授權；另使用 libvpx、Opus、libxml2、Intel 的 libvpl（Windows）和 Cisco 的 OpenH264（Linux），依下方的 BSD 和 MIT 授權條款授權。這些程式庫以共享程式庫的形式隨 Reel 一同提供，你可以將其替換為自己的版本，也可以對 Reel 進行逆向工程以除錯此類修改。它們的完整原始碼，即 FFmpeg 和 LAME 的發行封存檔以及套用於 FFmpeg 的修補程式，附在每個 Windows 和 Linux 版 Reel 發行版本中：https://github.com/nsgo-dev/nsgo-reel/releases"+
+	"此 Reel 版本未列出任何第三方聲明。",
+	[]uint16{
+		4,
+		6,
+		6,
+		3,
+		9,
+		9,
+		6,
+		9,
+		6,
+		36,
+		30,
+		3,
+		24,
+		33,
+		55,
+		27,
+		54,
+		39,
+		16,
+		16,
+		12,
+		12,
+		6,
+		15,
+		12,
+		15,
+		15,
+		12,
+		21,
+		39,
+		20,
+		20,
+		20,
+		12,
+		12,
+		9,
+		11,
+		6,
+		6,
+		6,
+		12,
+		12,
+		12,
+		21,
+		17,
+		12,
+		12,
+		6,
+		6,
+		6,
+		12,
+		15,
+		12,
+		6,
+		6,
+		6,
+		6,
+		11,
+		6,
+		6,
+		12,
+		6,
+		12,
+		6,
+		6,
+		12,
+		9,
+		12,
+		21,
+		18,
+		30,
+		18,
+		9,
+		21,
+		12,
+		33,
+		15,
+		3,
+		15,
+		15,
+		35,
+		6,
+		21,
+		39,
+		12,
+		6,
+		9,
+		6,
+		9,
+		18,
+		6,
+		12,
+		16,
+		10,
+		6,
+		6,
+		26,
+		6,
+		12,
+		6,
+		9,
+		12,
+		12,
+		46,
+		6,
+		6,
+		15,
+		6,
+		6,
+		12,
+		15,
+		33,
+		150,
+		12,
+		12,
+		12,
+		12,
+		15,
+		24,
+		15,
+		15,
+		6,
+		21,
+		21,
+		18,
+		18,
+		12,
+		15,
+		17,
+		6,
+		12,
+		9,
+		48,
+		12,
+		41,
+		18,
+		107,
+		18,
+		12,
+		9,
+		17,
+		42,
+		26,
+		53,
+		10,
+		9,
+		21,
+		56,
+		24,
+		15,
+		9,
+		9,
+		21,
+		686,
+		48,
+	})
+
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
 func texts(lang string) *i18n.Texts {
 	switch lang {
 	case "en":
 		return textsEn
+	case "de":
+		return textsDe
+	case "es":
+		return textsEs
+	case "fr":
+		return textsFr
+	case "id":
+		return textsId
+	case "it":
+		return textsIt
+	case "ja":
+		return textsJa
+	case "ko":
+		return textsKo
+	case "pl":
+		return textsPl
+	case "pt-BR":
+		return textsPtBR
+	case "ru":
+		return textsRu
+	case "th":
+		return textsTh
+	case "tr":
+		return textsTr
+	case "vi":
+		return textsVi
+	case "zh-Hans":
+		return textsZhHans
+	case "zh-Hant":
+		return textsZhHant
 	}
 	return nil
 }
@@ -1092,6 +9384,36 @@ func (msgs Messages) NoticeSaved(folder string) string {
 		switch lang {
 		case "", "en":
 			return "Saved to " + msgs.arg(folder)
+		case "de":
+			return "In " + folder + " gespeichert"
+		case "es":
+			return "Guardado en " + folder
+		case "fr":
+			return "Sauvegardé dans " + folder
+		case "id":
+			return "Tersimpan di " + folder
+		case "it":
+			return "Salvato in " + folder
+		case "ja":
+			return folder + " に保存しました"
+		case "ko":
+			return folder + "에 저장됨"
+		case "pl":
+			return "Zapisano w " + folder
+		case "pt-BR":
+			return "Salvo em " + folder
+		case "ru":
+			return "Сохранено в " + folder
+		case "th":
+			return "บันทึกลง " + folder + " แล้ว"
+		case "tr":
+			return folder + " klasörüne kaydedildi"
+		case "vi":
+			return "Đã lưu vào " + folder
+		case "zh-Hans":
+			return "已保存到 " + folder
+		case "zh-Hant":
+			return "已儲存到 " + folder
 		}
 	}
 }
@@ -1116,6 +9438,36 @@ func (msgs Messages) NoticeDiscarded(duration string) string {
 		switch lang {
 		case "", "en":
 			return "Discarded " + msgs.arg(duration) + " recording"
+		case "de":
+			return "Aufnahme (" + duration + ") verworfen"
+		case "es":
+			return "Grabación de " + duration + " descartada"
+		case "fr":
+			return "Enregistrement de " + duration + " supprimé"
+		case "id":
+			return "Rekaman " + duration + " dibuang"
+		case "it":
+			return "Registrazione di " + duration + " scartata"
+		case "ja":
+			return duration + " の録画を破棄しました"
+		case "ko":
+			return duration + " 녹화를 버림"
+		case "pl":
+			return "Odrzucono nagranie " + duration
+		case "pt-BR":
+			return "Gravação de " + duration + " descartada"
+		case "ru":
+			return "Запись " + duration + " удалена"
+		case "th":
+			return "ทิ้งคลิปความยาว " + duration + " แล้ว"
+		case "tr":
+			return duration + " uzunluğundaki kayıt silindi"
+		case "vi":
+			return "Đã hủy bản ghi dài " + duration
+		case "zh-Hans":
+			return "已丢弃 " + duration + " 的录制"
+		case "zh-Hant":
+			return "已捨棄 " + duration + " 的錄影"
 		}
 	}
 }
@@ -1147,6 +9499,36 @@ func (msgs Messages) ErrorRecord(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't record: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte nicht aufnehmen: " + detail
+		case "es":
+			return "Reel no ha podido grabar: " + detail
+		case "fr":
+			return "Reel n’a pas pu enregistrer\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat merekam: " + detail
+		case "it":
+			return "Reel non è riuscito a registrare: " + detail
+		case "ja":
+			return "Reel で録画できませんでした：" + detail
+		case "ko":
+			return "Reel에서 녹화할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł nagrywać: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu gravar: " + detail
+		case "ru":
+			return "Reel не удалось выполнить запись: " + detail
+		case "th":
+			return "Reel อัดไม่ได้: " + detail
+		case "tr":
+			return "Reel kayıt yapamadı: " + detail
+		case "vi":
+			return "Reel không thể ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法录制：" + detail
+		case "zh-Hant":
+			return "Reel 無法錄影：" + detail
 		}
 	}
 }
@@ -1169,6 +9551,36 @@ func (msgs Messages) ErrorExport(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't export the recording: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte die Aufnahme nicht exportieren: " + detail
+		case "es":
+			return "Reel no ha podido exportar la grabación: " + detail
+		case "fr":
+			return "Reel n’a pas pu exporter l’enregistrement\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat mengekspor rekaman: " + detail
+		case "it":
+			return "Reel non è riuscito a esportare la registrazione: " + detail
+		case "ja":
+			return "Reel で録画を書き出せませんでした：" + detail
+		case "ko":
+			return "Reel에서 녹화를 내보낼 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł wyeksportować nagrania: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu exportar a gravação: " + detail
+		case "ru":
+			return "Reel не удалось экспортировать запись: " + detail
+		case "th":
+			return "Reel ส่งออกคลิปไม่ได้: " + detail
+		case "tr":
+			return "Reel kaydı dışa aktaramadı: " + detail
+		case "vi":
+			return "Reel không thể xuất bản ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法导出录制：" + detail
+		case "zh-Hant":
+			return "Reel 無法匯出錄影：" + detail
 		}
 	}
 }
@@ -1191,6 +9603,36 @@ func (msgs Messages) ErrorSave(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't save the recording: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte die Aufnahme nicht speichern: " + detail
+		case "es":
+			return "Reel no ha podido guardar la grabación: " + detail
+		case "fr":
+			return "Reel n’a pas pu sauvegarder l’enregistrement\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat menyimpan rekaman: " + detail
+		case "it":
+			return "Reel non è riuscito a salvare la registrazione: " + detail
+		case "ja":
+			return "Reel で録画を保存できませんでした：" + detail
+		case "ko":
+			return "Reel에서 녹화를 저장할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł zapisać nagrania: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu salvar a gravação: " + detail
+		case "ru":
+			return "Reel не удалось сохранить запись: " + detail
+		case "th":
+			return "Reel บันทึกคลิปไม่ได้: " + detail
+		case "tr":
+			return "Reel kaydı kaydedemedi: " + detail
+		case "vi":
+			return "Reel không thể lưu bản ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法保存录制：" + detail
+		case "zh-Hant":
+			return "Reel 無法儲存錄影：" + detail
 		}
 	}
 }
@@ -1213,6 +9655,36 @@ func (msgs Messages) ErrorCopy(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't copy the recording: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte die Aufnahme nicht kopieren: " + detail
+		case "es":
+			return "Reel no ha podido copiar la grabación: " + detail
+		case "fr":
+			return "Reel n’a pas pu copier l’enregistrement\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat menyalin rekaman: " + detail
+		case "it":
+			return "Reel non è riuscito a copiare la registrazione: " + detail
+		case "ja":
+			return "Reel で録画をコピーできませんでした：" + detail
+		case "ko":
+			return "Reel에서 녹화를 복사할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł skopiować nagrania: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu copiar a gravação: " + detail
+		case "ru":
+			return "Reel не удалось скопировать запись: " + detail
+		case "th":
+			return "Reel คัดลอกคลิปไม่ได้: " + detail
+		case "tr":
+			return "Reel kaydı kopyalayamadı: " + detail
+		case "vi":
+			return "Reel không thể sao chép bản ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法复制录制：" + detail
+		case "zh-Hant":
+			return "Reel 無法複製錄影：" + detail
 		}
 	}
 }
@@ -1235,6 +9707,36 @@ func (msgs Messages) ErrorDelete(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't delete a recording: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte eine Aufnahme nicht löschen: " + detail
+		case "es":
+			return "Reel no ha podido eliminar una grabación: " + detail
+		case "fr":
+			return "Reel n’a pas pu supprimer un enregistrement\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat menghapus rekaman: " + detail
+		case "it":
+			return "Reel non è riuscito a eliminare una registrazione: " + detail
+		case "ja":
+			return "Reel で録画を削除できませんでした：" + detail
+		case "ko":
+			return "Reel에서 녹화를 삭제할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł usunąć nagrania: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu apagar uma gravação: " + detail
+		case "ru":
+			return "Reel не удалось удалить запись: " + detail
+		case "th":
+			return "Reel ลบคลิปไม่ได้: " + detail
+		case "tr":
+			return "Reel bir kaydı silemedi: " + detail
+		case "vi":
+			return "Reel không thể xóa bản ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法删除录制：" + detail
+		case "zh-Hant":
+			return "Reel 無法刪除錄影：" + detail
 		}
 	}
 }
@@ -1257,6 +9759,36 @@ func (msgs Messages) ErrorSettings(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't save its settings: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte die Einstellungen nicht speichern: " + detail
+		case "es":
+			return "Reel no ha podido guardar sus ajustes: " + detail
+		case "fr":
+			return "Reel n’a pas pu sauvegarder ses réglages\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat menyimpan pengaturannya: " + detail
+		case "it":
+			return "Reel non è riuscito a salvare le impostazioni: " + detail
+		case "ja":
+			return "Reel で設定を保存できませんでした：" + detail
+		case "ko":
+			return "Reel에서 설정을 저장할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł zapisać ustawień: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu salvar os ajustes: " + detail
+		case "ru":
+			return "Reel не удалось сохранить настройки: " + detail
+		case "th":
+			return "Reel บันทึกการตั้งค่าไม่ได้: " + detail
+		case "tr":
+			return "Reel ayarları kaydedemedi: " + detail
+		case "vi":
+			return "Reel không thể lưu cài đặt: " + detail
+		case "zh-Hans":
+			return "Reel 无法保存设置：" + detail
+		case "zh-Hant":
+			return "Reel 無法儲存設定：" + detail
 		}
 	}
 }
@@ -1279,6 +9811,36 @@ func (msgs Messages) ErrorStorage(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel can't keep recordings: " + msgs.arg(detail)
+		case "de":
+			return "Reel kann keine Aufnahmen ablegen: " + detail
+		case "es":
+			return "Reel no puede conservar las grabaciones: " + detail
+		case "fr":
+			return "Reel ne peut pas conserver les enregistrements\u00a0: " + detail
+		case "id":
+			return "Reel tidak memiliki tempat untuk menyimpan rekaman: " + detail
+		case "it":
+			return "Reel non può conservare le registrazioni: " + detail
+		case "ja":
+			return "Reel で録画を保管できません：" + detail
+		case "ko":
+			return "Reel에서 녹화를 보관할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie ma gdzie przechowywać nagrań: " + detail
+		case "pt-BR":
+			return "O Reel não consegue guardar as gravações: " + detail
+		case "ru":
+			return "Reel негде хранить записи: " + detail
+		case "th":
+			return "Reel ไม่มีที่เก็บคลิป: " + detail
+		case "tr":
+			return "Reel kayıtları saklayamıyor: " + detail
+		case "vi":
+			return "Reel không có chỗ để giữ bản ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法存放录制文件：" + detail
+		case "zh-Hant":
+			return "Reel 無法存放錄影：" + detail
 		}
 	}
 }
@@ -1301,6 +9863,36 @@ func (msgs Messages) ErrorFolder(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't choose the folder: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte den Ordner nicht wählen: " + detail
+		case "es":
+			return "Reel no ha podido elegir la carpeta: " + detail
+		case "fr":
+			return "Reel n’a pas pu choisir le dossier\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat memilih folder: " + detail
+		case "it":
+			return "Reel non è riuscito a scegliere la cartella: " + detail
+		case "ja":
+			return "Reel でフォルダを選択できませんでした：" + detail
+		case "ko":
+			return "Reel에서 폴더를 선택할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł wybrać folderu: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu escolher a pasta: " + detail
+		case "ru":
+			return "Reel не удалось выбрать папку: " + detail
+		case "th":
+			return "Reel เลือกโฟลเดอร์ไม่ได้: " + detail
+		case "tr":
+			return "Reel klasörü seçemedi: " + detail
+		case "vi":
+			return "Reel không thể chọn thư mục: " + detail
+		case "zh-Hans":
+			return "Reel 无法选择文件夹：" + detail
+		case "zh-Hant":
+			return "Reel 無法選擇資料夾：" + detail
 		}
 	}
 }
@@ -1323,6 +9915,36 @@ func (msgs Messages) ErrorOpen(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't open the recording: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte die Aufnahme nicht öffnen: " + detail
+		case "es":
+			return "Reel no ha podido abrir la grabación: " + detail
+		case "fr":
+			return "Reel n’a pas pu ouvrir l’enregistrement\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat membuka rekaman: " + detail
+		case "it":
+			return "Reel non è riuscito ad aprire la registrazione: " + detail
+		case "ja":
+			return "Reel で録画を開けませんでした：" + detail
+		case "ko":
+			return "Reel에서 녹화를 열 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł otworzyć nagrania: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu abrir a gravação: " + detail
+		case "ru":
+			return "Reel не удалось открыть запись: " + detail
+		case "th":
+			return "Reel เปิดคลิปไม่ได้: " + detail
+		case "tr":
+			return "Reel kaydı açamadı: " + detail
+		case "vi":
+			return "Reel không thể mở bản ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法打开录制：" + detail
+		case "zh-Hant":
+			return "Reel 無法打開錄影：" + detail
 		}
 	}
 }
@@ -1428,6 +10050,36 @@ func (msgs Messages) OverlayWindowCard(width int, height int) string {
 		switch lang {
 		case "", "en":
 			return "Click to record this window · " + msgs.arg(i18n.FormatNumberSkeleton("en", float64(width), "group-off")) + "×" + msgs.arg(i18n.FormatNumberSkeleton("en", float64(height), "group-off"))
+		case "de":
+			return "Klicken, um dieses Fenster aufzunehmen · " + i18n.FormatNumberSkeleton("de", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("de", float64(height), "group-off")
+		case "es":
+			return "Haz clic para grabar esta ventana · " + i18n.FormatNumberSkeleton("es", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("es", float64(height), "group-off")
+		case "fr":
+			return "Cliquez pour enregistrer cette fenêtre · " + i18n.FormatNumberSkeleton("fr", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("fr", float64(height), "group-off")
+		case "id":
+			return "Klik untuk merekam jendela ini · " + i18n.FormatNumberSkeleton("id", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("id", float64(height), "group-off")
+		case "it":
+			return "Fai clic per registrare questa finestra · " + i18n.FormatNumberSkeleton("it", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("it", float64(height), "group-off")
+		case "ja":
+			return "クリックしてこのウインドウを録画 · " + i18n.FormatNumberSkeleton("ja", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("ja", float64(height), "group-off")
+		case "ko":
+			return "클릭하여 이 윈도우 녹화 · " + i18n.FormatNumberSkeleton("ko", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("ko", float64(height), "group-off")
+		case "pl":
+			return "Kliknij, by nagrać to okno · " + i18n.FormatNumberSkeleton("pl", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("pl", float64(height), "group-off")
+		case "pt-BR":
+			return "Clique para gravar esta janela · " + i18n.FormatNumberSkeleton("pt-BR", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("pt-BR", float64(height), "group-off")
+		case "ru":
+			return "Нажмите, чтобы записать это окно · " + i18n.FormatNumberSkeleton("ru", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("ru", float64(height), "group-off")
+		case "th":
+			return "คลิกเพื่ออัดหน้าต่างนี้ · " + i18n.FormatNumberSkeleton("th", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("th", float64(height), "group-off")
+		case "tr":
+			return "Bu pencereyi kaydetmek için tıklayın · " + i18n.FormatNumberSkeleton("tr", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("tr", float64(height), "group-off")
+		case "vi":
+			return "Nhấp để ghi cửa sổ này · " + i18n.FormatNumberSkeleton("vi", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("vi", float64(height), "group-off")
+		case "zh-Hans":
+			return "点击录制此窗口 · " + i18n.FormatNumberSkeleton("zh-Hans", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("zh-Hans", float64(height), "group-off")
+		case "zh-Hant":
+			return "點按以錄製此視窗 · " + i18n.FormatNumberSkeleton("zh-Hant", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("zh-Hant", float64(height), "group-off")
 		}
 	}
 }
@@ -1452,6 +10104,36 @@ func (msgs Messages) OverlaySize(width int, height int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumberSkeleton("en", float64(width), "group-off")) + " × " + msgs.arg(i18n.FormatNumberSkeleton("en", float64(height), "group-off"))
+		case "de":
+			return i18n.FormatNumberSkeleton("de", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("de", float64(height), "group-off")
+		case "es":
+			return i18n.FormatNumberSkeleton("es", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("es", float64(height), "group-off")
+		case "fr":
+			return i18n.FormatNumberSkeleton("fr", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("fr", float64(height), "group-off")
+		case "id":
+			return i18n.FormatNumberSkeleton("id", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("id", float64(height), "group-off")
+		case "it":
+			return i18n.FormatNumberSkeleton("it", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("it", float64(height), "group-off")
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("ja", float64(height), "group-off")
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("ko", float64(height), "group-off")
+		case "pl":
+			return i18n.FormatNumberSkeleton("pl", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("pl", float64(height), "group-off")
+		case "pt-BR":
+			return i18n.FormatNumberSkeleton("pt-BR", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("pt-BR", float64(height), "group-off")
+		case "ru":
+			return i18n.FormatNumberSkeleton("ru", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("ru", float64(height), "group-off")
+		case "th":
+			return i18n.FormatNumberSkeleton("th", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("th", float64(height), "group-off")
+		case "tr":
+			return i18n.FormatNumberSkeleton("tr", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("tr", float64(height), "group-off")
+		case "vi":
+			return i18n.FormatNumberSkeleton("vi", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("vi", float64(height), "group-off")
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("zh-Hans", float64(height), "group-off")
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(width), "group-off") + " × " + i18n.FormatNumberSkeleton("zh-Hant", float64(height), "group-off")
 		}
 	}
 }
@@ -1494,6 +10176,36 @@ func (msgs Messages) CountdownCaptionWindow(app string) string {
 		switch lang {
 		case "", "en":
 			return "Recording · Window “" + msgs.arg(app) + "”"
+		case "de":
+			return "Aufnahme · Fenster „" + app + "“"
+		case "es":
+			return "Grabando · Ventana “" + app + "”"
+		case "fr":
+			return "Enregistrement · Fenêtre «\u00a0" + app + "\u00a0»"
+		case "id":
+			return "Merekam · Jendela “" + app + "”"
+		case "it":
+			return "Registrazione · Finestra «" + app + "»"
+		case "ja":
+			return "録画 · ウインドウ「" + app + "」"
+		case "ko":
+			return "녹화 · 윈도우 “" + app + "”"
+		case "pl":
+			return "Nagrywanie · Okno „" + app + "”"
+		case "pt-BR":
+			return "Gravando · Janela “" + app + "”"
+		case "ru":
+			return "Запись · Окно «" + app + "»"
+		case "th":
+			return "กำลังอัด · หน้าต่าง “" + app + "”"
+		case "tr":
+			return "Kayıt · Pencere “" + app + "”"
+		case "vi":
+			return "Đang ghi · Cửa sổ “" + app + "”"
+		case "zh-Hans":
+			return "录制 · 窗口“" + app + "”"
+		case "zh-Hant":
+			return "錄影 · 視窗「" + app + "」"
 		}
 	}
 }
@@ -1536,6 +10248,36 @@ func (msgs Messages) ToolbarCancelTooltip(key string) string {
 		switch lang {
 		case "", "en":
 			return "Cancel  " + msgs.arg(key)
+		case "de":
+			return "Abbrechen  " + key
+		case "es":
+			return "Cancelar  " + key
+		case "fr":
+			return "Annuler  " + key
+		case "id":
+			return "Batal  " + key
+		case "it":
+			return "Annulla  " + key
+		case "ja":
+			return "キャンセル  " + key
+		case "ko":
+			return "취소  " + key
+		case "pl":
+			return "Anuluj  " + key
+		case "pt-BR":
+			return "Cancelar  " + key
+		case "ru":
+			return "Отменить  " + key
+		case "th":
+			return "ยกเลิก  " + key
+		case "tr":
+			return "Vazgeç  " + key
+		case "vi":
+			return "Hủy  " + key
+		case "zh-Hans":
+			return "取消  " + key
+		case "zh-Hant":
+			return "取消  " + key
 		}
 	}
 }
@@ -1579,6 +10321,177 @@ func (msgs Messages) ToolbarCountdownOn(seconds int) string {
 				b.WriteString(" seconds")
 			}
 			return b.String()
+		case "de":
+			var b strings.Builder
+			b.WriteString("Countdown: ")
+			switch i18n.Cardinal("de", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("de", float64(seconds)))
+				b.WriteString(" Sekunde")
+			default:
+				b.WriteString(i18n.FormatNumber("de", float64(seconds)))
+				b.WriteString(" Sekunden")
+			}
+			return b.String()
+		case "es":
+			var b strings.Builder
+			b.WriteString("Cuenta atrás: ")
+			switch i18n.Cardinal("es", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("es", float64(seconds)))
+				b.WriteString(" segundo")
+			default:
+				b.WriteString(i18n.FormatNumber("es", float64(seconds)))
+				b.WriteString(" segundos")
+			}
+			return b.String()
+		case "fr":
+			var b strings.Builder
+			b.WriteString("Compte à rebours\u00a0: ")
+			switch i18n.Cardinal("fr", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("fr", float64(seconds)))
+				b.WriteString(" seconde")
+			default:
+				b.WriteString(i18n.FormatNumber("fr", float64(seconds)))
+				b.WriteString(" secondes")
+			}
+			return b.String()
+		case "id":
+			var b strings.Builder
+			b.WriteString("Hitung mundur: ")
+			switch i18n.Cardinal("id", float64(seconds)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(seconds)))
+				b.WriteString(" detik")
+			}
+			return b.String()
+		case "it":
+			var b strings.Builder
+			b.WriteString("Conto alla rovescia: ")
+			switch i18n.Cardinal("it", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(seconds)))
+				b.WriteString(" secondo")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(seconds)))
+				b.WriteString(" secondi")
+			}
+			return b.String()
+		case "ja":
+			var b strings.Builder
+			b.WriteString("カウントダウン：")
+			switch i18n.Cardinal("ja", float64(seconds)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ja", float64(seconds)))
+				b.WriteString(" 秒")
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			b.WriteString("카운트다운: ")
+			switch i18n.Cardinal("ko", float64(seconds)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ko", float64(seconds)))
+				b.WriteString("초")
+			}
+			return b.String()
+		case "pl":
+			var b strings.Builder
+			b.WriteString("Odliczanie: ")
+			switch i18n.Cardinal("pl", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(seconds)))
+				b.WriteString(" sekunda")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(seconds)))
+				b.WriteString(" sekundy")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(seconds)))
+				b.WriteString(" sekund")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(seconds)))
+				b.WriteString(" sekundy")
+			}
+			return b.String()
+		case "pt-BR":
+			var b strings.Builder
+			b.WriteString("Contagem regressiva: ")
+			switch i18n.Cardinal("pt-BR", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(seconds)))
+				b.WriteString(" segundo")
+			default:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(seconds)))
+				b.WriteString(" segundos")
+			}
+			return b.String()
+		case "ru":
+			var b strings.Builder
+			b.WriteString("Обратный отсчёт: ")
+			switch i18n.Cardinal("ru", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(seconds)))
+				b.WriteString(" секунда")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(seconds)))
+				b.WriteString(" секунды")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(seconds)))
+				b.WriteString(" секунд")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(seconds)))
+				b.WriteString(" секунды")
+			}
+			return b.String()
+		case "th":
+			var b strings.Builder
+			b.WriteString("นับถอยหลัง: ")
+			switch i18n.Cardinal("th", float64(seconds)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(seconds)))
+				b.WriteString(" วินาที")
+			}
+			return b.String()
+		case "tr":
+			var b strings.Builder
+			b.WriteString("Geri sayım: ")
+			switch i18n.Cardinal("tr", float64(seconds)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(seconds)))
+				b.WriteString(" saniye")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(seconds)))
+				b.WriteString(" saniye")
+			}
+			return b.String()
+		case "vi":
+			var b strings.Builder
+			b.WriteString("Đếm ngược: ")
+			switch i18n.Cardinal("vi", float64(seconds)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(seconds)))
+				b.WriteString(" giây")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			b.WriteString("倒计时：")
+			switch i18n.Cardinal("zh-Hans", float64(seconds)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(seconds)))
+				b.WriteString(" 秒")
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			b.WriteString("倒數：")
+			switch i18n.Cardinal("zh-Hant", float64(seconds)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(seconds)))
+				b.WriteString(" 秒")
+			}
+			return b.String()
 		}
 	}
 }
@@ -1612,6 +10525,36 @@ func (msgs Messages) ToolbarCountdownBadge(seconds int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(seconds))) + "s"
+		case "de":
+			return i18n.FormatNumber("de", float64(seconds)) + " s"
+		case "es":
+			return i18n.FormatNumber("es", float64(seconds)) + "s"
+		case "fr":
+			return i18n.FormatNumber("fr", float64(seconds)) + "s"
+		case "id":
+			return i18n.FormatNumber("id", float64(seconds)) + "d"
+		case "it":
+			return i18n.FormatNumber("it", float64(seconds)) + "s"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(seconds)) + "秒"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(seconds)) + "초"
+		case "pl":
+			return i18n.FormatNumber("pl", float64(seconds)) + " s"
+		case "pt-BR":
+			return i18n.FormatNumber("pt-BR", float64(seconds)) + "s"
+		case "ru":
+			return i18n.FormatNumber("ru", float64(seconds)) + " с"
+		case "th":
+			return i18n.FormatNumber("th", float64(seconds)) + "วิ"
+		case "tr":
+			return i18n.FormatNumber("tr", float64(seconds)) + " s"
+		case "vi":
+			return i18n.FormatNumber("vi", float64(seconds)) + "s"
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(seconds)) + "秒"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(seconds)) + "秒"
 		}
 	}
 }
@@ -1690,6 +10633,36 @@ func (msgs Messages) TrayTooltipCountdown(seconds int) string {
 		switch lang {
 		case "", "en":
 			return "Reel · Recording in " + msgs.arg(i18n.FormatNumber("en", float64(seconds)))
+		case "de":
+			return "Reel · Aufnahme in " + i18n.FormatNumber("de", float64(seconds))
+		case "es":
+			return "Reel · Grabación en " + i18n.FormatNumber("es", float64(seconds))
+		case "fr":
+			return "Reel · Enregistrement dans " + i18n.FormatNumber("fr", float64(seconds))
+		case "id":
+			return "Reel · Merekam dalam " + i18n.FormatNumber("id", float64(seconds))
+		case "it":
+			return "Reel · Registrazione tra " + i18n.FormatNumber("it", float64(seconds))
+		case "ja":
+			return "Reel · " + i18n.FormatNumber("ja", float64(seconds)) + " 秒後に録画開始"
+		case "ko":
+			return "Reel · " + i18n.FormatNumber("ko", float64(seconds)) + "초 후 녹화"
+		case "pl":
+			return "Reel · Nagrywanie za " + i18n.FormatNumber("pl", float64(seconds))
+		case "pt-BR":
+			return "Reel · Gravação em " + i18n.FormatNumber("pt-BR", float64(seconds))
+		case "ru":
+			return "Reel · Запись через " + i18n.FormatNumber("ru", float64(seconds))
+		case "th":
+			return "Reel · เริ่มอัดใน " + i18n.FormatNumber("th", float64(seconds))
+		case "tr":
+			return "Reel · " + i18n.FormatNumber("tr", float64(seconds)) + " sn sonra kayıt"
+		case "vi":
+			return "Reel · Bắt đầu ghi sau " + i18n.FormatNumber("vi", float64(seconds))
+		case "zh-Hans":
+			return "Reel · " + i18n.FormatNumber("zh-Hans", float64(seconds)) + " 秒后开始录制"
+		case "zh-Hant":
+			return "Reel · " + i18n.FormatNumber("zh-Hant", float64(seconds)) + " 秒後開始錄影"
 		}
 	}
 }
@@ -1723,6 +10696,36 @@ func (msgs Messages) TrayTooltipRecording(time_ string) string {
 		switch lang {
 		case "", "en":
 			return "Reel · Recording " + msgs.arg(time_)
+		case "de":
+			return "Reel · Aufnahme " + time_
+		case "es":
+			return "Reel · Grabando " + time_
+		case "fr":
+			return "Reel · Enregistrement " + time_
+		case "id":
+			return "Reel · Merekam " + time_
+		case "it":
+			return "Reel · Registrazione " + time_
+		case "ja":
+			return "Reel · 録画中 " + time_
+		case "ko":
+			return "Reel · 녹화 중 " + time_
+		case "pl":
+			return "Reel · Nagrywanie " + time_
+		case "pt-BR":
+			return "Reel · Gravando " + time_
+		case "ru":
+			return "Reel · Запись " + time_
+		case "th":
+			return "Reel · กำลังอัด " + time_
+		case "tr":
+			return "Reel · Kaydediliyor " + time_
+		case "vi":
+			return "Reel · Đang ghi " + time_
+		case "zh-Hans":
+			return "Reel · 正在录制 " + time_
+		case "zh-Hant":
+			return "Reel · 正在錄影 " + time_
 		}
 	}
 }
@@ -1765,6 +10768,36 @@ func (msgs Messages) TrayTooltipExportingPercent(progress float64) string {
 		switch lang {
 		case "", "en":
 			return "Reel · Exporting " + msgs.arg(i18n.FormatPercent("en", progress))
+		case "de":
+			return "Reel · Exportiert " + i18n.FormatPercent("de", progress)
+		case "es":
+			return "Reel · Exportando " + i18n.FormatPercent("es", progress)
+		case "fr":
+			return "Reel · Exportation " + i18n.FormatPercent("fr", progress)
+		case "id":
+			return "Reel · Mengekspor " + i18n.FormatPercent("id", progress)
+		case "it":
+			return "Reel · Esportazione " + i18n.FormatPercent("it", progress)
+		case "ja":
+			return "Reel · 書き出し中 " + i18n.FormatPercent("ja", progress)
+		case "ko":
+			return "Reel · 내보내는 중 " + i18n.FormatPercent("ko", progress)
+		case "pl":
+			return "Reel · Eksportowanie " + i18n.FormatPercent("pl", progress)
+		case "pt-BR":
+			return "Reel · Exportando " + i18n.FormatPercent("pt-BR", progress)
+		case "ru":
+			return "Reel · Экспорт " + i18n.FormatPercent("ru", progress)
+		case "th":
+			return "Reel · กำลังส่งออก " + i18n.FormatPercent("th", progress)
+		case "tr":
+			return "Reel · Dışa aktarılıyor " + i18n.FormatPercent("tr", progress)
+		case "vi":
+			return "Reel · Đang xuất " + i18n.FormatPercent("vi", progress)
+		case "zh-Hans":
+			return "Reel · 正在导出 " + i18n.FormatPercent("zh-Hans", progress)
+		case "zh-Hant":
+			return "Reel · 正在匯出 " + i18n.FormatPercent("zh-Hant", progress)
 		}
 	}
 }
@@ -1960,6 +10993,36 @@ func (msgs Messages) PanelRecentMeta(duration string, when string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(duration) + " · " + msgs.arg(when)
+		case "de":
+			return duration + " · " + when
+		case "es":
+			return duration + " · " + when
+		case "fr":
+			return duration + " · " + when
+		case "id":
+			return duration + " · " + when
+		case "it":
+			return duration + " · " + when
+		case "ja":
+			return duration + " · " + when
+		case "ko":
+			return duration + " · " + when
+		case "pl":
+			return duration + " · " + when
+		case "pt-BR":
+			return duration + " · " + when
+		case "ru":
+			return duration + " · " + when
+		case "th":
+			return duration + " · " + when
+		case "tr":
+			return duration + " · " + when
+		case "vi":
+			return duration + " · " + when
+		case "zh-Hans":
+			return duration + " · " + when
+		case "zh-Hant":
+			return duration + " · " + when
 		}
 	}
 }
@@ -1982,6 +11045,36 @@ func (msgs Messages) PanelCopyLabel(title string) string {
 		switch lang {
 		case "", "en":
 			return "Copy “" + msgs.arg(title) + "”"
+		case "de":
+			return "„" + title + "“ kopieren"
+		case "es":
+			return "Copiar “" + title + "”"
+		case "fr":
+			return "Copier «\u00a0" + title + "\u00a0»"
+		case "id":
+			return "Salin “" + title + "”"
+		case "it":
+			return "Copia «" + title + "»"
+		case "ja":
+			return "「" + title + "」をコピー"
+		case "ko":
+			return "“" + title + "” 복사"
+		case "pl":
+			return "Kopiuj „" + title + "”"
+		case "pt-BR":
+			return "Copiar “" + title + "”"
+		case "ru":
+			return "Скопировать «" + title + "»"
+		case "th":
+			return "คัดลอก “" + title + "”"
+		case "tr":
+			return "“" + title + "” kaydını kopyala"
+		case "vi":
+			return "Sao chép “" + title + "”"
+		case "zh-Hans":
+			return "复制“" + title + "”"
+		case "zh-Hant":
+			return "複製「" + title + "」"
 		}
 	}
 }
@@ -2049,6 +11142,170 @@ func (msgs Messages) PanelMinutesAgo(minutes int) string {
 				b.WriteString(" min ago")
 			}
 			return b.String()
+		case "de":
+			var b strings.Builder
+			switch i18n.Cardinal("de", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("vor ")
+				b.WriteString(i18n.FormatNumber("de", float64(minutes)))
+				b.WriteString(" Min.")
+			default:
+				b.WriteString("vor ")
+				b.WriteString(i18n.FormatNumber("de", float64(minutes)))
+				b.WriteString(" Min.")
+			}
+			return b.String()
+		case "es":
+			var b strings.Builder
+			switch i18n.Cardinal("es", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("hace ")
+				b.WriteString(i18n.FormatNumber("es", float64(minutes)))
+				b.WriteString(" min")
+			default:
+				b.WriteString("hace ")
+				b.WriteString(i18n.FormatNumber("es", float64(minutes)))
+				b.WriteString(" min")
+			}
+			return b.String()
+		case "fr":
+			var b strings.Builder
+			switch i18n.Cardinal("fr", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("il y a ")
+				b.WriteString(i18n.FormatNumber("fr", float64(minutes)))
+				b.WriteString(" min")
+			default:
+				b.WriteString("il y a ")
+				b.WriteString(i18n.FormatNumber("fr", float64(minutes)))
+				b.WriteString(" min")
+			}
+			return b.String()
+		case "id":
+			var b strings.Builder
+			switch i18n.Cardinal("id", float64(minutes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(minutes)))
+				b.WriteString(" mnt lalu")
+			}
+			return b.String()
+		case "it":
+			var b strings.Builder
+			switch i18n.Cardinal("it", float64(minutes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(minutes)))
+				b.WriteString(" min fa")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(minutes)))
+				b.WriteString(" min fa")
+			}
+			return b.String()
+		case "ja":
+			var b strings.Builder
+			switch i18n.Cardinal("ja", float64(minutes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ja", float64(minutes)))
+				b.WriteString(" 分前")
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			switch i18n.Cardinal("ko", float64(minutes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ko", float64(minutes)))
+				b.WriteString("분 전")
+			}
+			return b.String()
+		case "pl":
+			var b strings.Builder
+			switch i18n.Cardinal("pl", float64(minutes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" min temu")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" min temu")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" min temu")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" min temu")
+			}
+			return b.String()
+		case "pt-BR":
+			var b strings.Builder
+			switch i18n.Cardinal("pt-BR", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("há ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(minutes)))
+				b.WriteString(" min")
+			default:
+				b.WriteString("há ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(minutes)))
+				b.WriteString(" min")
+			}
+			return b.String()
+		case "ru":
+			var b strings.Builder
+			switch i18n.Cardinal("ru", float64(minutes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" мин назад")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" мин назад")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" мин назад")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" мин назад")
+			}
+			return b.String()
+		case "th":
+			var b strings.Builder
+			switch i18n.Cardinal("th", float64(minutes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(minutes)))
+				b.WriteString(" นาทีที่แล้ว")
+			}
+			return b.String()
+		case "tr":
+			var b strings.Builder
+			switch i18n.Cardinal("tr", float64(minutes)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(minutes)))
+				b.WriteString(" dk önce")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(minutes)))
+				b.WriteString(" dk önce")
+			}
+			return b.String()
+		case "vi":
+			var b strings.Builder
+			switch i18n.Cardinal("vi", float64(minutes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(minutes)))
+				b.WriteString(" phút trước")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(minutes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(minutes)))
+				b.WriteString(" 分钟前")
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hant", float64(minutes)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(minutes)))
+				b.WriteString(" 分鐘前")
+			}
+			return b.String()
 		}
 	}
 }
@@ -2078,6 +11335,170 @@ func (msgs Messages) PanelHoursAgo(hours int) string {
 			default:
 				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(hours))))
 				b.WriteString(" hr ago")
+			}
+			return b.String()
+		case "de":
+			var b strings.Builder
+			switch i18n.Cardinal("de", float64(hours)) {
+			case i18n.One:
+				b.WriteString("vor ")
+				b.WriteString(i18n.FormatNumber("de", float64(hours)))
+				b.WriteString(" Std.")
+			default:
+				b.WriteString("vor ")
+				b.WriteString(i18n.FormatNumber("de", float64(hours)))
+				b.WriteString(" Std.")
+			}
+			return b.String()
+		case "es":
+			var b strings.Builder
+			switch i18n.Cardinal("es", float64(hours)) {
+			case i18n.One:
+				b.WriteString("hace ")
+				b.WriteString(i18n.FormatNumber("es", float64(hours)))
+				b.WriteString(" h")
+			default:
+				b.WriteString("hace ")
+				b.WriteString(i18n.FormatNumber("es", float64(hours)))
+				b.WriteString(" h")
+			}
+			return b.String()
+		case "fr":
+			var b strings.Builder
+			switch i18n.Cardinal("fr", float64(hours)) {
+			case i18n.One:
+				b.WriteString("il y a ")
+				b.WriteString(i18n.FormatNumber("fr", float64(hours)))
+				b.WriteString(" h")
+			default:
+				b.WriteString("il y a ")
+				b.WriteString(i18n.FormatNumber("fr", float64(hours)))
+				b.WriteString(" h")
+			}
+			return b.String()
+		case "id":
+			var b strings.Builder
+			switch i18n.Cardinal("id", float64(hours)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(hours)))
+				b.WriteString(" jam lalu")
+			}
+			return b.String()
+		case "it":
+			var b strings.Builder
+			switch i18n.Cardinal("it", float64(hours)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(hours)))
+				b.WriteString(" ora fa")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(hours)))
+				b.WriteString(" ore fa")
+			}
+			return b.String()
+		case "ja":
+			var b strings.Builder
+			switch i18n.Cardinal("ja", float64(hours)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ja", float64(hours)))
+				b.WriteString(" 時間前")
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			switch i18n.Cardinal("ko", float64(hours)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ko", float64(hours)))
+				b.WriteString("시간 전")
+			}
+			return b.String()
+		case "pl":
+			var b strings.Builder
+			switch i18n.Cardinal("pl", float64(hours)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(hours)))
+				b.WriteString(" godz. temu")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(hours)))
+				b.WriteString(" godz. temu")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(hours)))
+				b.WriteString(" godz. temu")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(hours)))
+				b.WriteString(" godz. temu")
+			}
+			return b.String()
+		case "pt-BR":
+			var b strings.Builder
+			switch i18n.Cardinal("pt-BR", float64(hours)) {
+			case i18n.One:
+				b.WriteString("há ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(hours)))
+				b.WriteString(" h")
+			default:
+				b.WriteString("há ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(hours)))
+				b.WriteString(" h")
+			}
+			return b.String()
+		case "ru":
+			var b strings.Builder
+			switch i18n.Cardinal("ru", float64(hours)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(hours)))
+				b.WriteString(" ч назад")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(hours)))
+				b.WriteString(" ч назад")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(hours)))
+				b.WriteString(" ч назад")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(hours)))
+				b.WriteString(" ч назад")
+			}
+			return b.String()
+		case "th":
+			var b strings.Builder
+			switch i18n.Cardinal("th", float64(hours)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(hours)))
+				b.WriteString(" ชม. ที่แล้ว")
+			}
+			return b.String()
+		case "tr":
+			var b strings.Builder
+			switch i18n.Cardinal("tr", float64(hours)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(hours)))
+				b.WriteString(" sa önce")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(hours)))
+				b.WriteString(" sa önce")
+			}
+			return b.String()
+		case "vi":
+			var b strings.Builder
+			switch i18n.Cardinal("vi", float64(hours)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(hours)))
+				b.WriteString(" giờ trước")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(hours)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(hours)))
+				b.WriteString(" 小时前")
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hant", float64(hours)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(hours)))
+				b.WriteString(" 小時前")
 			}
 			return b.String()
 		}
@@ -2120,6 +11541,170 @@ func (msgs Messages) PanelDaysAgo(days int) string {
 				b.WriteString(" days ago")
 			}
 			return b.String()
+		case "de":
+			var b strings.Builder
+			switch i18n.Cardinal("de", float64(days)) {
+			case i18n.One:
+				b.WriteString("vor ")
+				b.WriteString(i18n.FormatNumber("de", float64(days)))
+				b.WriteString(" Tag")
+			default:
+				b.WriteString("vor ")
+				b.WriteString(i18n.FormatNumber("de", float64(days)))
+				b.WriteString(" Tagen")
+			}
+			return b.String()
+		case "es":
+			var b strings.Builder
+			switch i18n.Cardinal("es", float64(days)) {
+			case i18n.One:
+				b.WriteString("hace ")
+				b.WriteString(i18n.FormatNumber("es", float64(days)))
+				b.WriteString(" día")
+			default:
+				b.WriteString("hace ")
+				b.WriteString(i18n.FormatNumber("es", float64(days)))
+				b.WriteString(" días")
+			}
+			return b.String()
+		case "fr":
+			var b strings.Builder
+			switch i18n.Cardinal("fr", float64(days)) {
+			case i18n.One:
+				b.WriteString("il y a ")
+				b.WriteString(i18n.FormatNumber("fr", float64(days)))
+				b.WriteString(" jour")
+			default:
+				b.WriteString("il y a ")
+				b.WriteString(i18n.FormatNumber("fr", float64(days)))
+				b.WriteString(" jours")
+			}
+			return b.String()
+		case "id":
+			var b strings.Builder
+			switch i18n.Cardinal("id", float64(days)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(days)))
+				b.WriteString(" hari lalu")
+			}
+			return b.String()
+		case "it":
+			var b strings.Builder
+			switch i18n.Cardinal("it", float64(days)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(days)))
+				b.WriteString(" giorno fa")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(days)))
+				b.WriteString(" giorni fa")
+			}
+			return b.String()
+		case "ja":
+			var b strings.Builder
+			switch i18n.Cardinal("ja", float64(days)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ja", float64(days)))
+				b.WriteString(" 日前")
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			switch i18n.Cardinal("ko", float64(days)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ko", float64(days)))
+				b.WriteString("일 전")
+			}
+			return b.String()
+		case "pl":
+			var b strings.Builder
+			switch i18n.Cardinal("pl", float64(days)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(days)))
+				b.WriteString(" dzień temu")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(days)))
+				b.WriteString(" dni temu")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(days)))
+				b.WriteString(" dni temu")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(days)))
+				b.WriteString(" dnia temu")
+			}
+			return b.String()
+		case "pt-BR":
+			var b strings.Builder
+			switch i18n.Cardinal("pt-BR", float64(days)) {
+			case i18n.One:
+				b.WriteString("há ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(days)))
+				b.WriteString(" dia")
+			default:
+				b.WriteString("há ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(days)))
+				b.WriteString(" dias")
+			}
+			return b.String()
+		case "ru":
+			var b strings.Builder
+			switch i18n.Cardinal("ru", float64(days)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(days)))
+				b.WriteString(" день назад")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(days)))
+				b.WriteString(" дня назад")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(days)))
+				b.WriteString(" дней назад")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(days)))
+				b.WriteString(" дня назад")
+			}
+			return b.String()
+		case "th":
+			var b strings.Builder
+			switch i18n.Cardinal("th", float64(days)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(days)))
+				b.WriteString(" วันที่แล้ว")
+			}
+			return b.String()
+		case "tr":
+			var b strings.Builder
+			switch i18n.Cardinal("tr", float64(days)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(days)))
+				b.WriteString(" gün önce")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(days)))
+				b.WriteString(" gün önce")
+			}
+			return b.String()
+		case "vi":
+			var b strings.Builder
+			switch i18n.Cardinal("vi", float64(days)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(days)))
+				b.WriteString(" ngày trước")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(days)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(days)))
+				b.WriteString(" 天前")
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hant", float64(days)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(days)))
+				b.WriteString(" 天前")
+			}
+			return b.String()
 		}
 	}
 }
@@ -2142,6 +11727,36 @@ func (msgs Messages) PanelDate(date time.Time) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatDate(msgs.dated("en"), date, i18n.DateOptions{Skeleton: "MMMd"}))
+		case "de":
+			return i18n.FormatDate(msgs.dated("de"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "es":
+			return i18n.FormatDate(msgs.dated("es"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "fr":
+			return i18n.FormatDate(msgs.dated("fr"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "id":
+			return i18n.FormatDate(msgs.dated("id"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "it":
+			return i18n.FormatDate(msgs.dated("it"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "ja":
+			return i18n.FormatDate(msgs.dated("ja"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "ko":
+			return i18n.FormatDate(msgs.dated("ko"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "pl":
+			return i18n.FormatDate(msgs.dated("pl"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "pt-BR":
+			return i18n.FormatDate(msgs.dated("pt-BR"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "ru":
+			return i18n.FormatDate(msgs.dated("ru"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "th":
+			return i18n.FormatDate(msgs.dated("th"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "tr":
+			return i18n.FormatDate(msgs.dated("tr"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "vi":
+			return i18n.FormatDate(msgs.dated("vi"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "zh-Hans":
+			return i18n.FormatDate(msgs.dated("zh-Hans"), date, i18n.DateOptions{Skeleton: "MMMd"})
+		case "zh-Hant":
+			return i18n.FormatDate(msgs.dated("zh-Hant"), date, i18n.DateOptions{Skeleton: "MMMd"})
 		}
 	}
 }
@@ -2164,6 +11779,36 @@ func (msgs Messages) PanelDateYear(date time.Time) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatDate(msgs.dated("en"), date, i18n.DateOptions{Skeleton: "yMMMd"}))
+		case "de":
+			return i18n.FormatDate(msgs.dated("de"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "es":
+			return i18n.FormatDate(msgs.dated("es"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "fr":
+			return i18n.FormatDate(msgs.dated("fr"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "id":
+			return i18n.FormatDate(msgs.dated("id"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "it":
+			return i18n.FormatDate(msgs.dated("it"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "ja":
+			return i18n.FormatDate(msgs.dated("ja"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "ko":
+			return i18n.FormatDate(msgs.dated("ko"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "pl":
+			return i18n.FormatDate(msgs.dated("pl"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "pt-BR":
+			return i18n.FormatDate(msgs.dated("pt-BR"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "ru":
+			return i18n.FormatDate(msgs.dated("ru"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "th":
+			return i18n.FormatDate(msgs.dated("th"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "tr":
+			return i18n.FormatDate(msgs.dated("tr"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "vi":
+			return i18n.FormatDate(msgs.dated("vi"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "zh-Hans":
+			return i18n.FormatDate(msgs.dated("zh-Hans"), date, i18n.DateOptions{Skeleton: "yMMMd"})
+		case "zh-Hant":
+			return i18n.FormatDate(msgs.dated("zh-Hant"), date, i18n.DateOptions{Skeleton: "yMMMd"})
 		}
 	}
 }
@@ -2186,6 +11831,36 @@ func (msgs Messages) ErrorReveal(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't show the recording: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte die Aufnahme nicht anzeigen: " + detail
+		case "es":
+			return "Reel no ha podido mostrar la grabación: " + detail
+		case "fr":
+			return "Reel n’a pas pu afficher l’enregistrement\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat menampilkan rekaman: " + detail
+		case "it":
+			return "Reel non è riuscito a mostrare la registrazione: " + detail
+		case "ja":
+			return "Reel で録画を表示できませんでした：" + detail
+		case "ko":
+			return "Reel에서 녹화를 표시할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł pokazać nagrania: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu mostrar a gravação: " + detail
+		case "ru":
+			return "Reel не удалось показать запись: " + detail
+		case "th":
+			return "Reel แสดงคลิปไม่ได้: " + detail
+		case "tr":
+			return "Reel kaydı gösteremedi: " + detail
+		case "vi":
+			return "Reel không thể hiển thị bản ghi: " + detail
+		case "zh-Hans":
+			return "Reel 无法显示录制：" + detail
+		case "zh-Hant":
+			return "Reel 無法顯示錄影：" + detail
 		}
 	}
 }
@@ -2262,6 +11937,36 @@ func (msgs Messages) SettingsFPS(fps int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(fps))) + " fps"
+		case "de":
+			return i18n.FormatNumber("de", float64(fps)) + " fps"
+		case "es":
+			return i18n.FormatNumber("es", float64(fps)) + " fps"
+		case "fr":
+			return i18n.FormatNumber("fr", float64(fps)) + " fps"
+		case "id":
+			return i18n.FormatNumber("id", float64(fps)) + " fps"
+		case "it":
+			return i18n.FormatNumber("it", float64(fps)) + " fps"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(fps)) + " fps"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(fps)) + "fps"
+		case "pl":
+			return i18n.FormatNumber("pl", float64(fps)) + " fps"
+		case "pt-BR":
+			return i18n.FormatNumber("pt-BR", float64(fps)) + " fps"
+		case "ru":
+			return i18n.FormatNumber("ru", float64(fps)) + " fps"
+		case "th":
+			return i18n.FormatNumber("th", float64(fps)) + " fps"
+		case "tr":
+			return i18n.FormatNumber("tr", float64(fps)) + " fps"
+		case "vi":
+			return i18n.FormatNumber("vi", float64(fps)) + " fps"
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(fps)) + " fps"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(fps)) + " fps"
 		}
 	}
 }
@@ -2302,6 +12007,36 @@ func (msgs Messages) SettingsSeconds(seconds int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", float64(seconds))) + " s"
+		case "de":
+			return i18n.FormatNumber("de", float64(seconds)) + " s"
+		case "es":
+			return i18n.FormatNumber("es", float64(seconds)) + " s"
+		case "fr":
+			return i18n.FormatNumber("fr", float64(seconds)) + " s"
+		case "id":
+			return i18n.FormatNumber("id", float64(seconds)) + " dtk"
+		case "it":
+			return i18n.FormatNumber("it", float64(seconds)) + " s"
+		case "ja":
+			return i18n.FormatNumber("ja", float64(seconds)) + " 秒"
+		case "ko":
+			return i18n.FormatNumber("ko", float64(seconds)) + "초"
+		case "pl":
+			return i18n.FormatNumber("pl", float64(seconds)) + " s"
+		case "pt-BR":
+			return i18n.FormatNumber("pt-BR", float64(seconds)) + " s"
+		case "ru":
+			return i18n.FormatNumber("ru", float64(seconds)) + " с"
+		case "th":
+			return i18n.FormatNumber("th", float64(seconds)) + " วิ"
+		case "tr":
+			return i18n.FormatNumber("tr", float64(seconds)) + " sn"
+		case "vi":
+			return i18n.FormatNumber("vi", float64(seconds)) + " giây"
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(seconds)) + " 秒"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", float64(seconds)) + " 秒"
 		}
 	}
 }
@@ -2443,6 +12178,36 @@ func (msgs Messages) SettingsShortcutLabel(keys string) string {
 		switch lang {
 		case "", "en":
 			return "Shortcut " + msgs.arg(keys)
+		case "de":
+			return "Kurzbefehl " + keys
+		case "es":
+			return "Atajo " + keys
+		case "fr":
+			return "Raccourci " + keys
+		case "id":
+			return "Pintasan " + keys
+		case "it":
+			return "Scorciatoia " + keys
+		case "ja":
+			return "ショートカット " + keys
+		case "ko":
+			return "단축키 " + keys
+		case "pl":
+			return "Skrót " + keys
+		case "pt-BR":
+			return "Atalho " + keys
+		case "ru":
+			return "Сочетание клавиш " + keys
+		case "th":
+			return "คีย์ลัด " + keys
+		case "tr":
+			return "Kısayol " + keys
+		case "vi":
+			return "Phím tắt " + keys
+		case "zh-Hans":
+			return "快捷键 " + keys
+		case "zh-Hant":
+			return "快速鍵 " + keys
 		}
 	}
 }
@@ -2609,6 +12374,36 @@ func (msgs Messages) GifScale(scale float64) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatPercent("en", scale))
+		case "de":
+			return i18n.FormatPercent("de", scale)
+		case "es":
+			return i18n.FormatPercent("es", scale)
+		case "fr":
+			return i18n.FormatPercent("fr", scale)
+		case "id":
+			return i18n.FormatPercent("id", scale)
+		case "it":
+			return i18n.FormatPercent("it", scale)
+		case "ja":
+			return i18n.FormatPercent("ja", scale)
+		case "ko":
+			return i18n.FormatPercent("ko", scale)
+		case "pl":
+			return i18n.FormatPercent("pl", scale)
+		case "pt-BR":
+			return i18n.FormatPercent("pt-BR", scale)
+		case "ru":
+			return i18n.FormatPercent("ru", scale)
+		case "th":
+			return i18n.FormatPercent("th", scale)
+		case "tr":
+			return i18n.FormatPercent("tr", scale)
+		case "vi":
+			return i18n.FormatPercent("vi", scale)
+		case "zh-Hans":
+			return i18n.FormatPercent("zh-Hans", scale)
+		case "zh-Hant":
+			return i18n.FormatPercent("zh-Hant", scale)
 		}
 	}
 }
@@ -2667,6 +12462,36 @@ func (msgs Messages) ZoomScale(scale float64) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumber("en", scale)) + "×"
+		case "de":
+			return i18n.FormatNumber("de", scale) + "×"
+		case "es":
+			return i18n.FormatNumber("es", scale) + "×"
+		case "fr":
+			return i18n.FormatNumber("fr", scale) + "×"
+		case "id":
+			return i18n.FormatNumber("id", scale) + "×"
+		case "it":
+			return i18n.FormatNumber("it", scale) + "×"
+		case "ja":
+			return i18n.FormatNumber("ja", scale) + "×"
+		case "ko":
+			return i18n.FormatNumber("ko", scale) + "×"
+		case "pl":
+			return i18n.FormatNumber("pl", scale) + "×"
+		case "pt-BR":
+			return i18n.FormatNumber("pt-BR", scale) + "×"
+		case "ru":
+			return i18n.FormatNumber("ru", scale) + "×"
+		case "th":
+			return i18n.FormatNumber("th", scale) + "×"
+		case "tr":
+			return i18n.FormatNumber("tr", scale) + "×"
+		case "vi":
+			return i18n.FormatNumber("vi", scale) + "×"
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", scale) + "×"
+		case "zh-Hant":
+			return i18n.FormatNumber("zh-Hant", scale) + "×"
 		}
 	}
 }
@@ -2689,6 +12514,36 @@ func (msgs Messages) TitleRegion(time_ string) string {
 		switch lang {
 		case "", "en":
 			return "Region Recording " + msgs.arg(time_)
+		case "de":
+			return "Bereichsaufnahme " + time_
+		case "es":
+			return "Grabación de región " + time_
+		case "fr":
+			return "Zone enregistrée " + time_
+		case "id":
+			return "Rekaman Area " + time_
+		case "it":
+			return "Registrazione area " + time_
+		case "ja":
+			return "範囲の録画 " + time_
+		case "ko":
+			return "영역 녹화 " + time_
+		case "pl":
+			return "Nagranie obszaru " + time_
+		case "pt-BR":
+			return "Gravação de região " + time_
+		case "ru":
+			return "Запись области " + time_
+		case "th":
+			return "อัดพื้นที่ " + time_
+		case "tr":
+			return "Alan Kaydı " + time_
+		case "vi":
+			return "Bản ghi vùng " + time_
+		case "zh-Hans":
+			return "区域录制 " + time_
+		case "zh-Hant":
+			return "區域錄影 " + time_
 		}
 	}
 }
@@ -2711,6 +12566,36 @@ func (msgs Messages) TitleScreen(time_ string) string {
 		switch lang {
 		case "", "en":
 			return "Screen Recording " + msgs.arg(time_)
+		case "de":
+			return "Bildschirmaufnahme " + time_
+		case "es":
+			return "Grabación de pantalla " + time_
+		case "fr":
+			return "Écran enregistré " + time_
+		case "id":
+			return "Rekaman Layar " + time_
+		case "it":
+			return "Registrazione schermo " + time_
+		case "ja":
+			return "画面の録画 " + time_
+		case "ko":
+			return "화면 녹화 " + time_
+		case "pl":
+			return "Nagranie ekranu " + time_
+		case "pt-BR":
+			return "Gravação de tela " + time_
+		case "ru":
+			return "Запись экрана " + time_
+		case "th":
+			return "อัดหน้าจอ " + time_
+		case "tr":
+			return "Ekran Kaydı " + time_
+		case "vi":
+			return "Bản ghi màn hình " + time_
+		case "zh-Hans":
+			return "屏幕录制 " + time_
+		case "zh-Hant":
+			return "螢幕錄影 " + time_
 		}
 	}
 }
@@ -2733,6 +12618,36 @@ func (msgs Messages) TitleWindow(time_ string) string {
 		switch lang {
 		case "", "en":
 			return "Window Recording " + msgs.arg(time_)
+		case "de":
+			return "Fensteraufnahme " + time_
+		case "es":
+			return "Grabación de ventana " + time_
+		case "fr":
+			return "Fenêtre enregistrée " + time_
+		case "id":
+			return "Rekaman Jendela " + time_
+		case "it":
+			return "Registrazione finestra " + time_
+		case "ja":
+			return "ウインドウの録画 " + time_
+		case "ko":
+			return "윈도우 녹화 " + time_
+		case "pl":
+			return "Nagranie okna " + time_
+		case "pt-BR":
+			return "Gravação de janela " + time_
+		case "ru":
+			return "Запись окна " + time_
+		case "th":
+			return "อัดหน้าต่าง " + time_
+		case "tr":
+			return "Pencere Kaydı " + time_
+		case "vi":
+			return "Bản ghi cửa sổ " + time_
+		case "zh-Hans":
+			return "窗口录制 " + time_
+		case "zh-Hant":
+			return "視窗錄影 " + time_
 		}
 	}
 }
@@ -2755,6 +12670,36 @@ func (msgs Messages) TitleApp(app string, time_ string) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(app) + " Recording " + msgs.arg(time_)
+		case "de":
+			return app + "-Aufnahme " + time_
+		case "es":
+			return "Grabación de " + app + " " + time_
+		case "fr":
+			return "Enregistrement " + app + " " + time_
+		case "id":
+			return "Rekaman " + app + " " + time_
+		case "it":
+			return "Registrazione " + app + " " + time_
+		case "ja":
+			return app + " の録画 " + time_
+		case "ko":
+			return app + " 녹화 " + time_
+		case "pl":
+			return "Nagranie " + app + " " + time_
+		case "pt-BR":
+			return "Gravação de " + app + " " + time_
+		case "ru":
+			return "Запись " + app + " " + time_
+		case "th":
+			return "อัด " + app + " " + time_
+		case "tr":
+			return app + " Kaydı " + time_
+		case "vi":
+			return "Bản ghi " + app + " " + time_
+		case "zh-Hans":
+			return app + " 录制 " + time_
+		case "zh-Hant":
+			return app + " 錄影 " + time_
 		}
 	}
 }
@@ -2788,6 +12733,36 @@ func (msgs Messages) EditorMeta(width int, height int, fps int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumberSkeleton("en", float64(width), "group-off")) + "×" + msgs.arg(i18n.FormatNumberSkeleton("en", float64(height), "group-off")) + " · " + msgs.arg(i18n.FormatNumber("en", float64(fps))) + "fps"
+		case "de":
+			return i18n.FormatNumberSkeleton("de", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("de", float64(height), "group-off") + " · " + i18n.FormatNumber("de", float64(fps)) + " fps"
+		case "es":
+			return i18n.FormatNumberSkeleton("es", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("es", float64(height), "group-off") + " · " + i18n.FormatNumber("es", float64(fps)) + "fps"
+		case "fr":
+			return i18n.FormatNumberSkeleton("fr", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("fr", float64(height), "group-off") + " · " + i18n.FormatNumber("fr", float64(fps)) + "fps"
+		case "id":
+			return i18n.FormatNumberSkeleton("id", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("id", float64(height), "group-off") + " · " + i18n.FormatNumber("id", float64(fps)) + "fps"
+		case "it":
+			return i18n.FormatNumberSkeleton("it", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("it", float64(height), "group-off") + " · " + i18n.FormatNumber("it", float64(fps)) + "fps"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("ja", float64(height), "group-off") + " · " + i18n.FormatNumber("ja", float64(fps)) + "fps"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("ko", float64(height), "group-off") + " · " + i18n.FormatNumber("ko", float64(fps)) + "fps"
+		case "pl":
+			return i18n.FormatNumberSkeleton("pl", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("pl", float64(height), "group-off") + " · " + i18n.FormatNumber("pl", float64(fps)) + " fps"
+		case "pt-BR":
+			return i18n.FormatNumberSkeleton("pt-BR", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("pt-BR", float64(height), "group-off") + " · " + i18n.FormatNumber("pt-BR", float64(fps)) + "fps"
+		case "ru":
+			return i18n.FormatNumberSkeleton("ru", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("ru", float64(height), "group-off") + " · " + i18n.FormatNumber("ru", float64(fps)) + " fps"
+		case "th":
+			return i18n.FormatNumberSkeleton("th", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("th", float64(height), "group-off") + " · " + i18n.FormatNumber("th", float64(fps)) + "fps"
+		case "tr":
+			return i18n.FormatNumberSkeleton("tr", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("tr", float64(height), "group-off") + " · " + i18n.FormatNumber("tr", float64(fps)) + " fps"
+		case "vi":
+			return i18n.FormatNumberSkeleton("vi", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("vi", float64(height), "group-off") + " · " + i18n.FormatNumber("vi", float64(fps)) + "fps"
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("zh-Hans", float64(height), "group-off") + " · " + i18n.FormatNumber("zh-Hans", float64(fps)) + "fps"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", float64(width), "group-off") + "×" + i18n.FormatNumberSkeleton("zh-Hant", float64(height), "group-off") + " · " + i18n.FormatNumber("zh-Hant", float64(fps)) + "fps"
 		}
 	}
 }
@@ -2855,6 +12830,36 @@ func (msgs Messages) EditorKeep(duration string) string {
 		switch lang {
 		case "", "en":
 			return "Keep " + msgs.arg(duration)
+		case "de":
+			return "Behalten: " + duration
+		case "es":
+			return "Conservar " + duration
+		case "fr":
+			return "Conserver " + duration
+		case "id":
+			return "Hasil " + duration
+		case "it":
+			return "Mantieni " + duration
+		case "ja":
+			return duration + " を保持"
+		case "ko":
+			return "남길 길이 " + duration
+		case "pl":
+			return "Zostaje " + duration
+		case "pt-BR":
+			return "Manter " + duration
+		case "ru":
+			return "Останется " + duration
+		case "th":
+			return "เก็บไว้ " + duration
+		case "tr":
+			return "Kalacak: " + duration
+		case "vi":
+			return "Giữ " + duration
+		case "zh-Hans":
+			return "保留 " + duration
+		case "zh-Hant":
+			return "保留 " + duration
 		}
 	}
 }
@@ -2949,6 +12954,36 @@ func (msgs Messages) SizeGB(size float64) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumberSkeleton("en", size, ".0")) + " GB"
+		case "de":
+			return i18n.FormatNumberSkeleton("de", size, ".0") + " GB"
+		case "es":
+			return i18n.FormatNumberSkeleton("es", size, ".0") + " GB"
+		case "fr":
+			return i18n.FormatNumberSkeleton("fr", size, ".0") + " Go"
+		case "id":
+			return i18n.FormatNumberSkeleton("id", size, ".0") + " GB"
+		case "it":
+			return i18n.FormatNumberSkeleton("it", size, ".0") + " GB"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", size, ".0") + " GB"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", size, ".0") + "GB"
+		case "pl":
+			return i18n.FormatNumberSkeleton("pl", size, ".0") + " GB"
+		case "pt-BR":
+			return i18n.FormatNumberSkeleton("pt-BR", size, ".0") + " GB"
+		case "ru":
+			return i18n.FormatNumberSkeleton("ru", size, ".0") + " ГБ"
+		case "th":
+			return i18n.FormatNumberSkeleton("th", size, ".0") + " GB"
+		case "tr":
+			return i18n.FormatNumberSkeleton("tr", size, ".0") + " GB"
+		case "vi":
+			return i18n.FormatNumberSkeleton("vi", size, ".0") + " GB"
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", size, ".0") + " GB"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", size, ".0") + " GB"
 		}
 	}
 }
@@ -2971,6 +13006,36 @@ func (msgs Messages) SizeMB(size float64) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatNumberSkeleton("en", size, ".0")) + " MB"
+		case "de":
+			return i18n.FormatNumberSkeleton("de", size, ".0") + " MB"
+		case "es":
+			return i18n.FormatNumberSkeleton("es", size, ".0") + " MB"
+		case "fr":
+			return i18n.FormatNumberSkeleton("fr", size, ".0") + " Mo"
+		case "id":
+			return i18n.FormatNumberSkeleton("id", size, ".0") + " MB"
+		case "it":
+			return i18n.FormatNumberSkeleton("it", size, ".0") + " MB"
+		case "ja":
+			return i18n.FormatNumberSkeleton("ja", size, ".0") + " MB"
+		case "ko":
+			return i18n.FormatNumberSkeleton("ko", size, ".0") + "MB"
+		case "pl":
+			return i18n.FormatNumberSkeleton("pl", size, ".0") + " MB"
+		case "pt-BR":
+			return i18n.FormatNumberSkeleton("pt-BR", size, ".0") + " MB"
+		case "ru":
+			return i18n.FormatNumberSkeleton("ru", size, ".0") + " МБ"
+		case "th":
+			return i18n.FormatNumberSkeleton("th", size, ".0") + " MB"
+		case "tr":
+			return i18n.FormatNumberSkeleton("tr", size, ".0") + " MB"
+		case "vi":
+			return i18n.FormatNumberSkeleton("vi", size, ".0") + " MB"
+		case "zh-Hans":
+			return i18n.FormatNumberSkeleton("zh-Hans", size, ".0") + " MB"
+		case "zh-Hant":
+			return i18n.FormatNumberSkeleton("zh-Hant", size, ".0") + " MB"
 		}
 	}
 }
@@ -2993,6 +13058,36 @@ func (msgs Messages) SizeKB(size int) string {
 		switch lang {
 		case "", "en":
 			return msgs.arg(i18n.FormatInteger("en", float64(size))) + " KB"
+		case "de":
+			return i18n.FormatInteger("de", float64(size)) + " KB"
+		case "es":
+			return i18n.FormatInteger("es", float64(size)) + " KB"
+		case "fr":
+			return i18n.FormatInteger("fr", float64(size)) + " Ko"
+		case "id":
+			return i18n.FormatInteger("id", float64(size)) + " KB"
+		case "it":
+			return i18n.FormatInteger("it", float64(size)) + " KB"
+		case "ja":
+			return i18n.FormatInteger("ja", float64(size)) + " KB"
+		case "ko":
+			return i18n.FormatInteger("ko", float64(size)) + "KB"
+		case "pl":
+			return i18n.FormatInteger("pl", float64(size)) + " KB"
+		case "pt-BR":
+			return i18n.FormatInteger("pt-BR", float64(size)) + " KB"
+		case "ru":
+			return i18n.FormatInteger("ru", float64(size)) + " КБ"
+		case "th":
+			return i18n.FormatInteger("th", float64(size)) + " KB"
+		case "tr":
+			return i18n.FormatInteger("tr", float64(size)) + " KB"
+		case "vi":
+			return i18n.FormatInteger("vi", float64(size)) + " KB"
+		case "zh-Hans":
+			return i18n.FormatInteger("zh-Hans", float64(size)) + " KB"
+		case "zh-Hant":
+			return i18n.FormatInteger("zh-Hant", float64(size)) + " KB"
 		}
 	}
 }
@@ -3024,6 +13119,162 @@ func (msgs Messages) SizeBytes(size int) string {
 				b.WriteString(" bytes")
 			}
 			return b.String()
+		case "de":
+			var b strings.Builder
+			switch i18n.Cardinal("de", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("de", float64(size)))
+				b.WriteString(" Byte")
+			default:
+				b.WriteString(i18n.FormatNumber("de", float64(size)))
+				b.WriteString(" Byte")
+			}
+			return b.String()
+		case "es":
+			var b strings.Builder
+			switch i18n.Cardinal("es", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("es", float64(size)))
+				b.WriteString(" byte")
+			default:
+				b.WriteString(i18n.FormatNumber("es", float64(size)))
+				b.WriteString(" bytes")
+			}
+			return b.String()
+		case "fr":
+			var b strings.Builder
+			switch i18n.Cardinal("fr", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("fr", float64(size)))
+				b.WriteString(" octet")
+			default:
+				b.WriteString(i18n.FormatNumber("fr", float64(size)))
+				b.WriteString(" octets")
+			}
+			return b.String()
+		case "id":
+			var b strings.Builder
+			switch i18n.Cardinal("id", float64(size)) {
+			default:
+				b.WriteString(i18n.FormatNumber("id", float64(size)))
+				b.WriteString(" byte")
+			}
+			return b.String()
+		case "it":
+			var b strings.Builder
+			switch i18n.Cardinal("it", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("it", float64(size)))
+				b.WriteString(" byte")
+			default:
+				b.WriteString(i18n.FormatNumber("it", float64(size)))
+				b.WriteString(" byte")
+			}
+			return b.String()
+		case "ja":
+			var b strings.Builder
+			switch i18n.Cardinal("ja", float64(size)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ja", float64(size)))
+				b.WriteString(" バイト")
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			switch i18n.Cardinal("ko", float64(size)) {
+			default:
+				b.WriteString(i18n.FormatNumber("ko", float64(size)))
+				b.WriteString("바이트")
+			}
+			return b.String()
+		case "pl":
+			var b strings.Builder
+			switch i18n.Cardinal("pl", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pl", float64(size)))
+				b.WriteString(" bajt")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("pl", float64(size)))
+				b.WriteString(" bajty")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("pl", float64(size)))
+				b.WriteString(" bajtów")
+			default:
+				b.WriteString(i18n.FormatNumber("pl", float64(size)))
+				b.WriteString(" bajta")
+			}
+			return b.String()
+		case "pt-BR":
+			var b strings.Builder
+			switch i18n.Cardinal("pt-BR", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(size)))
+				b.WriteString(" byte")
+			default:
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(size)))
+				b.WriteString(" bytes")
+			}
+			return b.String()
+		case "ru":
+			var b strings.Builder
+			switch i18n.Cardinal("ru", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("ru", float64(size)))
+				b.WriteString(" байт")
+			case i18n.Few:
+				b.WriteString(i18n.FormatNumber("ru", float64(size)))
+				b.WriteString(" байта")
+			case i18n.Many:
+				b.WriteString(i18n.FormatNumber("ru", float64(size)))
+				b.WriteString(" байт")
+			default:
+				b.WriteString(i18n.FormatNumber("ru", float64(size)))
+				b.WriteString(" байта")
+			}
+			return b.String()
+		case "th":
+			var b strings.Builder
+			switch i18n.Cardinal("th", float64(size)) {
+			default:
+				b.WriteString(i18n.FormatNumber("th", float64(size)))
+				b.WriteString(" ไบต์")
+			}
+			return b.String()
+		case "tr":
+			var b strings.Builder
+			switch i18n.Cardinal("tr", float64(size)) {
+			case i18n.One:
+				b.WriteString(i18n.FormatNumber("tr", float64(size)))
+				b.WriteString(" bayt")
+			default:
+				b.WriteString(i18n.FormatNumber("tr", float64(size)))
+				b.WriteString(" bayt")
+			}
+			return b.String()
+		case "vi":
+			var b strings.Builder
+			switch i18n.Cardinal("vi", float64(size)) {
+			default:
+				b.WriteString(i18n.FormatNumber("vi", float64(size)))
+				b.WriteString(" byte")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(size)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(size)))
+				b.WriteString(" 字节")
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hant", float64(size)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(size)))
+				b.WriteString(" 位元組")
+			}
+			return b.String()
 		}
 	}
 }
@@ -3046,6 +13297,36 @@ func (msgs Messages) SizeApprox(size string) string {
 		switch lang {
 		case "", "en":
 			return "≈ " + msgs.arg(size)
+		case "de":
+			return "≈ " + size
+		case "es":
+			return "≈ " + size
+		case "fr":
+			return "≈ " + size
+		case "id":
+			return "≈ " + size
+		case "it":
+			return "≈ " + size
+		case "ja":
+			return "≈ " + size
+		case "ko":
+			return "≈ " + size
+		case "pl":
+			return "≈ " + size
+		case "pt-BR":
+			return "≈ " + size
+		case "ru":
+			return "≈ " + size
+		case "th":
+			return "≈ " + size
+		case "tr":
+			return "≈ " + size
+		case "vi":
+			return "≈ " + size
+		case "zh-Hans":
+			return "≈ " + size
+		case "zh-Hant":
+			return "≈ " + size
 		}
 	}
 }
@@ -3068,6 +13349,36 @@ func (msgs Messages) ErrorPreview(detail string) string {
 		switch lang {
 		case "", "en":
 			return "Reel couldn't play the preview: " + msgs.arg(detail)
+		case "de":
+			return "Reel konnte die Vorschau nicht abspielen: " + detail
+		case "es":
+			return "Reel no ha podido reproducir la vista previa: " + detail
+		case "fr":
+			return "Reel n’a pas pu lire l’aperçu\u00a0: " + detail
+		case "id":
+			return "Reel tidak dapat memutar pratinjau: " + detail
+		case "it":
+			return "Reel non è riuscito a riprodurre l’anteprima: " + detail
+		case "ja":
+			return "Reel でプレビューを再生できませんでした：" + detail
+		case "ko":
+			return "Reel에서 미리보기를 재생할 수 없습니다: " + detail
+		case "pl":
+			return "Reel nie mógł odtworzyć podglądu: " + detail
+		case "pt-BR":
+			return "O Reel não conseguiu reproduzir a prévia: " + detail
+		case "ru":
+			return "Reel не удалось воспроизвести предпросмотр: " + detail
+		case "th":
+			return "Reel เล่นภาพตัวอย่างไม่ได้: " + detail
+		case "tr":
+			return "Reel önizlemeyi oynatamadı: " + detail
+		case "vi":
+			return "Reel không thể phát bản xem trước: " + detail
+		case "zh-Hans":
+			return "Reel 无法播放预览：" + detail
+		case "zh-Hant":
+			return "Reel 無法播放預覽：" + detail
 		}
 	}
 }
@@ -3110,6 +13421,36 @@ func (msgs Messages) EditorZoomSegment(scale string, start string, end string) s
 		switch lang {
 		case "", "en":
 			return "Zoom " + msgs.arg(scale) + ", " + msgs.arg(start) + " to " + msgs.arg(end)
+		case "de":
+			return "Zoom " + scale + ", " + start + " bis " + end
+		case "es":
+			return "Zoom " + scale + ", de " + start + " a " + end
+		case "fr":
+			return "Zoom " + scale + ", de " + start + " à " + end
+		case "id":
+			return "Zoom " + scale + ", " + start + " sampai " + end
+		case "it":
+			return "Zoom " + scale + ", da " + start + " a " + end
+		case "ja":
+			return "ズーム " + scale + "、" + start + "〜" + end
+		case "ko":
+			return "확대 " + scale + ", " + start + "~" + end
+		case "pl":
+			return "Powiększenie " + scale + ", od " + start + " do " + end
+		case "pt-BR":
+			return "Zoom " + scale + ", de " + start + " a " + end
+		case "ru":
+			return "Увеличение " + scale + ", с " + start + " до " + end
+		case "th":
+			return "ซูม " + scale + " จาก " + start + " ถึง " + end
+		case "tr":
+			return "Yakınlaştırma " + scale + ", " + start + " – " + end
+		case "vi":
+			return "Phóng to " + scale + ", từ " + start + " đến " + end
+		case "zh-Hans":
+			return "放大 " + scale + "，" + start + " 至 " + end
+		case "zh-Hant":
+			return "縮放 " + scale + "，" + start + " 至 " + end
 		}
 	}
 }
@@ -3179,6 +13520,36 @@ func (msgs Messages) EditorAddZoomTooltip(key string) string {
 		switch lang {
 		case "", "en":
 			return "Add zoom at playhead · " + msgs.arg(key)
+		case "de":
+			return "Zoom am Abspielkopf hinzufügen · " + key
+		case "es":
+			return "Añadir zoom en el cabezal · " + key
+		case "fr":
+			return "Ajouter un zoom à la tête de lecture · " + key
+		case "id":
+			return "Tambah zoom di posisi putar · " + key
+		case "it":
+			return "Aggiungi zoom alla testina · " + key
+		case "ja":
+			return "再生位置にズームを追加 · " + key
+		case "ko":
+			return "재생 위치에 확대 추가 · " + key
+		case "pl":
+			return "Dodaj powiększenie w miejscu odtwarzania · " + key
+		case "pt-BR":
+			return "Adicionar zoom no cursor de reprodução · " + key
+		case "ru":
+			return "Добавить увеличение у точки воспроизведения · " + key
+		case "th":
+			return "เพิ่มการซูมที่หัวเล่น · " + key
+		case "tr":
+			return "Oynatma konumuna yakınlaştırma ekle · " + key
+		case "vi":
+			return "Thêm phóng to tại đầu phát · " + key
+		case "zh-Hans":
+			return "在播放头处添加放大 · " + key
+		case "zh-Hant":
+			return "在播放點加入縮放 · " + key
 		}
 	}
 }
@@ -3286,6 +13657,189 @@ func (msgs Messages) HudRecordingMinutes(minutes int) string {
 				b.WriteString(" minutes")
 			}
 			return b.String()
+		case "de":
+			var b strings.Builder
+			switch i18n.Cardinal("de", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Aufnahme, ")
+				b.WriteString(i18n.FormatNumber("de", float64(minutes)))
+				b.WriteString(" Minute")
+			default:
+				b.WriteString("Aufnahme, ")
+				b.WriteString(i18n.FormatNumber("de", float64(minutes)))
+				b.WriteString(" Minuten")
+			}
+			return b.String()
+		case "es":
+			var b strings.Builder
+			switch i18n.Cardinal("es", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Grabando, ")
+				b.WriteString(i18n.FormatNumber("es", float64(minutes)))
+				b.WriteString(" minuto")
+			default:
+				b.WriteString("Grabando, ")
+				b.WriteString(i18n.FormatNumber("es", float64(minutes)))
+				b.WriteString(" minutos")
+			}
+			return b.String()
+		case "fr":
+			var b strings.Builder
+			switch i18n.Cardinal("fr", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Enregistrement, ")
+				b.WriteString(i18n.FormatNumber("fr", float64(minutes)))
+				b.WriteString(" minute")
+			default:
+				b.WriteString("Enregistrement, ")
+				b.WriteString(i18n.FormatNumber("fr", float64(minutes)))
+				b.WriteString(" minutes")
+			}
+			return b.String()
+		case "id":
+			var b strings.Builder
+			switch i18n.Cardinal("id", float64(minutes)) {
+			default:
+				b.WriteString("Merekam, ")
+				b.WriteString(i18n.FormatNumber("id", float64(minutes)))
+				b.WriteString(" menit")
+			}
+			return b.String()
+		case "it":
+			var b strings.Builder
+			switch i18n.Cardinal("it", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Registrazione in corso, ")
+				b.WriteString(i18n.FormatNumber("it", float64(minutes)))
+				b.WriteString(" minuto")
+			default:
+				b.WriteString("Registrazione in corso, ")
+				b.WriteString(i18n.FormatNumber("it", float64(minutes)))
+				b.WriteString(" minuti")
+			}
+			return b.String()
+		case "ja":
+			var b strings.Builder
+			switch i18n.Cardinal("ja", float64(minutes)) {
+			default:
+				b.WriteString("録画中、")
+				b.WriteString(i18n.FormatNumber("ja", float64(minutes)))
+				b.WriteString(" 分")
+			}
+			return b.String()
+		case "ko":
+			var b strings.Builder
+			switch i18n.Cardinal("ko", float64(minutes)) {
+			default:
+				b.WriteString("녹화 중, ")
+				b.WriteString(i18n.FormatNumber("ko", float64(minutes)))
+				b.WriteString("분")
+			}
+			return b.String()
+		case "pl":
+			var b strings.Builder
+			switch i18n.Cardinal("pl", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Nagrywanie, ")
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" minuta")
+			case i18n.Few:
+				b.WriteString("Nagrywanie, ")
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" minuty")
+			case i18n.Many:
+				b.WriteString("Nagrywanie, ")
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" minut")
+			default:
+				b.WriteString("Nagrywanie, ")
+				b.WriteString(i18n.FormatNumber("pl", float64(minutes)))
+				b.WriteString(" minuty")
+			}
+			return b.String()
+		case "pt-BR":
+			var b strings.Builder
+			switch i18n.Cardinal("pt-BR", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Gravando, ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(minutes)))
+				b.WriteString(" minuto")
+			default:
+				b.WriteString("Gravando, ")
+				b.WriteString(i18n.FormatNumber("pt-BR", float64(minutes)))
+				b.WriteString(" minutos")
+			}
+			return b.String()
+		case "ru":
+			var b strings.Builder
+			switch i18n.Cardinal("ru", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Идёт запись, ")
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" минута")
+			case i18n.Few:
+				b.WriteString("Идёт запись, ")
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" минуты")
+			case i18n.Many:
+				b.WriteString("Идёт запись, ")
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" минут")
+			default:
+				b.WriteString("Идёт запись, ")
+				b.WriteString(i18n.FormatNumber("ru", float64(minutes)))
+				b.WriteString(" минуты")
+			}
+			return b.String()
+		case "th":
+			var b strings.Builder
+			switch i18n.Cardinal("th", float64(minutes)) {
+			default:
+				b.WriteString("กำลังอัด ")
+				b.WriteString(i18n.FormatNumber("th", float64(minutes)))
+				b.WriteString(" นาที")
+			}
+			return b.String()
+		case "tr":
+			var b strings.Builder
+			switch i18n.Cardinal("tr", float64(minutes)) {
+			case i18n.One:
+				b.WriteString("Kaydediliyor, ")
+				b.WriteString(i18n.FormatNumber("tr", float64(minutes)))
+				b.WriteString(" dakika")
+			default:
+				b.WriteString("Kaydediliyor, ")
+				b.WriteString(i18n.FormatNumber("tr", float64(minutes)))
+				b.WriteString(" dakika")
+			}
+			return b.String()
+		case "vi":
+			var b strings.Builder
+			switch i18n.Cardinal("vi", float64(minutes)) {
+			default:
+				b.WriteString("Đang ghi, ")
+				b.WriteString(i18n.FormatNumber("vi", float64(minutes)))
+				b.WriteString(" phút")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(minutes)) {
+			default:
+				b.WriteString("正在录制，")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(minutes)))
+				b.WriteString(" 分钟")
+			}
+			return b.String()
+		case "zh-Hant":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hant", float64(minutes)) {
+			default:
+				b.WriteString("正在錄影，")
+				b.WriteString(i18n.FormatNumber("zh-Hant", float64(minutes)))
+				b.WriteString(" 分鐘")
+			}
+			return b.String()
 		}
 	}
 }
@@ -3328,6 +13882,36 @@ func (msgs Messages) OnboardingStepOf(step int, count int) string {
 		switch lang {
 		case "", "en":
 			return "Step " + msgs.arg(i18n.FormatNumber("en", float64(step))) + " of " + msgs.arg(i18n.FormatNumber("en", float64(count)))
+		case "de":
+			return "Schritt " + i18n.FormatNumber("de", float64(step)) + " von " + i18n.FormatNumber("de", float64(count))
+		case "es":
+			return "Paso " + i18n.FormatNumber("es", float64(step)) + " de " + i18n.FormatNumber("es", float64(count))
+		case "fr":
+			return "Étape " + i18n.FormatNumber("fr", float64(step)) + " sur " + i18n.FormatNumber("fr", float64(count))
+		case "id":
+			return "Langkah " + i18n.FormatNumber("id", float64(step)) + " dari " + i18n.FormatNumber("id", float64(count))
+		case "it":
+			return "Passo " + i18n.FormatNumber("it", float64(step)) + " di " + i18n.FormatNumber("it", float64(count))
+		case "ja":
+			return "ステップ " + i18n.FormatNumber("ja", float64(step)) + "/" + i18n.FormatNumber("ja", float64(count))
+		case "ko":
+			return i18n.FormatNumber("ko", float64(count)) + "단계 중 " + i18n.FormatNumber("ko", float64(step)) + "단계"
+		case "pl":
+			return "Krok " + i18n.FormatNumber("pl", float64(step)) + " z " + i18n.FormatNumber("pl", float64(count))
+		case "pt-BR":
+			return "Passo " + i18n.FormatNumber("pt-BR", float64(step)) + " de " + i18n.FormatNumber("pt-BR", float64(count))
+		case "ru":
+			return "Шаг " + i18n.FormatNumber("ru", float64(step)) + " из " + i18n.FormatNumber("ru", float64(count))
+		case "th":
+			return "ขั้นตอนที่ " + i18n.FormatNumber("th", float64(step)) + " จาก " + i18n.FormatNumber("th", float64(count))
+		case "tr":
+			return "Adım " + i18n.FormatNumber("tr", float64(step)) + "/" + i18n.FormatNumber("tr", float64(count))
+		case "vi":
+			return "Bước " + i18n.FormatNumber("vi", float64(step)) + "/" + i18n.FormatNumber("vi", float64(count))
+		case "zh-Hans":
+			return "第 " + i18n.FormatNumber("zh-Hans", float64(step)) + " 步，共 " + i18n.FormatNumber("zh-Hans", float64(count)) + " 步"
+		case "zh-Hant":
+			return "第 " + i18n.FormatNumber("zh-Hant", float64(step)) + " 步，共 " + i18n.FormatNumber("zh-Hant", float64(count)) + " 步"
 		}
 	}
 }

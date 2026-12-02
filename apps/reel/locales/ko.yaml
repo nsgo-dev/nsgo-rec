@@ -412,8 +412,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "이 빌드는 이 앱이 아니라 배포 채널을 통해 업데이트됩니다."
   updateStore: "{store}에서 이 앱을 설치했으며 업데이트도 관리합니다."
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "앱 실행 실패"
-  buildFailed: "빌드 실패"
-  copy: "복사"
-  reload: "다시 불러오기"

@@ -411,8 +411,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "Esta compilación se actualiza a través de su canal de distribución, no desde esta app."
   updateStore: "{store} ha instalado esta app y gestiona sus actualizaciones."
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "La app ha fallado"
-  buildFailed: "La compilación ha fallado"
-  copy: "Copiar"
-  reload: "Recargar"

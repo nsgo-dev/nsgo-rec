@@ -411,8 +411,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "Build ini diperbarui melalui saluran distribusinya, bukan melalui app ini."
   updateStore: "{store} memasang app ini dan mengelola pembaruannya."
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "App gagal"
-  buildFailed: "Build gagal"
-  copy: "Salin"
-  reload: "Muat ulang"

@@ -413,8 +413,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "Эта сборка обновляется через свой канал распространения, а не через это приложение."
   updateStore: "Это приложение установлено из {store}, там же выполняются его обновления."
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "Сбой приложения"
-  buildFailed: "Ошибка сборки"
-  copy: "Скопировать"
-  reload: "Перезагрузить"

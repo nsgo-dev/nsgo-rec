@@ -413,8 +413,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "Bu derleme, bu uygulama üzerinden değil kendi dağıtım kanalı üzerinden güncellenir."
   updateStore: "Bu uygulamayı {store} yükledi ve güncellemelerini o yönetiyor."
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "Uygulama başarısız oldu"
-  buildFailed: "Derleme başarısız oldu"
-  copy: "Kopyala"
-  reload: "Yeniden Yükle"

@@ -412,8 +412,3 @@ github.com/nsgo-dev/nsgo/updater/locales:
   updateChannel: "此版本透過其發佈管道更新，無法在 App 內更新。"
   updateStore: "此 App 由 {store} 安裝並負責更新。"
 
-github.com/nsgo-dev/nsgo/internal/dev/locales:
-  appFailed: "App 執行失敗"
-  buildFailed: "建置失敗"
-  copy: "複製"
-  reload: "重新載入"
