@@ -15,6 +15,7 @@ noticeCopied: "Đã sao chép"
 noticeSaved: "Đã lưu vào {folder}"
 noticeDiscarded: "Đã hủy bản ghi dài {duration}"
 noticeUndo: "Hoàn tác"
+noticeCodecFallback: "HEVC không khả dụng trên máy tính này nên Reel ghi bằng H.264"
 
 # ---- Errors ----
 

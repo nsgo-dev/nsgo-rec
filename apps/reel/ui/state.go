@@ -174,6 +174,8 @@ type Controller struct {
 	// notice is the notice showing, its zero value when none; noticeID numbers the notices made.
 	notice   *core.Signal[Notice]
 	noticeID int
+	// codecNoticeDue is set while the codec fallback's notice waits for the recording to end, where the toast would be recorded and so stays hidden (Caps.ExcludesSelf false).
+	codecNoticeDue bool
 	// discarded is the recording DiscardRecording threw away, kept for Undo until UndoWindow passes; nil when none.
 	discarded *discardedRecording
 
@@ -626,9 +628,51 @@ func (c *Controller) StartRecording() {
 	c.cancelStart = cancel
 	rec := c.deps.Recorder
 	go func() {
+		if codec, ok := fallbackCodec(ctx, rec, opts.Codec); ok {
+			opts.Codec = codec
+			c.cx.Post(c.codecFellBack)
+		}
 		sess, err := rec.Start(ctx, t, opts)
 		c.cx.Post(func() { c.started(gen, sess, err) })
 	}()
+}
+
+// fallbackCodec returns H.264 and true when rec reports that it cannot encode codec but can encode H.264, as when HEVC was chosen on another machine or before a driver change, which Start would reject. It returns false for H.264 itself, which needs no query, and when the query fails, leaving Start to report what is wrong. It may block while the recorder probes its encoders, so it runs on the start's goroutine.
+func fallbackCodec(ctx context.Context, rec recorder.Recorder, codec recorder.Codec) (recorder.Codec, bool) {
+	if codec == recorder.CodecH264 {
+		return "", false
+	}
+	codecs, err := rec.Codecs(ctx)
+	if err != nil || slices.Contains(codecs, codec) || !slices.Contains(codecs, recorder.CodecH264) {
+		return "", false
+	}
+	return recorder.CodecH264, true
+}
+
+// codecFellBack stores H.264 as the codec, which a recording is starting with in place of the stored one this system cannot encode, and tells the user. Storing it is what makes the notice show once: the next recording finds H.264 stored. Where the HUD hides the toast while recording, the notice waits for the recording to end (showDueNotice), so that it does not expire unseen.
+func (c *Controller) codecFellBack() {
+	s := c.prefs.GetUntracked()
+	if s.Codec == recorder.CodecH264 {
+		return
+	}
+	s.Codec = recorder.CodecH264
+	if err := c.SetSettings(s); err != nil {
+		c.ShowError(err)
+	}
+	if !c.Caps().ExcludesSelf && recordingState(c.state.GetUntracked()) {
+		c.codecNoticeDue = true
+		return
+	}
+	c.Notify(locales.NoticeCodecFallback(c.cx), "", nil)
+}
+
+// showDueNotice shows the codec fallback's notice codecFellBack held back while recording; the state has just left the recording states.
+func (c *Controller) showDueNotice() {
+	if !c.codecNoticeDue {
+		return
+	}
+	c.codecNoticeDue = false
+	c.Notify(locales.NoticeCodecFallback(c.cx), "", nil)
 }
 
 // started takes the result of Recorder.Start on the graph goroutine.
@@ -873,6 +917,7 @@ func (c *Controller) toIdle() {
 	c.total.Set(0)
 	c.state.Set(StateIdle)
 	call(c.Views.CloseOverlay)
+	c.showDueNotice()
 }
 
 // ---- Editing ----
@@ -894,6 +939,8 @@ func (c *Controller) OpenEditor(path string) {
 	c.master.Set(path)
 	c.discarding.Set(false)
 	call(c.Views.CloseOverlay)
+	// The editor shows this notice in its window (watchNotices).
+	c.showDueNotice()
 	if c.Views.OpenEditor != nil {
 		c.Views.OpenEditor(path)
 	}

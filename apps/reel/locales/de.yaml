@@ -17,6 +17,7 @@ noticeCopied: "Kopiert"
 noticeSaved: "In {folder} gespeichert"
 noticeDiscarded: "Aufnahme ({duration}) verworfen"
 noticeUndo: "Rückgängig"
+noticeCodecFallback: "HEVC ist auf diesem Computer nicht verfügbar, Reel nimmt in H.264 auf"
 
 # ---- Errors ----
 

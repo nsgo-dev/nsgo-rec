@@ -1,9 +1,12 @@
 package settings
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
@@ -76,6 +79,30 @@ func TestDecodeMalformed(t *testing.T) {
 	got, err := Decode([]byte(`{"countdown":`))
 	if err == nil || !got.Equal(Defaults()) {
 		t.Fatalf("Decode = %+v, %v", got, err)
+	}
+}
+
+// One field of the wrong type keeps its default; the fields that parsed keep their values, and the error says which field was wrong.
+func TestDecodeKeepsFieldsBesideAWrongType(t *testing.T) {
+	got, err := Decode([]byte(`{"hotKey":"mod+shift+6","countdown":"five","fps":30,"format":"gif","codec":"hevc","recent":["/a.mp4"],"onboardingDone":true}`))
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) || typeErr.Field != "countdown" {
+		t.Fatalf("Decode error = %v, want a type error on countdown", err)
+	}
+	want := Defaults()
+	want.HotKey, want.FPS, want.Format, want.Codec, want.Recent, want.OnboardingDone = "mod+shift+6", 30, FormatGIF, recorder.CodecHEVC, []string{"/a.mp4"}, true
+	if !got.Equal(want) {
+		t.Fatalf("Decode = %+v, want %+v", got, want)
+	}
+	// What parsed is normalized too.
+	got, err = Decode([]byte(`{"countdown":"five","fps":120}`))
+	if err == nil || got.FPS != Defaults().FPS {
+		t.Fatalf("Decode = %+v, %v, want the default frame rate and an error", got, err)
+	}
+	// A wrong-typed entry of Recent is dropped, not kept as an empty path.
+	got, err = Decode([]byte(`{"recent":["/a.mp4",5,"/b.mp4"]}`))
+	if err == nil || !slices.Equal(got.Recent, []string{"/a.mp4", "/b.mp4"}) {
+		t.Fatalf("Decode Recent = %q, %v, want the two paths and an error", got.Recent, err)
 	}
 }
 
@@ -235,6 +262,23 @@ func TestOnboardingMigration(t *testing.T) {
 	}
 	if got := load(nil); got.OnboardingDone {
 		t.Fatal("a new install skips onboarding")
+	}
+	// A field of the wrong type neither resets the other settings nor replays onboarding.
+	if got := load(map[string]string{Key: `{"hotKey":"mod+shift+6","fps":"sixty","onboardingDone":true}`}); !got.OnboardingDone || got.HotKey != "mod+shift+6" || got.FPS != Defaults().FPS {
+		t.Fatalf("settings with a wrong type = %+v, want onboarding done, the shortcut kept and the default frame rate", got)
+	}
+	if got := load(map[string]string{Key: `{"hotKey":"mod+shift+6","countdown":[]}`}); !got.OnboardingDone || got.HotKey != "mod+shift+6" {
+		t.Fatalf("old settings with a wrong type = %+v, want onboarding done and the shortcut kept", got)
+	}
+	// Even onboardingDone of the wrong type is from a user who has used Reel.
+	if got := load(map[string]string{Key: `{"onboardingDone":"yes"}`}); !got.OnboardingDone {
+		t.Fatal("onboardingDone of the wrong type replays onboarding")
+	}
+	// What is not a JSON object is not settings: the defaults, onboarding included.
+	for _, stored := range []string{`{"countdown":`, `null`, `[1]`, `"x"`} {
+		if got := load(map[string]string{Key: stored}); !got.Equal(Defaults()) {
+			t.Errorf("stored %s = %+v, want the defaults", stored, got)
+		}
 	}
 }
 

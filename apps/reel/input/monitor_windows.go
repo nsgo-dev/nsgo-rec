@@ -184,7 +184,8 @@ func (m *winMonitor) add(msg uintptr, h *msllHookStruct) {
 	}
 	m.mu.Lock()
 	if !m.stopped {
-		m.events = append(m.events, r)
+		// The hook reports every move the mouse makes, 1000 a second for a gaming mouse; coalescing them as they arrive keeps a long recording's events bounded.
+		m.events = appendMove(m.events, r)
 	}
 	m.mu.Unlock()
 }

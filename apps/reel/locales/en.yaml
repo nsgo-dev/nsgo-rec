@@ -39,6 +39,9 @@ noticeDiscarded:
 noticeUndo:
   message: Undo
   description: The toast's button that brings back a recording just discarded, or the editor's button that brings back a recording just discarded. One short word.
+noticeCodecFallback:
+  message: "HEVC isn't available on this computer, so Reel records in H.264"
+  description: A toast when a recording starts in H.264 because the codec chosen in the settings, HEVC, cannot be encoded on this computer, as when it was chosen on another one; the settings switch to H.264 too. Shown once.
 
 # ---- Errors ----
 

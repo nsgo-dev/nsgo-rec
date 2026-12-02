@@ -168,7 +168,7 @@ func editor(cx *core.Scope, c *Controller, path string) core.Node {
 	e.load(cx)
 	e.keys(cx)
 	e.watchCopy(cx)
-	e.watchCopied(cx)
+	e.watchNotices(cx)
 	e.prepare(cx)
 	e.rename(cx)
 	cx.Cleanup(func() {
@@ -376,15 +376,24 @@ func (e *editState) watchCopy(cx *core.Scope) {
 	})
 }
 
-// watchCopied shows a Copy's success in the window for noticeTime in place of the Controller's notice, which it dismisses so that the notice does not show again once the editor closes.
-func (e *editState) watchCopied(cx *core.Scope) {
+// watchNotices shows a Copy's success, and the codec fallback the recording that opened the editor made, in the window for noticeTime in place of the Controller's notice, which the HUD does not show over the editor; it dismisses that notice so that it does not show again once the editor closes.
+func (e *editState) watchNotices(cx *core.Scope) {
 	cx.Effect(func() {
 		n, ok := e.c.Notice()
-		if !ok || n.Text != locales.NoticeCopied(e.c.cx) {
+		if !ok {
+			return
+		}
+		var text string
+		switch n.Text {
+		case locales.NoticeCopied(e.c.cx):
+			text = locales.EditorCopied(cx)
+		case locales.NoticeCodecFallback(e.c.cx):
+			text = n.Text
+		default:
 			return
 		}
 		// The editor's scope owns the toast's timer: the dismissal below runs this effect again, which would stop a timer the run owned.
-		e.showToast(locales.EditorCopied(cx), "", nil, noticeTime)
+		e.showToast(text, "", nil, noticeTime)
 		e.c.DismissNotice()
 	})
 }

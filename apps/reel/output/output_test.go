@@ -278,6 +278,37 @@ func TestSaveMovesAndReveals(t *testing.T) {
 	}
 }
 
+// Saving a whole MP4 moves the recording itself; its pointer sidecar must not stay behind in the cache.
+func TestSaveRemovesTheSidecar(t *testing.T) {
+	app, cx, o := start(t)
+	s := settings.Defaults()
+	s.SaveDir = filepath.Join(t.TempDir(), "Saved")
+	src := temp(t, o, ".mp4", "movie")
+	side := input.Path(src)
+	write(t, side, "{}")
+	var got string
+	app.Post(func() {
+		o.Save(cx, src, made, "", s, func(path, _ string, err error) {
+			if err != nil {
+				t.Error(err)
+			}
+			got = path
+		})
+	})
+	app.WaitUntil(5*time.Second, func() bool { return got != "" })
+	if read(t, got) != "movie" {
+		t.Errorf("%s does not hold the recording", got)
+	}
+	for _, p := range []string{src, side} {
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s stayed in the cache after Save: %v", filepath.Base(p), err)
+		}
+	}
+	if _, err := os.Stat(input.Path(got)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("Save put a sidecar beside the saved file: %v", err)
+	}
+}
+
 func TestSaveUsesTheDirectoryToken(t *testing.T) {
 	app, cx, o := start(t)
 	granted := t.TempDir()

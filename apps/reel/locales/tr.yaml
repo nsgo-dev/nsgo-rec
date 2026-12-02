@@ -17,6 +17,7 @@ noticeCopied: "Kopyalandı"
 noticeSaved: "{folder} klasörüne kaydedildi"
 noticeDiscarded: "{duration} uzunluğundaki kayıt silindi"
 noticeUndo: "Geri Al"
+noticeCodecFallback: "HEVC bu bilgisayarda kullanılamıyor, bu yüzden Reel H.264 ile kaydediyor"
 
 # ---- Errors ----
 

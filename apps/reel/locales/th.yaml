@@ -15,6 +15,7 @@ noticeCopied: "คัดลอกแล้ว"
 noticeSaved: "บันทึกลง {folder} แล้ว"
 noticeDiscarded: "ทิ้งคลิปความยาว {duration} แล้ว"
 noticeUndo: "เลิกทำ"
+noticeCodecFallback: "คอมพิวเตอร์เครื่องนี้ใช้ HEVC ไม่ได้ Reel จึงบันทึกเป็น H.264"
 
 # ---- Errors ----
 

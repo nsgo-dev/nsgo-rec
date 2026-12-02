@@ -318,6 +318,31 @@ func TestEditorDragsATrimmedExportMadeAhead(t *testing.T) {
 	h.app.WaitUntil(wait, func() bool { _, err := os.Stat(again); return os.IsNotExist(err) })
 }
 
+// The codec fallback's notice, held back while recording where the HUD hides the toast (X11), shows in the editor the recording opens in, as the HUD does not show the toast over it.
+func TestEditorShowsTheCodecFallbackHeldBack(t *testing.T) {
+	st := defaults()
+	st.Countdown, st.Codec = 0, recorder.CodecHEVC
+	h := newEditorHarness(t, st)
+	caps := recorderfake.CapsX11
+	h.rec.Capabilities = &caps
+	h.rec.CodecList = []recorder.Codec{recorder.CodecH264}
+	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
+	h.app.Post(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.waitState(StateSelecting)
+	h.app.Post(func() { h.c.Select(region) })
+	h.waitState(StateRecording)
+	h.app.Advance(2 * noticeTime)
+	h.app.Post(h.c.Stop)
+	h.waitState(StateEditing)
+	s := h.app.Surface("id:editor")
+	s.WaitFor("text:"+en.NoticeCodecFallback(), wait)
+	if n, ok := h.c.Notice(); ok {
+		t.Errorf("notice %q stayed while the editor showed it", n.Text)
+	}
+	h.app.Advance(noticeTime)
+	s.WaitForGone("text:"+en.NoticeCodecFallback(), wait)
+}
+
 func TestEditorCopyAndSaveAsKeys(t *testing.T) {
 	h := newEditorHarness(t, defaults())
 	s := h.open()

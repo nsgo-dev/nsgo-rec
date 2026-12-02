@@ -15,6 +15,7 @@ noticeCopied: "Disalin"
 noticeSaved: "Tersimpan di {folder}"
 noticeDiscarded: "Rekaman {duration} dibuang"
 noticeUndo: "Urungkan"
+noticeCodecFallback: "HEVC tidak tersedia di komputer ini, jadi Reel merekam dalam H.264"
 
 # ---- Errors ----
 
