@@ -17,7 +17,7 @@ From `apps/reel`, run `go vet ./...`, `GOOS=windows go vet ./...` and `GOOS=linu
 
 ## Website
 
-`apps/website` is a TanStack Start site prerendered to static HTML; run `bun install`, then `bun run dev` to work on it and `bun run build` and `bun run typecheck` to check it (the build writes `dist/client` and fails when a route does not prerender). Put every word in `src/i18n.ts` for both languages, use the theme tokens in `src/styles.css`, and keep its copy true to what Reel does today, marking planned work as coming soon. Check layout at 1440 and 390 pixels wide. CI builds it on pull requests and publishes it to GitHub Pages from `main` (`.github/workflows/website.yml`).
+`apps/website` is a TanStack Start site prerendered to static HTML; run `bun install`, then `bun run dev` to work on it and `bun run build` and `bun run typecheck` to check it (the build writes `dist/client` and fails when a route does not prerender). Put every word in `src/i18n/`, one file per language typed by `Dict` in `dict.ts` so a missing string fails the typecheck, with the language list (paths, `lang` tags, Open Graph locales) in `langs.ts`, use the theme tokens in `src/styles.css`, and keep its copy true to what Reel does today, marking planned work as coming soon. Check layout at 1440 and 390 pixels wide. CI builds it on pull requests and publishes it to GitHub Pages from `main` (`.github/workflows/website.yml`).
 
 ## Documentation
 

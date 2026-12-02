@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import { NSGO_URL, REPO_URL, type Dict, type Lang } from '../i18n'
 import { DownloadIcon } from './icons'
+import { LangMenu } from './LangMenu'
 import { Mark } from './Mark'
 
 function Column({ title, links }: { title: string; links: readonly (readonly [string, string])[] }) {
@@ -58,16 +58,14 @@ export function Footer({ t, lang }: { t: Dict; lang: Lang }) {
             ]}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-3 border-t border-black/7 pt-6 text-[13px] text-muted">
+        <div className="relative flex flex-wrap items-center gap-3 border-t border-black/7 pt-6 text-[13px] text-muted">
           <span>{f.copyright}</span>
           <span className="flex-1" />
           <a href={NSGO_URL} className="nl text-muted no-underline">
             {f.builtWith}
           </a>
           <span aria-hidden="true">·</span>
-          <Link to={lang === 'zh' ? '/' : '/zh/'} aria-label={t.nav.langName} className="nl text-muted no-underline">
-            {t.nav.langLabel}
-          </Link>
+          <LangMenu t={t} lang={lang} up />
         </div>
       </div>
     </footer>

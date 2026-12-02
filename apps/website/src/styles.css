@@ -47,6 +47,23 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Han characters take a different shape in each CJK language, so an element marked with one of these languages (the html element, or a language name in the menu) gets that language's fonts ahead of the Simplified Chinese ones in --font-sans, and its children inherit them. Korean keeps words whole when it wraps. */
+[lang='zh-Hant'],
+[lang='zh-Hant'] body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', system-ui, sans-serif;
+}
+
+[lang='ja'],
+[lang='ja'] body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP', system-ui, sans-serif;
+}
+
+[lang='ko'],
+[lang='ko'] body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', system-ui, sans-serif;
+  word-break: keep-all;
+}
+
 /* Anchor targets clear the sticky header. */
 section[id] {
   scroll-margin-top: 72px;

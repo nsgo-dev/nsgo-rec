@@ -214,7 +214,7 @@ export function Hero({ t }: { t: Dict }) {
           className="flex h-[34px] max-w-full items-center gap-2.5 rounded-[17px] border border-black/7 bg-white/80 px-1.5 text-[13px] font-semibold text-ink no-underline shadow-[0_4px_14px_rgba(0,0,0,0.04)]"
           style={{ animation: 'up .8s .05s both' }}
         >
-          <span className="flex h-6 items-center rounded-xl bg-accent px-2.5 text-xs font-bold text-white">{t.hero.badgeTag}</span>
+          <span className="flex h-6 shrink-0 items-center rounded-xl bg-accent px-2.5 text-xs font-bold whitespace-nowrap text-white">{t.hero.badgeTag}</span>
           <span className="truncate">{t.hero.badge}</span>
           <span aria-hidden="true" className="pr-2 text-muted">
             →
