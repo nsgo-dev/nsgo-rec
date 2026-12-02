@@ -130,3 +130,104 @@ func TestTokens(t *testing.T) {
 		t.Fatalf("the directory holds %d files, want only portal.json", len(entries))
 	}
 }
+
+func TestMatchDisplay(t *testing.T) {
+	// The main display at the origin and a second one to its left, as GDK reports them in logical pixels; the second runs at 1.5x, so its 2560×1440 pixels are 1707×960 logical ones.
+	two := []Display{
+		{ID: "eDP-1", X: 0, Y: 0, W: 1920, H: 1080},
+		{ID: "DP-1", X: -1706.67, Y: 0, W: 1706.67, H: 960},
+	}
+	one := two[:1]
+	monitor := func(x, y, w, h int32) Stream {
+		return Stream{Node: 57, SourceType: SourceMonitor, X: x, Y: y, HasPosition: true, Width: w, Height: h}
+	}
+	for _, c := range []struct {
+		name     string
+		s        Stream
+		displays []Display
+		want     string
+	}{
+		{"single display", monitor(0, 0, 1920, 1080), one, "eDP-1"},
+		{"single display, size only", Stream{SourceType: SourceMonitor, Width: 1920, Height: 1080}, one, "eDP-1"},
+		{"single display, source type unsaid", Stream{X: 0, Y: 0, HasPosition: true, Width: 1920, Height: 1080}, one, "eDP-1"},
+		{"multi, the main display", monitor(0, 0, 1920, 1080), two, "eDP-1"},
+		{"multi, the other display", monitor(-1707, 0, 1707, 960), two, "DP-1"},
+		{"multi, position only", Stream{SourceType: SourceMonitor, X: -1707, HasPosition: true}, two, "DP-1"},
+		{"unmatched position", monitor(1920, 0, 1920, 1080), two, ""},
+		{"unmatched size", monitor(0, 0, 3840, 2160), two, ""},
+		{"no displays", monitor(0, 0, 1920, 1080), nil, ""},
+		{"neither position nor size", Stream{SourceType: SourceMonitor}, one, ""},
+		{"a window", Stream{SourceType: SourceWindow, Width: 1920, Height: 1080}, one, ""},
+		{"two displays of the size, no position", Stream{SourceType: SourceMonitor, Width: 1920, Height: 1080}, []Display{
+			{ID: "DP-1", X: 0, Y: 0, W: 1920, H: 1080}, {ID: "DP-2", X: 1920, Y: 0, W: 1920, H: 1080},
+		}, ""},
+		{"mirrored displays", monitor(0, 0, 1920, 1080), []Display{
+			{ID: "DP-1", X: 0, Y: 0, W: 1920, H: 1080}, {ID: "HDMI-1", X: 0, Y: 0, W: 1920, H: 1080},
+		}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, ok := MatchDisplay(c.s, c.displays)
+			if got != c.want || ok != (c.want != "") {
+				t.Fatalf("MatchDisplay = %q, %v; want %q, %v", got, ok, c.want, c.want != "")
+			}
+		})
+	}
+}
+
+func TestTokenKeys(t *testing.T) {
+	for _, c := range []struct {
+		name           string
+		source         uint32
+		hint, picked   string
+		restored       bool
+		store, cleared string
+	}{
+		{"picked the hint", SourceMonitor, "eDP-1", "eDP-1", false, "monitor:eDP-1", ""},
+		{"restored the hint", SourceMonitor, "eDP-1", "eDP-1", true, "monitor:eDP-1", ""},
+		{"picked another display", SourceMonitor, "eDP-1", "DP-1", false, "monitor:DP-1", ""},
+		{"restored another display", SourceMonitor, "eDP-1", "DP-1", true, "monitor:DP-1", "monitor:eDP-1"},
+		{"unmatched", SourceMonitor, "eDP-1", "", false, "", ""},
+		{"unmatched after a restore", SourceMonitor, "eDP-1", "", true, "", "monitor:eDP-1"},
+		{"a window", SourceWindow, "eDP-1", "", false, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			store, cleared := TokenKeys(c.source, c.hint, c.picked, c.restored)
+			if store != c.store || cleared != c.cleared {
+				t.Fatalf("TokenKeys = %q, %q; want %q, %q", store, cleared, c.store, c.cleared)
+			}
+		})
+	}
+}
+
+func TestUnmatchedStoresNoToken(t *testing.T) {
+	tok := NewTokens(filepath.Join(t.TempDir(), "portal.json"))
+	if err := tok.Set("monitor:eDP-1", "old"); err != nil {
+		t.Fatal(err)
+	}
+	// The stream lies where no display is, so it names none: the new token is dropped and the spent one cleared.
+	picked, _ := MatchDisplay(Stream{SourceType: SourceMonitor, X: 5000, HasPosition: true, Width: 1920, Height: 1080}, []Display{{ID: "eDP-1", W: 1920, H: 1080}})
+	store, cleared := TokenKeys(SourceMonitor, "eDP-1", picked, true)
+	tok.Set(cleared, "")
+	tok.Set(store, "new")
+	if b, err := os.ReadFile(tok.path); err != nil || string(b) != "{}" {
+		t.Fatalf("tokens file = %q, %v; want no token", b, err)
+	}
+}
+
+func TestPickedOther(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		want, picked string
+		other        bool
+	}{
+		{"picked the region's display", "DP-1", "DP-1", false},
+		{"picked another display", "DP-1", "eDP-1", true},
+		{"unmatched", "DP-1", "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := PickedOther(c.want, c.picked); got != c.other {
+				t.Fatalf("PickedOther(%q, %q) = %v; want %v", c.want, c.picked, got, c.other)
+			}
+		})
+	}
+}

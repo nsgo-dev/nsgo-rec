@@ -18,7 +18,7 @@ var errNoStill = errors.New("Reel cannot take a picture of the screen to choose 
 
 // The region picker is how a region is chosen where Reel cannot put its overlay's panels over the screen, as under Wayland: Recorder.Still takes one frame of a display, which may go through the system's picker as Start does, a window filling that display shows it frozen, and a drag on it chooses the region, which Return or Record hands to Controller.Select. The recording itself then shows nothing over the screen.
 
-// pickOnStill takes a frame of the display the last region was on, else the main display, and shows it in the region picker. A refused permission or a dismissed system picker ends the selection as a failed Start does.
+// pickOnStill takes a frame of the display the last region was on, else the main display, and shows it in the region picker over the display the frame shows: the system's picker may have let the user pick another, which Still names, and only when it cannot tell is the hint assumed. A refused permission or a dismissed system picker ends the selection as a failed Start does.
 func (o *Overlay) pickOnStill() {
 	sg, ok := o.c.deps.Recorder.(recorder.StillGrabber)
 	if !ok {
@@ -31,11 +31,11 @@ func (o *Overlay) pickOnStill() {
 			d = ld
 		}
 	}
-	s := o.s
+	s, displays := o.s, recorderDisplays(o.displays)
 	var ctx context.Context
 	s.Run(func() { ctx = s.Context() })
 	go func() {
-		img, err := sg.Still(ctx, d.ID)
+		img, picked, err := sg.Still(ctx, d.ID, displays)
 		s.Post(func() {
 			if o.s != s || o.c.state.GetUntracked() != StateSelecting {
 				return
@@ -44,9 +44,17 @@ func (o *Overlay) pickOnStill() {
 				o.c.fail(err)
 				return
 			}
-			o.showStill(d, img)
+			o.showStill(o.stillDisplay(d, picked), img)
 		})
 	}()
+}
+
+// stillDisplay is the display a still shows: picked, the one Still named, when the overlay knows it, else hint, the one it was asked for.
+func (o *Overlay) stillDisplay(hint core.DisplayInfo, picked string) core.DisplayInfo {
+	if d, ok := o.display(picked); picked != "" && ok {
+		return d
+	}
+	return hint
 }
 
 // showStill opens the region picker over display d, showing img, a frame of it. Closing the window cancels the selection.

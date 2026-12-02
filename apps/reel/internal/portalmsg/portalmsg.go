@@ -148,6 +148,43 @@ func pair(v dbus.Variant) (int32, int32, bool) {
 	return a, b, okA && okB
 }
 
+// Display is a display as the UI knows it: its ID (core.DisplayInfo.ID, the connector name on Linux) and its frame in the compositor's logical coordinates, which GDK's monitor geometry and the portal's stream position and size share.
+type Display struct {
+	ID         string
+	X, Y, W, H float64
+}
+
+// matchSlack is how far, in logical pixels, a stream's position or size may stray from a display's frame and still be that display's: a fractional scale can round the two sides differently.
+const matchSlack = 1
+
+// MatchDisplay returns the ID of the display stream s shows, matching its position and size to the displays' frames; ok is false when s is not a monitor, says neither where it is nor how big, or matches no display or more than one. Only a matched stream may name a display: a restore token stored under a guess would restore the wrong monitor for good.
+func MatchDisplay(s Stream, displays []Display) (id string, ok bool) {
+	if s.SourceType != 0 && s.SourceType != SourceMonitor {
+		return "", false
+	}
+	sized := s.Width > 0 && s.Height > 0
+	if !s.HasPosition && !sized {
+		return "", false
+	}
+	near := func(a int32, b float64) bool {
+		d := float64(a) - b
+		return d >= -matchSlack && d <= matchSlack
+	}
+	for _, d := range displays {
+		if s.HasPosition && !(near(s.X, d.X) && near(s.Y, d.Y)) {
+			continue
+		}
+		if sized && !(near(s.Width, d.W) && near(s.Height, d.H)) {
+			continue
+		}
+		if ok {
+			return "", false
+		}
+		id, ok = d.ID, true
+	}
+	return id, ok
+}
+
 // TokenKey names the restore token of a kind of target: a monitor's grant is kept per display, so that each display's recordings and stills reuse what the user picked for it; a window is picked anew every time and keeps no token.
 func TokenKey(source uint32, displayID string) string {
 	if source != SourceMonitor {
@@ -155,6 +192,20 @@ func TokenKey(source uint32, displayID string) string {
 	}
 	return "monitor:" + displayID
 }
+
+// TokenKeys says where the restore tokens go once a Start of source answered, restoring the token stored for hint when restored, with picked the display MatchDisplay matched, "" for none. store is the key the new token goes under, picked's, or "" when nothing matched: under hint, a guess, it would restore the wrong monitor for good. spent, when not "", is hint's key, whose token restored another monitor than hint or one Reel cannot tell; a token is good for one restore, so it must not be offered for hint again.
+func TokenKeys(source uint32, hint, picked string, restored bool) (store, spent string) {
+	if picked != "" {
+		store = TokenKey(source, picked)
+	}
+	if restored && picked != hint {
+		spent = TokenKey(source, hint)
+	}
+	return store, spent
+}
+
+// PickedOther reports whether the user picked another display than want, the one a region was drawn on, so that cropping the region out of the picked display's stream would record the wrong screen. picked "", a display MatchDisplay could not name, is not known to be another and passes.
+func PickedOther(want, picked string) bool { return picked != "" && picked != want }
 
 // Tokens is the restore tokens Reel keeps between runs, in a JSON file of its own (portal.json in its configuration directory) rather than in the settings, which other code owns.
 type Tokens struct {
