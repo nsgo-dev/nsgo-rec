@@ -11,11 +11,11 @@ import { Popup, type PopupActions } from "../../src/popup/Popup";
 
 const t = translator("en", en as Messages);
 const noop = () => undefined;
-const actions: PopupActions = { start: noop, stop: noop, discard: noop, undo: noop, changeSettings: noop, enableMic: noop, openMicSettings: noop, recover: noop, forget: noop, unforget: noop, openShortcuts: noop };
+const actions: PopupActions = { start: noop, stop: noop, discard: noop, undo: noop, changeSettings: noop, enableMic: noop, openMicSettings: noop, recover: noop, forget: noop, unforget: noop, openShortcuts: noop, open: noop };
 
-function render(state: RecState, o: { micPermission?: PermissionState; interrupted?: Entry[]; forgotten?: { id: string; durationMs: number }; now?: number; microphone?: boolean } = {}): string {
+function render(state: RecState, o: { micPermission?: PermissionState; interrupted?: Entry[]; recent?: Entry[]; forgotten?: { id: string; durationMs: number }; now?: number; microphone?: boolean } = {}): string {
   return renderToStaticMarkup(
-    <Popup t={t} state={state} settings={{ ...defaults(), microphone: o.microphone ?? false }} micPermission={o.micPermission ?? "prompt"} interrupted={o.interrupted ?? []} forgotten={o.forgotten ?? null} shortcut="Alt+Shift+E" now={o.now ?? 0} actions={actions} />,
+    <Popup t={t} state={state} settings={{ ...defaults(), microphone: o.microphone ?? false }} micPermission={o.micPermission ?? "prompt"} interrupted={o.interrupted ?? []} recent={o.recent ?? []} forgotten={o.forgotten ?? null} shortcut="Alt+Shift+E" now={o.now ?? 0} actions={actions} />,
   );
 }
 
@@ -74,4 +74,13 @@ test("recording: the time since it started, Discard and Stop", () => {
 test("finalizing and discarded with Undo", () => {
   expect(text(render({ phase: "finalizing", id: "r" }))).toBe("Reel Stopping recording Shortcut Alt+Shift+E Change");
   expect(text(render({ phase: "discarded", id: "r", until: 1, durationMs: 5_400 }))).toBe("Reel Discarded 00:05 recording Undo Shortcut Alt+Shift+E Change");
+});
+
+test("the recordings kept last are listed under Recent, by title or default title, with length and age", () => {
+  const now = new Date(2026, 11, 2, 12, 0, 0).getTime();
+  const kept = (id: string, createdAt: number, durationMs: number, name?: string): Entry => ({ id, size: 1, lastModified: createdAt, meta: { id, createdAt, source: "tab", mimeType: "video/webm", state: "done", durationMs, name } });
+  const html = render({ phase: "idle" }, { now, recent: [kept("b", now - 30_000, 42_000, "Demo"), kept("a", new Date(2026, 11, 2, 9, 5, 7).getTime(), 65_000)] });
+  expect(text(html)).toContain("Start Recording Recent Demo 00:42 · Just now Recording 2026-12-02 at 09.05.07 01:05 · 2 hr ago Shortcut");
+  expect(html.match(/data-testid="recent-item"/g)).toHaveLength(2);
+  expect(render({ phase: "idle" })).not.toContain('data-testid="recent"');
 });

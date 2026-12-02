@@ -8,6 +8,7 @@ type ButtonProps = {
   className?: string;
   testId?: string;
   describedBy?: string;
+  disabled?: boolean;
 };
 
 const BUTTON: Record<NonNullable<ButtonProps["kind"]>, string> = {
@@ -17,9 +18,9 @@ const BUTTON: Record<NonNullable<ButtonProps["kind"]>, string> = {
   link: "shrink-0 rounded-xs px-1.5 py-0.5 font-medium text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent active:text-accent-pressed",
 };
 
-export function Button({ kind = "secondary", onClick, children, className = "", testId, describedBy }: ButtonProps) {
+export function Button({ kind = "secondary", onClick, children, className = "", testId, describedBy, disabled }: ButtonProps) {
   return (
-    <button type="button" onClick={onClick} data-testid={testId} aria-describedby={describedBy} className={`cursor-pointer text-[13px] ${BUTTON[kind]} ${className}`}>
+    <button type="button" onClick={onClick} data-testid={testId} aria-describedby={describedBy} disabled={disabled} className={`cursor-pointer text-[13px] disabled:cursor-default disabled:opacity-45 ${BUTTON[kind]} ${className}`}>
       {children}
     </button>
   );

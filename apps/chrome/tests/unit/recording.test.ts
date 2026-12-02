@@ -7,15 +7,16 @@ import { defaults, normalize } from "../../src/shared/settings";
 import { activeId, badgeText, isActive, parseState, UNDO_MS, type RecState } from "../../src/shared/state";
 import { badgeClock, clock } from "../../src/shared/time";
 
-test("settings default to desktop Reel's countdown and a tab with its sound", () => {
-  expect(defaults()).toEqual({ countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false });
+test("settings default to desktop Reel's countdown and GIF options, a tab with its sound, and WebM", () => {
+  expect(defaults()).toEqual({ countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false, format: "webm", gifFPS: 15, gifScale: 50 });
   expect(normalize(undefined)).toEqual(defaults());
   expect(normalize("nonsense")).toEqual(defaults());
   expect(normalize([1, 2])).toEqual(defaults());
 });
 
 test("settings keep the choices offered and replace the rest", () => {
-  expect(normalize({ countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true })).toEqual({ countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true });
+  const all = { countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true, format: "gif", gifFPS: 24, gifScale: 25 };
+  expect(normalize(all)).toEqual(all as never);
   expect(normalize({ countdown: 0 }).countdown).toBe(0);
   // Only desktop Reel's countdowns, 0, 3 and 5.
   expect(normalize({ countdown: 4 }).countdown).toBe(3);
@@ -23,10 +24,13 @@ test("settings keep the choices offered and replace the rest", () => {
   expect(normalize({ lastCountdown: 7 }).lastCountdown).toBe(0);
   expect(normalize({ source: "region" }).source).toBe("tab");
   expect(normalize({ tabAudio: "yes", microphone: 1 })).toMatchObject({ tabAudio: true, microphone: false });
+  // Only desktop Reel's GIF choices, and the extension's three formats.
+  expect(normalize({ format: "mov", gifFPS: 30, gifScale: 60 })).toMatchObject({ format: "webm", gifFPS: 15, gifScale: 50 });
+  expect(normalize({ format: "mp4", gifFPS: "10" })).toMatchObject({ format: "mp4", gifFPS: 15 });
 });
 
 test("settings keep keys this version does not know, such as desktop Reel's or a newer extension's", () => {
-  expect(normalize({ format: "gif", gifFPS: 15, countdown: 0 })).toMatchObject({ format: "gif", gifFPS: 15, countdown: 0 });
+  expect(normalize({ fps: 60, zoomScale: 150, countdown: 0 })).toMatchObject({ fps: 60, zoomScale: 150, countdown: 0 });
 });
 
 test("clock is desktop Reel's mm:ss, h:mm:ss from an hour", () => {

@@ -1,4 +1,4 @@
-// gifenc ships no types; these cover what the spike calls.
+// gifenc ships no types; these cover what the editor (src/editor/gif.ts) and the spike call.
 declare module "gifenc" {
   export type Palette = number[][];
   export type Encoder = {

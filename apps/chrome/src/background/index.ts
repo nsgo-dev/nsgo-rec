@@ -1,7 +1,7 @@
-// The service worker: it coordinates recording and holds no media (ARCHITECTURE.md, Chrome extension). It creates the offscreen document, gets the tab's stream ID, forwards Start, Stop and Discard, and mirrors the offscreen document's state into chrome.storage.session and the toolbar badge. Chrome stops an idle worker after 30 seconds, also mid-recording; the offscreen document's next tick starts it again, and resync() picks the state up from the mirror and the offscreen document.
+// The service worker: it coordinates recording and holds no media (ARCHITECTURE.md, Chrome extension). It creates the offscreen document, gets the tab's stream ID, forwards Start, Stop and Discard, opens the editor for a recording kept, and mirrors the offscreen document's state into chrome.storage.session and the toolbar badge. Chrome stops an idle worker after 30 seconds, also mid-recording; the offscreen document's next tick starts it again, and resync() picks the state up from the mirror and the offscreen document.
 import { REC } from "../shared/colors";
 import type { BackgroundMessage, Finalized, OffscreenMessage, OffscreenStatus } from "../shared/messages";
-import { cleanup, newId, remove, updateMeta } from "../shared/recordings";
+import { cleanup, newId, openEditor, remove, updateMeta } from "../shared/recordings";
 import { loadSettings, type Source } from "../shared/settings";
 import { activeId, badgeText, isActive, readState, UNDO_MS, writeState, type RecState } from "../shared/state";
 import { TOGGLE_RECORDING } from "../shared/shortcut";
@@ -123,6 +123,7 @@ async function undo(): Promise<void> {
   if (s.phase !== "discarded" || Date.now() > s.until) return;
   await updateMeta(s.id, { state: "done", discardedAt: undefined });
   await commit({ phase: "idle", lastId: s.id });
+  await openEditor(s.id);
 }
 
 async function finalized(r: Finalized): Promise<void> {
@@ -133,6 +134,8 @@ async function finalized(r: Finalized): Promise<void> {
   } else if (r.outcome === "kept") await commit({ phase: "idle", lastId: r.id, ...(r.error ? { error: { kind: "record", detail: r.error } } : {}) });
   else await commit({ phase: "idle" });
   await closeOffscreen();
+  // A kept recording opens in the editor, as desktop Reel opens its processing panel.
+  if (r.outcome === "kept") await openEditor(r.id);
 }
 
 async function tick(next: Extract<RecState, { phase: "countdown" | "recording" }>): Promise<void> {

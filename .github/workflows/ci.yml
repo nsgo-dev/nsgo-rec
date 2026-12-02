@@ -41,6 +41,12 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go tool nsgo test ./...
+      # Reel for Chrome names saved files as output.FileName does, checked against testdata/naming-golden.json (apps/chrome/tests/unit/naming.test.ts); regenerating it must change nothing, so the fixture never drifts from the Go code.
+      - name: Naming golden fixture
+        if: runner.os == 'Linux'
+        run: |
+          go test ./output -run '^TestNamingGolden$' -update
+          git diff --exit-code -- output/testdata
       # The hosted Windows runner has an interactive desktop, so the real Windows Graphics Capture and mouse hook run here; the capture tests run three times as their failures can be intermittent, and the binary runs directly so its exit code is reported even when it ends without output.
       - name: Capture integration
         if: runner.os == 'Windows'

@@ -1,0 +1,242 @@
+[
+  {
+    "name": "",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "Recording 2026-12-01 at 10.39.27.webm"
+  },
+  {
+    "name": "",
+    "time": "2026-01-02T03:04:05",
+    "ext": ".mp4",
+    "want": "Recording 2026-01-02 at 03.04.05.mp4"
+  },
+  {
+    "name": "",
+    "time": "2026-12-31T23:59:59",
+    "ext": ".gif",
+    "want": "Recording 2026-12-31 at 23.59.59.gif"
+  },
+  {
+    "name": "   ",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "Recording 2026-12-01 at 10.39.27.webm"
+  },
+  {
+    "name": "Demo",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "Demo.mp4"
+  },
+  {
+    "name": "  Demo  ",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "Demo.mp4"
+  },
+  {
+    "name": "a/b\\c:d*e?f\"g<h>i|j",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "abcdefghij.webm"
+  },
+  {
+    "name": "tab\there\nnewline\u0000",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "tabherenewline.webm"
+  },
+  {
+    "name": "/\\:*?\"<>|",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".gif",
+    "want": "Recording 2026-12-01 at 10.39.27.gif"
+  },
+  {
+    "name": " 　Demo ",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "Demo.webm"
+  },
+  {
+    "name": "﻿Demo﻿",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "﻿Demo﻿.webm"
+  },
+  {
+    "name": "​Demo",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "​Demo.webm"
+  },
+  {
+    "name": "Demo...",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "Demo.mp4"
+  },
+  {
+    "name": "Demo . . ",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "Demo.mp4"
+  },
+  {
+    "name": "...",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "Recording 2026-12-01 at 10.39.27.mp4"
+  },
+  {
+    "name": "v1.2 final",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "v1.2 final.mp4"
+  },
+  {
+    "name": "CON",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "CON_.webm"
+  },
+  {
+    "name": "con",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "con_.webm"
+  },
+  {
+    "name": "Con.txt",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "Con_.txt.webm"
+  },
+  {
+    "name": "CON .txt",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "CON_ .txt.webm"
+  },
+  {
+    "name": "PRN",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".gif",
+    "want": "PRN_.gif"
+  },
+  {
+    "name": "aux",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".gif",
+    "want": "aux_.gif"
+  },
+  {
+    "name": "NUL.tar.gz",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".gif",
+    "want": "NUL_.tar.gz.gif"
+  },
+  {
+    "name": "COM1",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "COM1_.mp4"
+  },
+  {
+    "name": "com0",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "com0_.mp4"
+  },
+  {
+    "name": "LPT9.log",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "LPT9_.log.mp4"
+  },
+  {
+    "name": "COM¹",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "COM¹_.mp4"
+  },
+  {
+    "name": "lpt³",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "lpt³_.mp4"
+  },
+  {
+    "name": "COM10",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "COM10.mp4"
+  },
+  {
+    "name": "CONSOLE",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "CONSOLE.mp4"
+  },
+  {
+    "name": "LPT",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "LPT.mp4"
+  },
+  {
+    "name": "录屏 演示",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "录屏 演示.webm"
+  },
+  {
+    "name": "Démo 🎬 ok",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "Démo 🎬 ok.webm"
+  },
+  {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm"
+  },
+  {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm"
+  },
+  {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm"
+  },
+  {
+    "name": "日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".mp4",
+    "want": "日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語日本語.mp4"
+  },
+  {
+    "name": "🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".gif",
+    "want": "🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬🎬.gif"
+  },
+  {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa .x",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm"
+  },
+  {
+    "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+    "time": "2026-12-01T10:39:27",
+    "ext": ".webm",
+    "want": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm"
+  }
+]
