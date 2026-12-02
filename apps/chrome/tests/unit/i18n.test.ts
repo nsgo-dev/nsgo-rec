@@ -23,7 +23,6 @@ test("shared keys come from the desktop app's catalog, as it words them", async 
 });
 
 test("every language of the desktop app has the shared keys, with English's placeholders", async () => {
-  // The extension ships English first; its other languages come with M4 (#45). The shared keys, read from apps/reel/locales, must already hold in all 16.
   const shared = (await readFile(DIRS.sharedKeys, "utf8")).split("\n").filter((l) => l.trim() !== "" && !l.startsWith("#"));
   const reelEn = Bun.YAML.parse(await readFile(join(DIRS.reel, "en.yaml"), "utf8")) as Record<string, { message: string }>;
   const tags = [...new Bun.Glob("*.yaml").scanSync(DIRS.reel)].map((f) => f.slice(0, -5));
@@ -31,6 +30,22 @@ test("every language of the desktop app has the shared keys, with English's plac
   for (const tag of tags.filter((t) => t !== "en")) {
     const t = Bun.YAML.parse(await readFile(join(DIRS.reel, `${tag}.yaml`), "utf8")) as Record<string, string>;
     for (const key of shared) expect({ tag, key, args: placeholders(t[key] ?? "<missing>", tag) }).toEqual({ tag, key, args: placeholders(reelEn[key]!.message, "en") });
+  }
+});
+
+test("the extension ships every language of the desktop app", async () => {
+  const built = await build();
+  const desktop = [...new Bun.Glob("*.yaml").scanSync(DIRS.reel)].map((f) => f.slice(0, -5)).sort();
+  expect([...built.messages.keys()].sort()).toEqual(desktop);
+  expect(desktop).toHaveLength(16);
+});
+
+test("the store name and description fit the Chrome Web Store in every language", async () => {
+  // The manifest allows 75 characters for the name and 132 for the description; the store shows about 45 of the name in its tiles.
+  for (const [tag, m] of (await build()).messages) {
+    expect({ tag, name: m.extName!.length <= 45 }).toEqual({ tag, name: true });
+    expect({ tag, description: m.extDescription!.length <= 132 }).toEqual({ tag, description: true });
+    expect({ tag, brand: m.extName!.startsWith("Reel") }).toEqual({ tag, brand: true });
   }
 });
 
@@ -78,18 +93,18 @@ async function fixture(files: { ownEn?: string; ownFr?: string; reelFr?: string;
   await writeFile(
     join(d.locales, "en.yaml"),
     files.ownEn ??
-      "extDescription:\n  message: Record.\n  description: d\ncmdToggleRecording:\n  message: Toggle\n  description: d\nhello:\n  message: Hello {name}\n  description: d\n",
+      "extName:\n  message: Reel - Recorder\n  description: d\nextDescription:\n  message: Record.\n  description: d\ncmdToggleRecording:\n  message: Toggle\n  description: d\nhello:\n  message: Hello {name}\n  description: d\n",
   );
   if (files.ownFr !== undefined) await writeFile(join(d.locales, "fr.yaml"), files.ownFr);
   return d;
 }
 
-const FR_OK = 'extDescription: "Enregistrer."\ncmdToggleRecording: "Basculer"\nhello: "Bonjour {name}"\n';
+const FR_OK = 'extName: "Reel - Enregistreur"\nextDescription: "Enregistrer."\ncmdToggleRecording: "Basculer"\nhello: "Bonjour {name}"\n';
 
 test("a complete catalog builds, and writes the runtime and Chrome messages", async () => {
   const built = await build(await fixture({ ownFr: FR_OK }));
   expect(built.errors).toEqual([]);
-  expect(built.messages.get("fr")).toEqual({ appName: "Reel", saved: "Enregistré dans {folder}", extDescription: "Enregistrer.", cmdToggleRecording: "Basculer", hello: "Bonjour {name}" });
+  expect(built.messages.get("fr")).toEqual({ appName: "Reel", saved: "Enregistré dans {folder}", extName: "Reel - Enregistreur", extDescription: "Enregistrer.", cmdToggleRecording: "Basculer", hello: "Bonjour {name}" });
   await write(built, dir);
   const fr = JSON.parse(await readFile(join(dir, "public/_locales/fr/messages.json"), "utf8"));
   expect(Object.keys(fr).sort()).toEqual([...MANIFEST_KEYS].sort());
@@ -110,7 +125,7 @@ test("a shared key missing from a desktop translation fails", async () => {
 });
 
 test("a missing or extra key in a translation fails", async () => {
-  const built = await build(await fixture({ ownFr: 'extDescription: "E."\ncmdToggleRecording: "B"\nextra: "x"\n' }));
+  const built = await build(await fixture({ ownFr: 'extName: "R"\nextDescription: "E."\ncmdToggleRecording: "B"\nextra: "x"\n' }));
   expect(built.errors).toContainEqual(expect.stringContaining("locales/fr.yaml: missing hello"));
   expect(built.errors).toContainEqual(expect.stringContaining("extra is not in locales/en.yaml"));
 });
@@ -126,12 +141,12 @@ test("a message that is not valid ICU fails", async () => {
 });
 
 test("a manifest message with a placeholder fails", async () => {
-  const built = await build(await fixture({ ownEn: "extDescription:\n  message: Record {what}.\n  description: d\ncmdToggleRecording:\n  message: Toggle\n  description: d\n" }));
+  const built = await build(await fixture({ ownEn: "extName:\n  message: R\n  description: d\nextDescription:\n  message: Record {what}.\n  description: d\ncmdToggleRecording:\n  message: Toggle\n  description: d\n" }));
   expect(built.errors).toContainEqual(expect.stringContaining("en: extDescription is used by the manifest"));
 });
 
 test("an own key without a description, or one the desktop catalog has, fails", async () => {
-  const built = await build(await fixture({ ownEn: "extDescription:\n  message: R.\ncmdToggleRecording:\n  message: T\n  description: d\nsaved:\n  message: S\n  description: d\n" }));
+  const built = await build(await fixture({ ownEn: "extName:\n  message: R\n  description: d\nextDescription:\n  message: R.\ncmdToggleRecording:\n  message: T\n  description: d\nsaved:\n  message: S\n  description: d\n" }));
   expect(built.errors).toContainEqual(expect.stringContaining("extDescription needs a message and a description"));
   expect(built.errors).toContainEqual(expect.stringContaining("saved is also in apps/reel/locales/en.yaml"));
 });

@@ -4,10 +4,10 @@ import { createRoot } from "react-dom/client";
 import "../ui/app.css";
 import { loadTranslator } from "../shared/i18n";
 import { micPermission, micSettingsUrl } from "../shared/mic";
-import { saveSettings } from "../shared/settings";
+import { loadSettings, saveSettings } from "../shared/settings";
 import { Button } from "../ui/kit";
 
-const [{ lang, t }, permission0] = await Promise.all([loadTranslator(), micPermission()]);
+const [{ lang, t }, permission0] = await Promise.all([loadSettings().then((s) => loadTranslator(s.language)), micPermission()]);
 document.documentElement.lang = lang;
 document.title = t("permissionTitle");
 

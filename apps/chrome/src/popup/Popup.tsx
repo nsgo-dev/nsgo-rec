@@ -1,7 +1,8 @@
+import { classify, ERROR_KEYS } from "../shared/errors";
 import type { Translate } from "../shared/i18n";
 import { interruptedMs, title, type Entry } from "../shared/recordings";
 import { COUNTDOWNS, type Settings, type Source } from "../shared/settings";
-import type { RecState } from "../shared/state";
+import type { RecError, RecState } from "../shared/state";
 import { clock, relativeTime } from "../shared/time";
 import { Button, Segmented, Switch } from "../ui/kit";
 
@@ -19,6 +20,8 @@ export type PopupActions = {
   forget: (entry: Entry) => void;
   unforget: (id: string) => void;
   openShortcuts: () => void;
+  // Opens the settings page.
+  openSettings: () => void;
   // Opens a recent recording in the editor.
   open: (id: string) => void;
 };
@@ -49,7 +52,20 @@ export function Popup(p: PopupProps) {
     <main className="flex w-[360px] flex-col gap-3 p-4">
       <header className="flex items-center gap-2.5">
         <img src="/icons/icon-48.png" alt="" width={28} height={28} />
-        <h1 className="text-[15px] font-semibold tracking-tight text-ink">{t("appName")}</h1>
+        <h1 className="flex-1 text-[15px] font-semibold tracking-tight text-ink">{t("appName")}</h1>
+        <button
+          type="button"
+          onClick={p.actions.openSettings}
+          aria-label={t("panelSettings")}
+          title={t("panelSettings")}
+          data-testid="settings"
+          className="flex size-8 cursor-pointer items-center justify-center rounded-s text-muted hover:bg-hover-tint hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </svg>
+        </button>
       </header>
       {state.phase === "idle" ? <Idle {...p} state={state} /> : <Active {...p} />}
       <section className="flex items-center justify-between gap-3 rounded-s border border-line bg-card px-3.5 py-3 text-[13px]">
@@ -62,7 +78,7 @@ export function Popup(p: PopupProps) {
             {t("settingsNoShortcutLabel")}
           </span>
         )}
-        <Button kind="link" onClick={p.actions.openShortcuts} describedBy="shortcut">
+        <Button kind="link" onClick={p.actions.openShortcuts} describedBy="shortcut" testId="shortcut-link">
           {p.shortcut ? t("popupChangeShortcut") : t("popupSetShortcut")}
         </Button>
       </section>
@@ -126,7 +142,7 @@ function Idle({ t, state, settings, micPermission, interrupted, forgotten, recen
       </section>
       {state.error && (
         <p role="alert" data-testid="error" className="rounded-s bg-warn-bg px-3.5 py-2.5 text-[13px] text-warn-fg">
-          {state.error.kind === "space" ? t("popupNoSpace") : t("errorRecord", { detail: state.error.detail })}
+          {errorText(t, state.error)}
         </p>
       )}
       <Button kind="rec" className="h-10" onClick={actions.start} testId="start">
@@ -135,6 +151,13 @@ function Idle({ t, state, settings, micPermission, interrupted, forgotten, recen
       {recent.length > 0 && <Recent t={t} recent={recent} now={now} open={actions.open} />}
     </>
   );
+}
+
+// Why the last recording failed: too little space to start, a failure with words of its own (permission, page, disk full, encoder), else the browser's own message.
+export function errorText(t: Translate, e: RecError): string {
+  if (e.kind === "space") return t("popupNoSpace");
+  const kind = classify(e.detail);
+  return kind ? t(ERROR_KEYS[kind]) : t("errorRecord", { detail: e.detail });
 }
 
 // The recordings kept last, as desktop Reel's quick panel lists them: each opens in the editor.

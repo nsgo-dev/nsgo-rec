@@ -84,7 +84,7 @@ async function start(req: Extract<OffscreenMessage, { type: "start" }>): Promise
       await remove(s.id);
       return release(s);
     }
-    const recording = record(new MediaStream(tracks), mimeType, sink, (stats) => {
+    const recording = record(new MediaStream(tracks), { mimeType, videoBitsPerSecond: req.videoBitsPerSecond }, sink, (stats) => {
       if (!s.ended) tick({ phase: "recording", id: s.id, source: s.source, startedAt: s.startedAt!, mic: s.mic, ...stats });
     });
     s.recording = recording;
@@ -94,8 +94,8 @@ async function start(req: Extract<OffscreenMessage, { type: "start" }>): Promise
     if (session !== s) return;
     // Nothing was recorded; a Meta or an empty file already written would only wait for the daily cleanup.
     await remove(s.id).catch(() => undefined);
-    // Cancelling Chrome's picker rejects with NotAllowedError; that is the user's choice, not a failure.
-    if (req.source !== "tab" && e instanceof DOMException && e.name === "NotAllowedError") finish({ id: s.id, outcome: "cancelled", durationMs: 0, chunks: 0, bytes: 0 });
+    // Cancelling Chrome's picker rejects with NotAllowedError ("Permission denied"); that is the user's choice, not a failure. "Permission denied by system" is the system's screen recording permission, which the popup explains.
+    if (req.source !== "tab" && e instanceof DOMException && e.name === "NotAllowedError" && !/by system/i.test(e.message)) finish({ id: s.id, outcome: "cancelled", durationMs: 0, chunks: 0, bytes: 0 });
     else {
       session = null;
       state = IDLE;

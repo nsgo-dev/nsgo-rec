@@ -27,7 +27,7 @@ export const DIRS: Dirs = {
 };
 
 // The messages the manifest names as __MSG_<key>__, copied into public/_locales. Chrome substitutes them as plain text, so they may hold no ICU placeholders.
-export const MANIFEST_KEYS = ["appName", "extDescription", "cmdToggleRecording"] as const;
+export const MANIFEST_KEYS = ["appName", "extName", "extDescription", "cmdToggleRecording"] as const;
 
 export type Built = {
   // Every language's messages by tag (en, zh-Hans, ...), English first.

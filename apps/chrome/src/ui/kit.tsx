@@ -8,6 +8,8 @@ type ButtonProps = {
   className?: string;
   testId?: string;
   describedBy?: string;
+  // The accessible name, when the visible text alone does not say what the button does.
+  label?: string;
   disabled?: boolean;
   ref?: Ref<HTMLButtonElement>;
 };
@@ -19,9 +21,9 @@ const BUTTON: Record<NonNullable<ButtonProps["kind"]>, string> = {
   link: "shrink-0 rounded-xs px-1.5 py-0.5 font-medium text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent active:text-accent-pressed",
 };
 
-export function Button({ kind = "secondary", onClick, children, className = "", testId, describedBy, disabled, ref }: ButtonProps) {
+export function Button({ kind = "secondary", onClick, children, className = "", testId, describedBy, label, disabled, ref }: ButtonProps) {
   return (
-    <button ref={ref} type="button" onClick={onClick} data-testid={testId} aria-describedby={describedBy} disabled={disabled} className={`cursor-pointer text-[13px] disabled:cursor-default disabled:opacity-45 ${BUTTON[kind]} ${className}`}>
+    <button ref={ref} type="button" onClick={onClick} data-testid={testId} aria-label={label} aria-describedby={describedBy} disabled={disabled} className={`cursor-pointer text-[13px] disabled:cursor-default disabled:opacity-45 ${BUTTON[kind]} ${className}`}>
       {children}
     </button>
   );
@@ -33,13 +35,15 @@ type SegmentedProps<T extends string | number> = {
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   testId?: string;
+  // Sized to its labels rather than to the space it is given, each option at least as wide as its words.
+  fit?: boolean;
 };
 
 // The arrow keys that move a radio group's choice, and by how many options.
 const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
 // A row of mutually exclusive choices, a radio group to assistive technology: one Tab stop, the checked option (the first when none is), and the arrow keys move the choice, wrapping around.
-export function Segmented<T extends string | number>({ label, value, options, onChange, testId }: SegmentedProps<T>) {
+export function Segmented<T extends string | number>({ label, value, options, onChange, testId, fit }: SegmentedProps<T>) {
   const checked = options.findIndex((o) => o.value === value);
   const focusable = checked < 0 ? 0 : checked;
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -64,7 +68,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
             aria-checked={on}
             tabIndex={i === focusable ? 0 : -1}
             onClick={() => onChange(o.value)}
-            className={`h-8 flex-1 cursor-pointer rounded-[10px] text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-accent ${on ? "bg-card text-ink shadow-[0_1px_2px_rgba(10,40,50,0.12)]" : "text-muted hover:text-ink"}`}
+            className={`h-8 flex-1 cursor-pointer rounded-[10px] text-[13px] font-medium ${fit ? "px-3 whitespace-nowrap" : ""} focus-visible:outline-2 focus-visible:outline-accent ${on ? "bg-card text-ink shadow-[0_1px_2px_rgba(10,40,50,0.12)]" : "text-muted hover:text-ink"}`}
           >
             {o.label}
           </button>

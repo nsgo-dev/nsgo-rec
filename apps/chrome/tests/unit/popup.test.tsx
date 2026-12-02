@@ -11,7 +11,7 @@ import { Popup, type PopupActions } from "../../src/popup/Popup";
 
 const t = translator("en", en as Messages);
 const noop = () => undefined;
-const actions: PopupActions = { start: noop, stop: noop, discard: noop, undo: noop, changeSettings: noop, enableMic: noop, openMicSettings: noop, recover: noop, forget: noop, unforget: noop, openShortcuts: noop, open: noop };
+const actions: PopupActions = { start: noop, stop: noop, discard: noop, undo: noop, changeSettings: noop, enableMic: noop, openMicSettings: noop, recover: noop, forget: noop, unforget: noop, openShortcuts: noop, openSettings: noop, open: noop };
 
 function render(state: RecState, o: { micPermission?: PermissionState; interrupted?: Entry[]; recent?: Entry[]; forgotten?: { id: string; durationMs: number }; now?: number; microphone?: boolean } = {}): string {
   return renderToStaticMarkup(
@@ -32,6 +32,19 @@ test("idle: the source, sound and countdown choices and Start", () => {
 test("idle after a failure says why", () => {
   expect(text(render({ phase: "idle", error: { kind: "record", detail: "NotFoundError: Requested device not found" } }))).toContain("Reel couldn't record: NotFoundError: Requested device not found");
   expect(text(render({ phase: "idle", error: { kind: "space" } }))).toContain("There isn't enough free disk space to record.");
+});
+
+test("permission denied, a page Chrome does not let extensions record, a full disk and a missing encoder have words of their own", () => {
+  const say = (detail: string) => text(render({ phase: "idle", error: { kind: "record", detail } }));
+  expect(say("NotAllowedError: Permission denied by system")).toContain("Your computer doesn't let Chrome record the screen.");
+  expect(say("Error: Extension has not been invoked for the current page (see activeTab permission). Chrome pages cannot be captured.")).toContain("Chrome doesn't let extensions record this page.");
+  expect(say("QuotaExceededError: The operation failed because it would cause the application to exceed its storage quota.")).toContain("The disk is full. Free up some space, then try again.");
+  expect(say("NotSupportedError: Failed to construct 'MediaRecorder': Unsupported mimeType")).toContain("Chrome can't encode this video on this computer.");
+  expect(say("NotFoundError: Requested device not found")).toContain("Reel couldn't record: NotFoundError: Requested device not found");
+});
+
+test("the gear opens the settings and is named for screen readers", () => {
+  expect(render({ phase: "idle" })).toMatch(/<button type="button" aria-label="Settings" title="Settings" data-testid="settings"/);
 });
 
 test("the microphone switch is on only with the permission, and a block points to the settings", () => {

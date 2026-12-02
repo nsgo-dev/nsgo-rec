@@ -2,6 +2,7 @@
 import { StrictMode, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../ui/app.css";
+import { classify, ERROR_KEYS } from "../shared/errors";
 import { loadTranslator, type Translate } from "../shared/i18n";
 import { fileName } from "../shared/naming";
 import { createdAt, readMeta, recordingsDir, updateMeta, webmName, type Meta } from "../shared/recordings";
@@ -18,8 +19,15 @@ function describe(e: unknown): string {
   return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
 }
 
+// An export or save that failed: a full disk or a missing encoder in words of their own, anything else with the browser's message after key's.
+function failure(key: "errorExport" | "errorSave", e: unknown): string {
+  const kind = classify(describe(e));
+  return kind === "diskFull" || kind === "encoder" ? t(ERROR_KEYS[kind]) : t(key, { detail: describe(e) });
+}
+
 const id = new URLSearchParams(location.search).get("id") ?? "";
-const [{ lang, t }, settings] = await Promise.all([loadTranslator(), loadSettings()]);
+const settings = await loadSettings();
+const { lang, t } = await loadTranslator(settings.language);
 document.documentElement.lang = lang;
 document.title = t("appName");
 
@@ -103,7 +111,8 @@ function App({ meta, file, probe, codecs }: Loaded) {
     if (item.state === "complete") {
       lastSaved.current = downloadId;
       setSaved(folderOf(item.filename));
-    } else if (item.error !== "USER_CANCELED") setError(t("errorSave", { detail: item.error ?? "interrupted" }));
+    } else if (item.error === "FILE_NO_SPACE") setError(t("errorDiskFull"));
+    else if (item.error !== "USER_CANCELED") setError(t("errorSave", { detail: item.error ?? "interrupted" }));
   };
   useEffect(() => {
     const onChanged = (delta: chrome.downloads.DownloadDelta) => void (delta.state && settle(delta.id));
@@ -212,7 +221,7 @@ function App({ meta, file, probe, codecs }: Loaded) {
             sweep();
           }
         } catch (e) {
-          if (!(e instanceof Cancelled)) setError(t("errorExport", { detail: describe(e) }));
+          if (!(e instanceof Cancelled)) setError(failure("errorExport", e));
           return;
         } finally {
           job.current = null;
@@ -226,7 +235,7 @@ function App({ meta, file, probe, codecs }: Loaded) {
         await settle(downloadId);
       } catch (e) {
         URL.revokeObjectURL(url);
-        setError(t("errorSave", { detail: describe(e) }));
+        setError(failure("errorSave", e));
       }
     },
     cancel: () => job.current?.cancel(),

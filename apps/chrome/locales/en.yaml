@@ -2,6 +2,10 @@
 
 # ---- Manifest ----
 
+extName:
+  message: Reel - Screen Recorder
+  description: The extension's name in Chrome's extension list, the toolbar and the Chrome Web Store. Keep "Reel" as it is; at most 45 characters; plain text, no placeholders.
+
 extDescription:
   message: Record your tab, window or screen to a video or GIF file.
   description: The extension's description in Chrome's extension list and the Chrome Web Store. One sentence; plain text, no placeholders.
@@ -83,3 +87,48 @@ editorGifLarge:
 editorMissing:
   message: This recording is no longer here. Reel keeps recordings for a day.
   description: What the editor shows when the recording it was opened for was deleted, as recordings are a day after they were made.
+
+# ---- Errors ----
+
+errorPermission:
+  message: Your computer doesn't let Chrome record the screen. Allow Chrome in the system's privacy settings, then try again.
+  description: An error in the popup when the operating system refused Chrome's screen recording (on a Mac, Chrome is off under Privacy & Security › Screen Recording).
+errorPage:
+  message: Chrome doesn't let extensions record this page. Open another tab, or record the window or screen.
+  description: An error in the popup when the tab can't be recorded, such as Chrome's own pages (chrome://), the Chrome Web Store or another extension's page.
+errorDiskFull:
+  message: The disk is full. Free up some space, then try again.
+  description: An error in the popup or the editor when a recording, an export or a save stopped because the disk is full.
+errorEncoder:
+  message: Chrome can't encode this video on this computer.
+  description: An error in the popup or the editor when the browser has no encoder for the recording or the export.
+
+# ---- Settings page ----
+
+optionsLanguageChrome:
+  message: Same as Chrome
+  description: The language choice that follows Chrome's language, listed before the 16 languages in their own names. Short.
+optionsRecording:
+  message: Recording
+  description: The heading of the settings group with the countdown, the sound and the quality of new recordings.
+optionsAudio:
+  message: Tab or system audio
+  description: The settings row whose switch records the tab's sound (a tab) or the computer's sound (a window or screen) by default. Short.
+optionsQuality:
+  message: Quality
+  description: The settings row choosing the recording's video bitrate, "Standard" or "High".
+optionsQualitySub:
+  message: High is sharper and makes bigger files.
+  description: The line under "Quality" in the settings.
+optionsQualityStandard:
+  message: Standard
+  description: The default quality choice, beside "High". One short word.
+optionsQualityHigh:
+  message: High
+  description: The quality choice with a higher bitrate, beside "Standard". One short word.
+optionsPrivacy:
+  message: Privacy policy
+  description: A link in the settings' About group to the privacy policy on Reel's website.
+optionsPrivacySub:
+  message: Recordings stay on this computer. Nothing is uploaded.
+  description: The line under "Privacy policy" in the settings.
