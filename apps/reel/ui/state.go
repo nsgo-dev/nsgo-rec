@@ -626,9 +626,38 @@ func (c *Controller) StartRecording() {
 	c.cancelStart = cancel
 	rec := c.deps.Recorder
 	go func() {
+		if codec, ok := fallbackCodec(ctx, rec, opts.Codec); ok {
+			opts.Codec = codec
+			c.cx.Post(c.codecFellBack)
+		}
 		sess, err := rec.Start(ctx, t, opts)
 		c.cx.Post(func() { c.started(gen, sess, err) })
 	}()
+}
+
+// fallbackCodec returns H.264 and true when rec reports that it cannot encode codec but can encode H.264, as when HEVC was chosen on another machine or before a driver change, which Start would reject. It returns false for H.264 itself, which needs no query, and when the query fails, leaving Start to report what is wrong. It may block while the recorder probes its encoders, so it runs on the start's goroutine.
+func fallbackCodec(ctx context.Context, rec recorder.Recorder, codec recorder.Codec) (recorder.Codec, bool) {
+	if codec == recorder.CodecH264 {
+		return "", false
+	}
+	codecs, err := rec.Codecs(ctx)
+	if err != nil || slices.Contains(codecs, codec) || !slices.Contains(codecs, recorder.CodecH264) {
+		return "", false
+	}
+	return recorder.CodecH264, true
+}
+
+// codecFellBack stores H.264 as the codec, which a recording is starting with in place of the stored one this system cannot encode, and tells the user. Storing it is what makes the notice show once: the next recording finds H.264 stored.
+func (c *Controller) codecFellBack() {
+	s := c.prefs.GetUntracked()
+	if s.Codec == recorder.CodecH264 {
+		return
+	}
+	s.Codec = recorder.CodecH264
+	if err := c.SetSettings(s); err != nil {
+		c.ShowError(err)
+	}
+	c.Notify(locales.NoticeCodecFallback(c.cx), "", nil)
 }
 
 // started takes the result of Recorder.Start on the graph goroutine.

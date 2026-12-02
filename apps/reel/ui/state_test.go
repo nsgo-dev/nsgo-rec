@@ -694,6 +694,67 @@ func TestSettingsPersist(t *testing.T) {
 	h.expectViews("settings")
 }
 
+// A stored codec this system cannot encode, as HEVC chosen on another machine, would fail every recording: the recording starts in H.264 instead, the settings switch to it, and the user is told once.
+func TestUnavailableCodecFallsBackToH264Once(t *testing.T) {
+	s := settings.Defaults()
+	s.Countdown, s.Codec = 0, recorder.CodecHEVC
+	data, err := settings.Encode(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarnessStored(t, map[string]string{settings.Key: string(data)})
+	h.rec.CodecList = []recorder.Codec{recorder.CodecH264}
+	sess := h.record()
+	if sess.Options.Codec != recorder.CodecH264 {
+		t.Fatalf("recorded with %q, want H.264", sess.Options.Codec)
+	}
+	h.app.Settle()
+	if n := h.c.notice.GetUntracked(); n.Text != en.NoticeCodecFallback() {
+		t.Fatalf("notice = %+v, want the codec fallback", n)
+	}
+	stored, _ := h.app.Storage().GetItem(settings.Key)
+	if got, err := settings.Decode([]byte(stored)); err != nil || got.Codec != recorder.CodecH264 {
+		t.Fatalf("stored %+v, %v, want H.264", got, err)
+	}
+	h.do(func() { h.c.Cancel() })
+	h.waitState(StateIdle)
+	h.do(func() { h.c.DismissNotice() })
+
+	// The next recording finds H.264 stored and says nothing.
+	if sess := h.record(); sess.Options.Codec != recorder.CodecH264 {
+		t.Fatalf("second recording with %q", sess.Options.Codec)
+	}
+	h.app.Settle()
+	if n := h.c.notice.GetUntracked(); n.ID != 0 {
+		t.Fatalf("notice on the second recording = %+v, want none", n)
+	}
+}
+
+// A codec the system can encode is kept, and one it cannot is kept too when H.264 is not listed either, leaving Start to report what is wrong.
+func TestAvailableCodecIsKept(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		list []recorder.Codec
+	}{{"listed", []recorder.Codec{recorder.CodecH264, recorder.CodecHEVC}}, {"no H.264", []recorder.Codec{}}} {
+		t.Run(c.name, func(t *testing.T) {
+			s := settings.Defaults()
+			s.Countdown, s.Codec = 0, recorder.CodecHEVC
+			data, err := settings.Encode(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := newHarnessStored(t, map[string]string{settings.Key: string(data)})
+			h.rec.CodecList = c.list
+			if sess := h.record(); sess.Options.Codec != recorder.CodecHEVC {
+				t.Fatalf("recorded with %q, want HEVC kept", sess.Options.Codec)
+			}
+			if n := h.c.notice.GetUntracked(); n.ID != 0 {
+				t.Fatalf("notice = %+v, want none", n)
+			}
+		})
+	}
+}
+
 func TestSkipCountdownStartsNow(t *testing.T) {
 	h := newHarness(t, 5)
 	h.do(func() { h.c.SkipCountdown() })

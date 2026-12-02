@@ -3,6 +3,7 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
@@ -233,11 +234,15 @@ func (s Settings) Equal(o Settings) bool {
 		s.Language == o.Language
 }
 
-// Decode reads settings from JSON: fields the document lacks keep their defaults, and values out of range are normalized. Malformed JSON returns the defaults and the error.
+// Decode reads settings from JSON: fields the document lacks keep their defaults, and values out of range are normalized. A field of the wrong type (a *json.UnmarshalTypeError) keeps its default while every other field keeps what it parsed to, and the error is returned with them, so one bad value does not reset the rest. Malformed JSON returns the defaults and the error.
 func Decode(data []byte) (Settings, error) {
 	s := Defaults()
 	if err := json.Unmarshal(data, &s); err != nil {
-		return Defaults(), err
+		var typeErr *json.UnmarshalTypeError
+		if !errors.As(err, &typeErr) {
+			return Defaults(), err
+		}
+		return s.Normalize(), err
 	}
 	return s.Normalize(), nil
 }
@@ -248,27 +253,29 @@ func Encode(s Settings) ([]byte, error) { return json.Marshal(s) }
 // onboardingKey is OnboardingDone's JSON name, which settings stored before onboarding existed lack.
 const onboardingKey = "onboardingDone"
 
-// Load reads the settings from the app's storage, the defaults when none are stored or they do not parse. Settings stored without OnboardingDone, by a version before onboarding, come back with it set, so an existing user skips onboarding. Read in a computation, it subscribes it to changes of the key.
+// Load reads the settings from the app's storage, the defaults when none are stored or they are not a JSON object; a field of the wrong type keeps its default and the others what was stored (Decode). Any stored JSON object is from a user who has used Reel, so unless it holds OnboardingDone as a boolean, as settings stored before onboarding existed do not, it comes back with OnboardingDone set and onboarding is skipped. Read in a computation, it subscribes it to changes of the key.
 func Load(cx *core.Scope) Settings {
 	v, ok := cx.Storage().GetItem(Key)
 	if !ok {
 		return Defaults()
 	}
-	s, err := Decode([]byte(v))
-	if err == nil && !hasKey([]byte(v), onboardingKey) {
-		s.OnboardingDone = true
+	s, _ := Decode([]byte(v))
+	if obj, ok := object([]byte(v)); ok {
+		var done bool
+		if json.Unmarshal(obj[onboardingKey], &done) != nil {
+			s.OnboardingDone = true
+		}
 	}
 	return s
 }
 
-// hasKey reports whether the JSON object data has the top-level key.
-func hasKey(data []byte, key string) bool {
+// object returns the top-level fields of data, and whether data is a JSON object.
+func object(data []byte) (map[string]json.RawMessage, bool) {
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(data, &fields) != nil {
-		return false
+	if json.Unmarshal(data, &fields) != nil || fields == nil {
+		return nil, false
 	}
-	_, ok := fields[key]
-	return ok
+	return fields, true
 }
 
 // Save writes s to the app's storage.

@@ -3703,6 +3703,7 @@ const (
 	textAspectFree
 	textNoticeCopied
 	textNoticeUndo
+	textNoticeCodecFallback
 	textErrorCaptureRefused
 	textErrorNoDisplay
 	textErrorNoEncoder
@@ -3865,6 +3866,7 @@ var keyOfText = [numTexts]string{
 	"aspectFree",
 	"noticeCopied",
 	"noticeUndo",
+	"noticeCodecFallback",
 	"errorCaptureRefused",
 	"errorNoDisplay",
 	"errorNoEncoder",
@@ -4025,6 +4027,7 @@ var textsEn = i18n.NewTexts(""+
 	"Free"+
 	"Copied"+
 	"Undo"+
+	"HEVC isn't available on this computer, so Reel records in H.264"+
 	"The system didn't allow Reel to record the screen."+
 	"There is no display to record."+
 	"Reel can't record because it found no video encoder on this system."+
@@ -4182,6 +4185,7 @@ var textsEn = i18n.NewTexts(""+
 		4,
 		6,
 		4,
+		63,
 		50,
 		30,
 		67,
@@ -4342,6 +4346,7 @@ var textsDe = i18n.NewTexts(""+
 	"Frei"+
 	"Kopiert"+
 	"Rückgängig"+
+	"HEVC ist auf diesem Computer nicht verfügbar, Reel nimmt in H.264 auf"+
 	"Das System hat Reel die Bildschirmaufnahme nicht erlaubt."+
 	"Es ist kein Bildschirm zum Aufnehmen vorhanden."+
 	"Reel kann nicht aufnehmen, weil auf diesem System kein Video-Encoder gefunden wurde."+
@@ -4499,6 +4504,7 @@ var textsDe = i18n.NewTexts(""+
 		4,
 		7,
 		12,
+		70,
 		57,
 		47,
 		84,
@@ -4659,6 +4665,7 @@ var textsEs = i18n.NewTexts(""+
 	"Libre"+
 	"Copiado"+
 	"Deshacer"+
+	"HEVC no está disponible en este ordenador, así que Reel graba en H.264"+
 	"El sistema no ha permitido que Reel grabe la pantalla."+
 	"No hay ninguna pantalla que grabar."+
 	"Reel no puede grabar porque no ha encontrado ningún codificador de vídeo en este sistema."+
@@ -4816,6 +4823,7 @@ var textsEs = i18n.NewTexts(""+
 		5,
 		7,
 		8,
+		72,
 		54,
 		35,
 		91,
@@ -4976,6 +4984,7 @@ var textsFr = i18n.NewTexts(""+
 	"Libre"+
 	"Copié"+
 	"Annuler"+
+	"HEVC n’est pas disponible sur cet ordinateur, Reel enregistre donc en H.264"+
 	"Le système n’a pas autorisé Reel à enregistrer l’écran."+
 	"Aucun écran à enregistrer."+
 	"Reel ne peut pas enregistrer, car aucun encodeur vidéo n’a été trouvé sur ce système."+
@@ -5133,6 +5142,7 @@ var textsFr = i18n.NewTexts(""+
 		5,
 		6,
 		7,
+		77,
 		63,
 		28,
 		92,
@@ -5293,6 +5303,7 @@ var textsId = i18n.NewTexts(""+
 	"Bebas"+
 	"Disalin"+
 	"Urungkan"+
+	"HEVC tidak tersedia di komputer ini, jadi Reel merekam dalam H.264"+
 	"Sistem tidak mengizinkan Reel merekam layar."+
 	"Tidak ada layar untuk direkam."+
 	"Reel tidak dapat merekam karena tidak menemukan encoder video di sistem ini."+
@@ -5450,6 +5461,7 @@ var textsId = i18n.NewTexts(""+
 		5,
 		7,
 		8,
+		66,
 		44,
 		30,
 		76,
@@ -5610,6 +5622,7 @@ var textsIt = i18n.NewTexts(""+
 	"Libero"+
 	"Copiato"+
 	"Annulla"+
+	"HEVC non è disponibile su questo computer, quindi Reel registra in H.264"+
 	"Il sistema non ha consentito a Reel di registrare lo schermo."+
 	"Nessuno schermo da registrare."+
 	"Reel non può registrare perché non ha trovato alcun encoder video su questo sistema."+
@@ -5767,6 +5780,7 @@ var textsIt = i18n.NewTexts(""+
 		6,
 		7,
 		7,
+		73,
 		61,
 		30,
 		86,
@@ -5927,6 +5941,7 @@ var textsJa = i18n.NewTexts(""+
 	"自由"+
 	"コピーしました"+
 	"取り消す"+
+	"このコンピュータでは HEVC を使えないため、Reel は H.264 で録画します"+
 	"システムが Reel による画面の録画を許可しませんでした。"+
 	"録画できるディスプレイがありません。"+
 	"このシステムにビデオエンコーダが見つからないため、Reel は録画できません。"+
@@ -6084,6 +6099,7 @@ var textsJa = i18n.NewTexts(""+
 		6,
 		21,
 		12,
+		93,
 		78,
 		54,
 		107,
@@ -6244,6 +6260,7 @@ var textsKo = i18n.NewTexts(""+
 	"자유"+
 	"복사됨"+
 	"실행 취소"+
+	"이 컴퓨터에서는 HEVC를 사용할 수 없어 Reel이 H.264로 녹화합니다"+
 	"시스템이 Reel의 화면 녹화를 허용하지 않았습니다."+
 	"녹화할 디스플레이가 없습니다."+
 	"이 시스템에서 비디오 인코더를 찾을 수 없어 Reel이 녹화할 수 없습니다."+
@@ -6401,6 +6418,7 @@ var textsKo = i18n.NewTexts(""+
 		6,
 		9,
 		13,
+		84,
 		67,
 		42,
 		96,
@@ -6561,6 +6579,7 @@ var textsPl = i18n.NewTexts(""+
 	"Dowolne"+
 	"Skopiowano"+
 	"Cofnij"+
+	"HEVC nie jest dostępny na tym komputerze, więc Reel nagrywa w H.264"+
 	"System nie pozwolił aplikacji Reel nagrywać ekranu."+
 	"Brak ekranu do nagrania."+
 	"Reel nie może nagrywać, ponieważ w tym systemie nie znaleziono kodera wideo."+
@@ -6718,6 +6737,7 @@ var textsPl = i18n.NewTexts(""+
 		7,
 		10,
 		6,
+		69,
 		53,
 		24,
 		79,
@@ -6878,6 +6898,7 @@ var textsPtBR = i18n.NewTexts(""+
 	"Livre"+
 	"Copiado"+
 	"Desfazer"+
+	"HEVC não está disponível neste computador, então o Reel grava em H.264"+
 	"O sistema não permitiu que o Reel gravasse a tela."+
 	"Não há nenhuma tela para gravar."+
 	"O Reel não pode gravar porque não encontrou nenhum codificador de vídeo neste sistema."+
@@ -7035,6 +7056,7 @@ var textsPtBR = i18n.NewTexts(""+
 		5,
 		7,
 		8,
+		74,
 		51,
 		34,
 		89,
@@ -7195,6 +7217,7 @@ var textsRu = i18n.NewTexts(""+
 	"Свободно"+
 	"Скопировано"+
 	"Вернуть"+
+	"HEVC недоступен на этом компьютере, поэтому Reel записывает в H.264"+
 	"Система не разрешила Reel записывать экран."+
 	"Нет экрана для записи."+
 	"Reel не может записывать: в системе не найден видеокодировщик."+
@@ -7352,6 +7375,7 @@ var textsRu = i18n.NewTexts(""+
 		16,
 		22,
 		14,
+		111,
 		76,
 		40,
 		110,
@@ -7512,6 +7536,7 @@ var textsTh = i18n.NewTexts(""+
 	"อิสระ"+
 	"คัดลอกแล้ว"+
 	"เลิกทำ"+
+	"คอมพิวเตอร์เครื่องนี้ใช้ HEVC ไม่ได้ Reel จึงบันทึกเป็น H.264"+
 	"ระบบไม่อนุญาตให้ Reel อัดหน้าจอ"+
 	"ไม่มีจอแสดงผลให้อัด"+
 	"Reel อัดไม่ได้ เพราะไม่พบตัวเข้ารหัสวิดีโอในระบบนี้"+
@@ -7669,6 +7694,7 @@ var textsTh = i18n.NewTexts(""+
 		15,
 		30,
 		18,
+		147,
 		81,
 		57,
 		141,
@@ -7829,6 +7855,7 @@ var textsTr = i18n.NewTexts(""+
 	"Serbest"+
 	"Kopyalandı"+
 	"Geri Al"+
+	"HEVC bu bilgisayarda kullanılamıyor, bu yüzden Reel H.264 ile kaydediyor"+
 	"Sistem, Reel'in ekranı kaydetmesine izin vermedi."+
 	"Kaydedilecek ekran yok."+
 	"Reel kayıt yapamıyor çünkü bu sistemde bir video kodlayıcı bulamadı."+
@@ -7986,6 +8013,7 @@ var textsTr = i18n.NewTexts(""+
 		7,
 		11,
 		7,
+		75,
 		50,
 		23,
 		76,
@@ -8146,6 +8174,7 @@ var textsVi = i18n.NewTexts(""+
 	"Tự do"+
 	"Đã sao chép"+
 	"Hoàn tác"+
+	"HEVC không khả dụng trên máy tính này nên Reel ghi bằng H.264"+
 	"Hệ thống không cho phép Reel ghi màn hình."+
 	"Không có màn hình nào để ghi."+
 	"Reel không thể ghi vì không tìm thấy bộ mã hóa video nào trên hệ thống này."+
@@ -8303,6 +8332,7 @@ var textsVi = i18n.NewTexts(""+
 		7,
 		14,
 		10,
+		73,
 		50,
 		37,
 		94,
@@ -8463,6 +8493,7 @@ var textsZhHans = i18n.NewTexts(""+
 	"自由"+
 	"已复制"+
 	"撤销"+
+	"此电脑无法使用 HEVC，Reel 改用 H.264 录制"+
 	"系统不允许 Reel 录制屏幕。"+
 	"没有可录制的显示器。"+
 	"Reel 无法录制，因为在此系统上找不到视频编码器。"+
@@ -8620,6 +8651,7 @@ var textsZhHans = i18n.NewTexts(""+
 		6,
 		9,
 		6,
+		53,
 		36,
 		30,
 		68,
@@ -8780,6 +8812,7 @@ var textsZhHant = i18n.NewTexts(""+
 	"自由"+
 	"已複製"+
 	"還原"+
+	"此電腦無法使用 HEVC，Reel 改用 H.264 錄製"+
 	"系統不允許 Reel 錄製螢幕。"+
 	"沒有可錄製的顯示器。"+
 	"Reel 無法錄製，因為在此系統上找不到視訊編碼器。"+
@@ -8937,6 +8970,7 @@ var textsZhHant = i18n.NewTexts(""+
 		6,
 		9,
 		6,
+		53,
 		36,
 		30,
 		68,
@@ -9514,6 +9548,15 @@ func NoticeUndo(cx *core.Scope) string { return For(cx).NoticeUndo() }
 
 // NoticeUndo is the package's NoticeUndo in the language of msgs.
 func (msgs Messages) NoticeUndo() string { return msgs.text(textNoticeUndo) }
+
+// NoticeCodecFallback says "HEVC isn't available on this computer, so Reel records in H.264"
+// in the language the app shows under cx.
+//
+// A toast when a recording starts in H.264 because the codec chosen in the settings, HEVC, cannot be encoded on this computer, as when it was chosen on another one; the settings switch to H.264 too. Shown once.
+func NoticeCodecFallback(cx *core.Scope) string { return For(cx).NoticeCodecFallback() }
+
+// NoticeCodecFallback is the package's NoticeCodecFallback in the language of msgs.
+func (msgs Messages) NoticeCodecFallback() string { return msgs.text(textNoticeCodecFallback) }
 
 // ErrorRecord says "Reel couldn't record: {detail}"
 // in the language the app shows under cx.

@@ -90,7 +90,7 @@ func (o *Output) TempPath(ext string) (string, error) {
 	}
 }
 
-// Save moves src into the save directory under a new name, the user's title name or else one for the recording's time made (FileName), reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else DefaultDir; it is created when missing. done's token is the grant OpenDirectory refreshed, as for a stale bookmark, which the caller stores in place of s.SaveDirToken; "" when it did not change.
+// Save moves src into the save directory under a new name, the user's title name or else one for the recording's time made (FileName), deletes src's pointer sidecar (input.Path), which only the editor reads, reveals it in the file manager and calls done with its path. The directory is the one s.SaveDirToken reopens, else s.SaveDir, else DefaultDir; it is created when missing. done's token is the grant OpenDirectory refreshed, as for a stale bookmark, which the caller stores in place of s.SaveDirToken; "" when it did not change.
 func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s settings.Settings, done func(path, token string, err error)) {
 	o.saveDir(cx, s, func(dir, token string, err error) {
 		if err != nil {
@@ -100,6 +100,10 @@ func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s
 		file := FileName(name, made, filepath.Ext(src))
 		go func() {
 			path, err := moveNew(src, dir, file)
+			if err == nil {
+				// Saving a whole MP4 moves the recording itself, whose sidecar would otherwise stay in the cache. The file is saved, so a sidecar that cannot be deleted is left for the stale cleanup, as moveNew leaves src.
+				removeSidecar(src)
+			}
 			cx.Post(func() {
 				if err == nil {
 					desktop.RevealFile(cx, path, func(error) {})

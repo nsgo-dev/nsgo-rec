@@ -15,6 +15,7 @@ noticeCopied: "Copiato"
 noticeSaved: "Salvato in {folder}"
 noticeDiscarded: "Registrazione di {duration} scartata"
 noticeUndo: "Annulla"
+noticeCodecFallback: "HEVC non è disponibile su questo computer, quindi Reel registra in H.264"
 
 # ---- Errors ----
 

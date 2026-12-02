@@ -53,7 +53,7 @@ func (o *Output) TempPath(ext string) (string, error) {
 	return filepath.Join(dir, fmt.Sprintf("tmp-%d%s", n, ext)), nil
 }
 
-// Save moves src to Dir/saved/Recording N.ext, or name.ext when name is set, or into s.SaveDir when set, and reports RefreshedToken.
+// Save moves src to Dir/saved/Recording N.ext, or name.ext when name is set, or into s.SaveDir when set, deletes src's pointer sidecar, as output.Output.Save does, and reports RefreshedToken.
 func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s settings.Settings, done func(path, token string, err error)) {
 	o.named(name)
 	if o.Err != nil {
@@ -72,6 +72,9 @@ func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s
 	}
 	o.mu.Unlock()
 	path, err := o.move(src, dst)
+	if err == nil {
+		os.Remove(input.Path(src))
+	}
 	done(path, o.RefreshedToken, err)
 }
 
