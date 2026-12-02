@@ -116,5 +116,22 @@ export const ptBr: Dict = {
     copyright: '© 2026 Os autores do Reel',
     builtWith: 'Feito com NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Grave uma aba, uma janela ou a tela direto no Chrome, corte e salve em WebM, MP4 ou GIF.', soon: 'Em breve na Chrome Web Store', add: 'Adicionar ao Chrome', privacy: 'Política de privacidade' },
+  privacy: {
+    title: 'Política de privacidade',
+    description: 'Como o Reel, o Reel for Chrome e este site tratam seus dados: as gravações ficam no seu computador e nada é coletado.',
+    updated: 'Última atualização',
+    intro: 'O Reel grava sua tela no seu próprio computador. Nem o app para desktop nem o Reel for Chrome têm contas, análises ou servidores próprios, e nenhum deles coleta dados sobre você.',
+    sections: [
+      ['Gravações e configurações', 'As gravações, seus títulos e suas configurações ficam no seu computador. O app para desktop as guarda nas próprias pastas e salva na pasta que você escolher. O Reel for Chrome mantém uma gravação no armazenamento que o navegador dá à extensão até você salvá-la na pasta Downloads, e apaga o que restar lá depois de um dia.'],
+      ['O que o Reel for Chrome pode acessar', 'Ele grava uma aba só depois que você clica no botão ou pressiona o atalho, uma janela ou a tela só depois que você a escolhe no seletor do próprio Chrome, e o microfone só enquanto a chave dele estiver ligada. Ele não consegue ler nem alterar as páginas que você visita e usa a permissão de downloads só para salvar seus arquivos.'],
+      ['Nada sai do seu computador', 'Nenhum dos apps envia gravações, dados de uso, relatórios de falha ou identificadores para nós ou para qualquer outra pessoa. O Reel for Chrome não faz nenhuma requisição de rede. O app para desktop procura atualizações no GitHub, que vê isso como qualquer download.'],
+      ['Este site', 'reel.nsgo.dev é hospedado no GitHub Pages e consulta o GitHub para saber a versão mais recente. Não usa cookies nem análises; lembra o idioma que você escolhe no armazenamento do navegador.'],
+      ['Mudanças', 'Quando esta política mudar, a nova versão será publicada aqui com a data, e o histórico fica no repositório público.'],
+    ],
+    contact: 'Dúvidas sobre privacidade?',
+    issues: 'Abra uma issue no GitHub',
+    back: 'Voltar ao Reel',
+  },
   notFound: { title: 'Página não encontrada', body: 'Não há nada neste endereço.', back: 'Voltar ao Reel' },
 }

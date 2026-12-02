@@ -22,6 +22,16 @@ export function GitHubIcon(p: IconProps) {
   )
 }
 
+export function BrowserIcon(p: IconProps) {
+  return (
+    <svg {...base(p)} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M3 9h18M7 6.5h.01M10 6.5h.01" />
+      <circle cx="12" cy="14.5" r="2.5" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 export function LaptopIcon(p: IconProps) {
   return (
     <svg {...base(p)} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

@@ -21,7 +21,7 @@ export type Finalized = { id: string; outcome: "kept" | "discarded" | "cancelled
 
 // What the worker asks the offscreen document. Only status is answered (with an OffscreenStatus); start reports through ticks.
 export type OffscreenMessage =
-  | { to: "offscreen"; type: "start"; id: string; source: Source; streamId?: string; countdown: number; tabAudio: boolean; microphone: boolean }
+  | { to: "offscreen"; type: "start"; id: string; source: Source; streamId?: string; countdown: number; tabAudio: boolean; microphone: boolean; videoBitsPerSecond: number }
   | { to: "offscreen"; type: "stop" }
   | { to: "offscreen"; type: "discard" }
   | { to: "offscreen"; type: "status" };

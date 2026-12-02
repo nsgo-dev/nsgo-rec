@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as LangIndexRouteImport } from './routes/$lang/index'
+import { Route as PrivacyIndexRouteImport } from './routes/privacy/index'
+import { Route as LangPrivacyIndexRouteImport } from './routes/$lang/privacy/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +30,53 @@ const LangIndexRoute = LangIndexRouteImport.update({
   path: '/$lang/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyIndexRoute = PrivacyIndexRouteImport.update({
+  id: '/privacy/',
+  path: '/privacy/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LangPrivacyIndexRoute = LangPrivacyIndexRouteImport.update({
+  id: '/$lang/privacy/',
+  path: '/$lang/privacy/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/$lang/': typeof LangIndexRoute
+  '/privacy/': typeof PrivacyIndexRoute
+  '/$lang/privacy/': typeof LangPrivacyIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/$lang': typeof LangIndexRoute
+  '/privacy': typeof PrivacyIndexRoute
+  '/$lang/privacy': typeof LangPrivacyIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/$lang/': typeof LangIndexRoute
+  '/privacy/': typeof PrivacyIndexRoute
+  '/$lang/privacy/': typeof LangPrivacyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$' | '/$lang/'
+  fullPaths: '/' | '/$' | '/$lang/' | '/privacy/' | '/$lang/privacy/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$' | '/$lang'
-  id: '__root__' | '/' | '/$' | '/$lang/'
+  to: '/' | '/$' | '/$lang' | '/privacy' | '/$lang/privacy'
+  id: '__root__' | '/' | '/$' | '/$lang/' | '/privacy/' | '/$lang/privacy/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   LangIndexRoute: typeof LangIndexRoute
+  PrivacyIndexRoute: typeof PrivacyIndexRoute
+  LangPrivacyIndexRoute: typeof LangPrivacyIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +102,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy/': {
+      id: '/privacy/'
+      path: '/privacy'
+      fullPath: '/privacy/'
+      preLoaderRoute: typeof PrivacyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$lang/privacy/': {
+      id: '/$lang/privacy/'
+      path: '/$lang/privacy'
+      fullPath: '/$lang/privacy/'
+      preLoaderRoute: typeof LangPrivacyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +123,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   LangIndexRoute: LangIndexRoute,
+  PrivacyIndexRoute: PrivacyIndexRoute,
+  LangPrivacyIndexRoute: LangPrivacyIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -116,5 +116,22 @@ export const de: Dict = {
     copyright: '© 2026 Die Reel-Autoren',
     builtWith: 'Gebaut mit NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Nimm einen Tab, ein Fenster oder den Bildschirm direkt in Chrome auf, schneide die Aufnahme zu und speichere sie als WebM, MP4 oder GIF.', soon: 'Bald im Chrome Web Store', add: 'Zu Chrome hinzufügen', privacy: 'Datenschutzerklärung' },
+  privacy: {
+    title: 'Datenschutzerklärung',
+    description: 'Wie Reel, Reel for Chrome und diese Website mit deinen Daten umgehen: Aufnahmen bleiben auf deinem Computer, und nichts wird erhoben.',
+    updated: 'Zuletzt aktualisiert',
+    intro: 'Reel nimmt deinen Bildschirm auf deinem eigenen Computer auf. Weder die Desktop-App noch Reel for Chrome hat Konten, Analysen oder eigene Server, und keine von beiden erhebt Daten über dich.',
+    sections: [
+      ['Aufnahmen und Einstellungen', 'Aufnahmen, ihre Titel und deine Einstellungen bleiben auf deinem Computer. Die Desktop-App bewahrt sie in eigenen Ordnern auf und speichert in den Ordner, den du wählst. Reel for Chrome behält eine Aufnahme im Speicher, den der Browser der Erweiterung gibt, bis du sie in deinen Downloads-Ordner speicherst, und löscht, was dort übrig bleibt, nach einem Tag.'],
+      ['Worauf Reel for Chrome zugreifen kann', 'Es nimmt einen Tab erst auf, nachdem du seine Schaltfläche geklickt oder seinen Kurzbefehl gedrückt hast, ein Fenster oder den Bildschirm erst, nachdem du ihn in Chromes eigener Auswahl gewählt hast, und das Mikrofon nur, solange sein Schalter an ist. Es kann die Seiten, die du besuchst, weder lesen noch ändern, und nutzt die Download-Berechtigung nur, um deine Dateien zu speichern.'],
+      ['Nichts verlässt deinen Computer', 'Keine der beiden Apps lädt Aufnahmen hoch oder sendet Nutzungsdaten, Absturzberichte oder Kennungen an uns oder an andere. Reel for Chrome stellt überhaupt keine Netzwerkanfragen. Die Desktop-App sucht bei GitHub nach Updates, was GitHub wie jeden Download sieht.'],
+      ['Diese Website', 'reel.nsgo.dev wird auf GitHub Pages gehostet und fragt GitHub nach der neuesten Version. Sie setzt keine Cookies und hat keine Analysen; die gewählte Sprache merkt sie sich im Speicher deines Browsers.'],
+      ['Änderungen', 'Ändert sich diese Erklärung, wird die neue Fassung mit Datum hier veröffentlicht; ihr Verlauf steht im öffentlichen Repository.'],
+    ],
+    contact: 'Fragen zum Datenschutz?',
+    issues: 'Issue auf GitHub eröffnen',
+    back: 'Zurück zu Reel',
+  },
   notFound: { title: 'Seite nicht gefunden', body: 'Unter dieser Adresse gibt es nichts.', back: 'Zurück zu Reel' },
 }

@@ -22,9 +22,22 @@ export function saveLangChoice(lang: Lang) {
   }
 }
 
-// A link to a language's home page; English is the root, every other language is /$lang/.
-export function LangLink({ lang, className, onClick, children, ...rest }: { lang: Lang; className?: string; onClick?: () => void; children: ReactNode; 'aria-current'?: 'page'; 'aria-label'?: string }) {
+// The site's pages that exist in every language: the home page and the privacy policy.
+export type SitePage = 'home' | 'privacy'
+
+// A link to a language's home page, or its privacy policy; English is the root (/, /privacy/), every other language is /$lang/ (/$lang/privacy/).
+export function LangLink({ lang, page = 'home', className, onClick, children, ...rest }: { lang: Lang; page?: SitePage; className?: string; onClick?: () => void; children: ReactNode; 'aria-current'?: 'page'; 'aria-label'?: string }) {
   const props = { className, onClick, hrefLang: LANG_INFO[lang].htmlLang, lang: LANG_INFO[lang].htmlLang, ...rest }
+  if (page === 'privacy')
+    return lang === 'en' ? (
+      <Link to="/privacy/" {...props}>
+        {children}
+      </Link>
+    ) : (
+      <Link to="/$lang/privacy/" params={{ lang }} {...props}>
+        {children}
+      </Link>
+    )
   return lang === 'en' ? (
     <Link to="/" {...props}>
       {children}
@@ -37,7 +50,8 @@ export function LangLink({ lang, className, onClick, children, ...rest }: { lang
 }
 
 // Disclosure button with a list of links, one per language. On phones the list is placed against the nearest positioned ancestor (the sticky header, or the footer row) rather than the button, so it stays on screen. Escape closes it and returns focus to the button; arrow keys, Home and End move between the links; clicking outside or tabbing away closes it.
-export function LangMenu({ t, lang, up = false }: { t: Dict; lang: Lang; up?: boolean }) {
+// page is the page the menu's links lead to in each language: the one being read.
+export function LangMenu({ t, lang, up = false, page = 'home' }: { t: Dict; lang: Lang; up?: boolean; page?: SitePage }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -105,6 +119,7 @@ export function LangMenu({ t, lang, up = false }: { t: Dict; lang: Lang; up?: bo
           <li key={l.code}>
             <LangLink
               lang={l.code}
+              page={page}
               aria-current={l.code === lang ? 'page' : undefined}
               onClick={() => {
                 saveLangChoice(l.code)

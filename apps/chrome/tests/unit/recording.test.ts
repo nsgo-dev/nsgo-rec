@@ -1,21 +1,21 @@
 // The recording's pure parts: settings, times, the state mirror and badge, which recordings are recovered or cleaned up, the free-space check and the recording type.
 import { expect, test } from "bun:test";
 import { enoughSpace, MIN_FREE_BYTES } from "../../src/background/space";
-import { MIME_TYPES, pickMimeType } from "../../src/offscreen/recorder";
+import { MIME_TYPES, pickMimeType, recorderOptions } from "../../src/offscreen/recorder";
 import { interruptedMs, list, newId, recoverable, STALE_MS, toClean, type Entry, type Meta } from "../../src/shared/recordings";
-import { defaults, normalize } from "../../src/shared/settings";
+import { defaults, normalize, VIDEO_BITS } from "../../src/shared/settings";
 import { activeId, badgeText, isActive, parseState, UNDO_MS, type RecState } from "../../src/shared/state";
 import { badgeClock, clock } from "../../src/shared/time";
 
 test("settings default to desktop Reel's countdown and GIF options, a tab with its sound, and WebM", () => {
-  expect(defaults()).toEqual({ countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false, format: "webm", gifFPS: 15, gifScale: 50 });
+  expect(defaults()).toEqual({ countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false, format: "webm", gifFPS: 15, gifScale: 50, bitrate: "standard", language: "" });
   expect(normalize(undefined)).toEqual(defaults());
   expect(normalize("nonsense")).toEqual(defaults());
   expect(normalize([1, 2])).toEqual(defaults());
 });
 
 test("settings keep the choices offered and replace the rest", () => {
-  const all = { countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true, format: "gif", gifFPS: 24, gifScale: 25 };
+  const all = { countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true, format: "gif", gifFPS: 24, gifScale: 25, bitrate: "high", language: "pt-BR" };
   expect(normalize(all)).toEqual(all as never);
   expect(normalize({ countdown: 0 }).countdown).toBe(0);
   // Only desktop Reel's countdowns, 0, 3 and 5.
@@ -27,6 +27,15 @@ test("settings keep the choices offered and replace the rest", () => {
   // Only desktop Reel's GIF choices, and the extension's three formats.
   expect(normalize({ format: "mov", gifFPS: 30, gifScale: 60 })).toMatchObject({ format: "webm", gifFPS: 15, gifScale: 50 });
   expect(normalize({ format: "mp4", gifFPS: "10" })).toMatchObject({ format: "mp4", gifFPS: 15 });
+  // Only the two bitrate tiers, and the 16 languages by their tags or "" for Chrome's, as desktop Reel's language.
+  expect(normalize({ bitrate: "ultra", language: "pt-br" })).toMatchObject({ bitrate: "standard", language: "" });
+  expect(normalize({ bitrate: "high", language: "zh-Hant" })).toMatchObject({ bitrate: "high", language: "zh-Hant" });
+});
+
+test("the bitrate tiers ask MediaRecorder for Chrome's default and a higher video bitrate", () => {
+  expect(VIDEO_BITS).toEqual({ standard: 2_500_000, high: 8_000_000 });
+  expect(recorderOptions("video/webm;codecs=vp9,opus", VIDEO_BITS.high)).toEqual({ mimeType: "video/webm;codecs=vp9,opus", videoBitsPerSecond: 8_000_000 });
+  expect(recorderOptions("", VIDEO_BITS.standard)).toEqual({ videoBitsPerSecond: 2_500_000 });
 });
 
 test("settings keep keys this version does not know, such as desktop Reel's or a newer extension's", () => {

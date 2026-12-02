@@ -51,3 +51,12 @@ sizeKB
 sizeBytes
 sizeApprox
 panelDaysAgo
+settingsTitle
+settingsGeneral
+settingsLanguage
+settingsShortcut
+settingsStartStop
+settingsSaving
+settingsFormat
+settingsAbout
+panelSettings

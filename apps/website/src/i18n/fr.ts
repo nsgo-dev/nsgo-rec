@@ -116,5 +116,22 @@ export const fr: Dict = {
     copyright: '© 2026 Les auteurs de Reel',
     builtWith: 'Conçu avec NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Enregistrez un onglet, une fenêtre ou l’écran directement dans Chrome, coupez-le et sauvegardez-le en WebM, MP4 ou GIF.', soon: 'Bientôt sur le Chrome Web Store', add: 'Ajouter à Chrome', privacy: 'Politique de confidentialité' },
+  privacy: {
+    title: 'Politique de confidentialité',
+    description: 'Comment Reel, Reel for Chrome et ce site traitent vos données : les enregistrements restent sur votre ordinateur et rien n’est collecté.',
+    updated: 'Dernière mise à jour',
+    intro: 'Reel enregistre votre écran sur votre propre ordinateur. Ni l’application de bureau ni Reel for Chrome n’ont de compte, de statistiques ou de serveur à eux, et aucun ne collecte de données vous concernant.',
+    sections: [
+      ['Enregistrements et réglages', 'Les enregistrements, leurs titres et vos réglages restent sur votre ordinateur. L’application de bureau les garde dans ses propres dossiers et sauvegarde dans le dossier de votre choix. Reel for Chrome garde un enregistrement dans l’espace de stockage que le navigateur réserve à l’extension jusqu’à ce que vous le sauvegardiez dans Téléchargements, et supprime ce qui y reste au bout d’un jour.'],
+      ['Ce à quoi Reel for Chrome a accès', 'Il n’enregistre un onglet qu’après un clic sur son bouton ou son raccourci, une fenêtre ou l’écran qu’après votre choix dans le sélecteur de Chrome, et le micro que tant que son interrupteur est activé. Il ne peut ni lire ni modifier les pages que vous visitez, et n’utilise l’autorisation des téléchargements que pour sauvegarder vos fichiers.'],
+      ['Rien ne quitte votre ordinateur', 'Aucune des deux applications n’envoie d’enregistrements, de données d’utilisation, de rapports de plantage ou d’identifiants, ni à nous ni à personne. Reel for Chrome ne fait aucune requête réseau. L’application de bureau vérifie les mises à jour sur GitHub, qui les voit comme n’importe quel téléchargement.'],
+      ['Ce site', 'reel.nsgo.dev est hébergé sur GitHub Pages et demande à GitHub la dernière version. Il n’utilise ni cookies ni statistiques ; il retient la langue choisie dans le stockage de votre navigateur.'],
+      ['Modifications', 'Quand cette politique change, la nouvelle version est publiée ici avec sa date, et son historique se trouve dans le dépôt public.'],
+    ],
+    contact: 'Une question sur la confidentialité ?',
+    issues: 'Ouvrez une issue sur GitHub',
+    back: 'Retour à Reel',
+  },
   notFound: { title: 'Page introuvable', body: "Il n'y a rien à cette adresse.", back: 'Retour à Reel' },
 }

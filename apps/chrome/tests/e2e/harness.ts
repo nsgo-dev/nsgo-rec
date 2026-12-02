@@ -57,6 +57,8 @@ export async function launch(ext: string, profile: string, o: { fakeUi?: boolean
     const page = await ctx.newPage();
     await page.goto(`chrome-extension://${id}/src/popup/index.html`);
     await page.locator("main h1").waitFor();
+    // The tests read the pages' English words. Chrome's own language follows the system's on macOS and Windows whatever --lang says, so the extension is set to English.
+    await page.evaluate(() => chrome.storage.local.set({ "settings.v1": { language: "en" } }));
     const browser = await ctx.browser()!.newBrowserCDPSession();
     return { ctx, id, ext: page, browser, close: () => ctx.close() };
   } catch (e) {

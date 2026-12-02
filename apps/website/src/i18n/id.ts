@@ -116,5 +116,22 @@ export const id: Dict = {
     copyright: '© 2026 Para pengembang Reel',
     builtWith: 'Dibuat dengan NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Rekam tab, jendela, atau layar langsung di Chrome, lalu pangkas dan simpan sebagai WebM, MP4, atau GIF.', soon: 'Segera hadir di Chrome Web Store', add: 'Tambahkan ke Chrome', privacy: 'Kebijakan privasi' },
+  privacy: {
+    title: 'Kebijakan privasi',
+    description: 'Cara Reel, Reel for Chrome, dan situs web ini menangani data Anda: rekaman tetap di komputer Anda, dan tidak ada yang dikumpulkan.',
+    updated: 'Terakhir diperbarui',
+    intro: 'Reel merekam layar di komputer Anda sendiri. Baik aplikasi desktop maupun Reel for Chrome tidak memiliki akun, analitik, atau server sendiri, dan keduanya tidak mengumpulkan data apa pun tentang Anda.',
+    sections: [
+      ['Rekaman dan setelan', 'Rekaman, judulnya, dan setelan Anda tetap di komputer Anda. Aplikasi desktop menyimpannya di foldernya sendiri dan menyimpan ke folder yang Anda pilih. Reel for Chrome menyimpan rekaman di penyimpanan yang diberikan browser untuk ekstensi sampai Anda menyimpannya ke folder Unduhan, dan menghapus yang tersisa di sana setelah satu hari.'],
+      ['Apa yang dapat diakses Reel for Chrome', 'Ekstensi ini merekam tab hanya setelah Anda mengklik tombolnya atau menekan pintasannya, jendela atau layar hanya setelah Anda memilihnya di pemilih milik Chrome, dan mikrofon hanya saat sakelarnya menyala. Ekstensi ini tidak dapat membaca atau mengubah halaman yang Anda kunjungi, dan memakai izin unduhan hanya untuk menyimpan file Anda.'],
+      ['Tidak ada yang keluar dari komputer Anda', 'Kedua aplikasi tidak mengunggah rekaman atau mengirim data penggunaan, laporan error, atau pengenal kepada kami atau siapa pun. Reel for Chrome sama sekali tidak membuat permintaan jaringan. Aplikasi desktop memeriksa pembaruan di GitHub, yang melihatnya seperti unduhan biasa.'],
+      ['Situs web ini', 'reel.nsgo.dev di-hosting di GitHub Pages dan menanyakan rilis terbaru ke GitHub. Situs ini tidak memakai cookie maupun analitik; bahasa yang Anda pilih diingat di penyimpanan browser Anda.'],
+      ['Perubahan', 'Saat kebijakan ini berubah, versi barunya diterbitkan di sini beserta tanggalnya, dan riwayatnya ada di repositori publik.'],
+    ],
+    contact: 'Ada pertanyaan tentang privasi?',
+    issues: 'Buka issue di GitHub',
+    back: 'Kembali ke Reel',
+  },
   notFound: { title: 'Halaman tidak ditemukan', body: 'Tidak ada apa pun di alamat ini.', back: 'Kembali ke Reel' },
 }

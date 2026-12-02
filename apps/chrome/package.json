@@ -10,6 +10,7 @@
     "test": "bun tools/i18n.ts && bun test tests/unit",
     "build": "bun tools/i18n.ts && vite build",
     "zip": "bun tools/zip.ts",
+    "store": "bun tools/store.ts",
     "e2e": "bun test --timeout 120000 tests/e2e",
     "build:spike": "bun spike/build.ts",
     "spike": "bun spike/build.ts && bun test --timeout 180000 tests/spike"

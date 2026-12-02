@@ -63,6 +63,18 @@ The tests that record the real screen need a display and the Screen Recording pe
 go test -tags integration ./recorder/ ./media/
 ```
 
+## Reel for Chrome
+
+`apps/chrome` is Reel for Chrome, a Chrome extension (Chrome 116 or later) that records the current tab, a window or the screen, with the tab's or system's sound and the microphone, trims the recording and saves it as WebM, MP4 or GIF, in the same 16 languages; its settings page sets the countdown, the sound, the quality, the format and GIF options and the language. Its page on the Chrome Web Store is coming; until then, build it with [Bun](https://bun.sh) and load `dist/extension` at `chrome://extensions` with Developer mode on:
+
+```sh
+cd apps/chrome
+bun install
+bun run build   # dist/extension
+```
+
+What it keeps and what it sends (nothing) is in the [privacy policy](https://reel.nsgo.dev/privacy/).
+
 ## Website
 
 The site at [reel.nsgo.dev](https://reel.nsgo.dev) lives in `apps/website` (TanStack Start, prerendered to static HTML and published to GitHub Pages from `main`). It needs [Bun](https://bun.sh):

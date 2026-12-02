@@ -6,7 +6,9 @@ export const PERMISSIONS = ["offscreen", "tabCapture", "activeTab", "storage", "
 
 export default defineManifest({
   manifest_version: 3,
-  name: "__MSG_appName__",
+  // "Reel - Screen Recorder": the name in the Chrome Web Store and Chrome's extension list, where "Reel" alone says nothing about what it does; the toolbar's tooltip and the pages keep "Reel".
+  name: "__MSG_extName__",
+  short_name: "__MSG_appName__",
   description: "__MSG_extDescription__",
   version: pkg.version,
   default_locale: "en",
@@ -22,6 +24,7 @@ export default defineManifest({
     default_popup: "src/popup/index.html",
     default_icon: { 16: "icons/icon-16.png", 32: "icons/icon-32.png" },
   },
+  options_ui: { page: "src/options/index.html", open_in_tab: true },
   background: { service_worker: "src/background/index.ts", type: "module" },
   // Alt+Shift+R would clash with desktop Reel's global shortcut and Chrome's reading mode on Windows and Linux; Alt+Shift+E is free on all three (ARCHITECTURE.md, Chrome extension, 6).
   commands: {

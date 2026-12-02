@@ -1,8 +1,8 @@
 import { useState, type KeyboardEvent } from 'react'
-import { RELEASES_URL, REPO_URL, type Dict } from '../i18n'
+import { CHROME_STORE_URL, RELEASES_URL, REPO_URL, privacyPath, type Dict, type Lang } from '../i18n'
 import { PLATFORMS, useVisitorPlatform, type Platform } from '../platform'
 import { useLatestRelease } from '../release'
-import { DownloadIcon, GitHubIcon } from './icons'
+import { BrowserIcon, DownloadIcon, GitHubIcon } from './icons'
 import { SectionHead } from './SectionHead'
 import { clock, useTicker } from './useTicker'
 
@@ -110,7 +110,34 @@ function PlatformPanel({ t, plat }: { t: Dict; plat: Platform }) {
   )
 }
 
-export function Download({ t }: { t: Dict }) {
+// Reel for Chrome: "coming soon" until its Chrome Web Store listing is live, then a button to it; its privacy policy either way, which the listing links to.
+function ChromeCard({ t, lang }: { t: Dict; lang: Lang }) {
+  const c = t.chrome
+  return (
+    <div data-testid="chrome-card" className="reveal r3 box-border flex w-full max-w-[640px] flex-wrap items-center gap-x-5 gap-y-4 rounded-[24px] border border-white/95 bg-white/75 px-6 py-5 text-left backdrop-blur-xl" style={{ boxShadow: '0 18px 50px var(--color-glow-soft)' }}>
+      <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-soft text-accent">
+        <BrowserIcon size={24} />
+      </span>
+      <div className="flex min-w-[min(220px,100%)] flex-1 flex-col gap-1">
+        <h3 className="m-0 text-lg font-extrabold">{c.title}</h3>
+        <p className="m-0 text-sm leading-[1.6] text-muted">{c.body}</p>
+        <a href={privacyPath(lang)} className="nl self-start text-[13px] font-semibold text-accent no-underline">
+          {c.privacy}
+        </a>
+      </div>
+      {CHROME_STORE_URL ? (
+        <a href={CHROME_STORE_URL} className={smallClass}>
+          <DownloadIcon size={14} />
+          {c.add}
+        </a>
+      ) : (
+        <span className="rounded-[14px] bg-soft px-3 py-1.5 text-[13px] font-bold text-accent">{c.soon}</span>
+      )}
+    </div>
+  )
+}
+
+export function Download({ t, lang }: { t: Dict; lang: Lang }) {
   // The visitor's own platform is open until they choose another.
   const visitor = useVisitorPlatform()
   const [chosen, setPlat] = useState<Platform | null>(null)
@@ -168,6 +195,7 @@ export function Download({ t }: { t: Dict }) {
             <PlatformPanel t={t} plat={plat} />
           </div>
         </div>
+        <ChromeCard t={t} lang={lang} />
       </div>
     </section>
   )

@@ -116,5 +116,22 @@ export const pl: Dict = {
     copyright: '© 2026 Autorzy Reel',
     builtWith: 'Zbudowane w NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Nagraj kartę, okno lub ekran prosto w Chrome, przytnij nagranie i zapisz jako WebM, MP4 albo GIF.', soon: 'Wkrótce w Chrome Web Store', add: 'Dodaj do Chrome', privacy: 'Polityka prywatności' },
+  privacy: {
+    title: 'Polityka prywatności',
+    description: 'Jak Reel, Reel for Chrome i ta strona traktują Twoje dane: nagrania zostają na komputerze i nic nie jest zbierane.',
+    updated: 'Ostatnia aktualizacja',
+    intro: 'Reel nagrywa ekran na Twoim własnym komputerze. Ani aplikacja na komputer, ani Reel for Chrome nie mają kont, analityki ani własnych serwerów i żadna z nich nie zbiera danych o Tobie.',
+    sections: [
+      ['Nagrania i ustawienia', 'Nagrania, ich tytuły i Twoje ustawienia zostają na komputerze. Aplikacja na komputer trzyma je we własnych folderach i zapisuje w wybranym przez Ciebie folderze. Reel for Chrome trzyma nagranie w pamięci, którą przeglądarka daje rozszerzeniu, dopóki nie zapiszesz go w folderze Pobrane, a to, co tam zostanie, usuwa po dobie.'],
+      ['Do czego ma dostęp Reel for Chrome', 'Nagrywa kartę dopiero po kliknięciu jego przycisku lub naciśnięciu skrótu, okno lub ekran dopiero po wybraniu go w selektorze Chrome, a mikrofon tylko wtedy, gdy jego przełącznik jest włączony. Nie może czytać ani zmieniać odwiedzanych stron, a uprawnienia do pobierania używa tylko do zapisywania Twoich plików.'],
+      ['Nic nie opuszcza Twojego komputera', 'Żadna z aplikacji nie wysyła nagrań, danych o użyciu, raportów o awariach ani identyfikatorów ani nam, ani nikomu innemu. Reel for Chrome nie wykonuje żadnych zapytań sieciowych. Aplikacja na komputer sprawdza aktualizacje w GitHubie, który widzi to jak każde pobieranie.'],
+      ['Ta strona', 'reel.nsgo.dev jest hostowana w GitHub Pages i pyta GitHub o najnowszą wersję. Nie używa plików cookie ani analityki; wybrany język zapamiętuje w pamięci przeglądarki.'],
+      ['Zmiany', 'Gdy ta polityka się zmieni, nowa wersja zostanie opublikowana tutaj z datą, a jej historia jest w publicznym repozytorium.'],
+    ],
+    contact: 'Pytania o prywatność?',
+    issues: 'Zgłoś issue w GitHubie',
+    back: 'Wróć do Reel',
+  },
   notFound: { title: 'Nie znaleziono strony', body: 'Pod tym adresem nic nie ma.', back: 'Wróć do Reel' },
 }

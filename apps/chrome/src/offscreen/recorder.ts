@@ -17,9 +17,15 @@ export type Recording = {
   stop(): Promise<{ stats: Stats; error?: unknown }>;
 };
 
+// The recorder's options: the type pickMimeType chose ("" lets MediaRecorder choose) and the video bitrate of the settings' tier.
+export function recorderOptions(mimeType: string, videoBitsPerSecond: number): MediaRecorderOptions {
+  return { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond };
+}
+
 // Starts recording stream into sink; onChunk follows each chunk written, for the progress the worker shows.
-export function record(stream: MediaStream, mimeType: string, sink: Sink, onChunk: (stats: Stats) => void): Recording {
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+export function record(stream: MediaStream, o: { mimeType: string; videoBitsPerSecond: number }, sink: Sink, onChunk: (stats: Stats) => void): Recording {
+  const mimeType = o.mimeType;
+  const recorder = new MediaRecorder(stream, recorderOptions(mimeType, o.videoBitsPerSecond));
   const started = performance.now();
   const stats: Stats = { chunks: 0, bytes: 0, elapsedMs: 0 };
   let pending = Promise.resolve();

@@ -23,7 +23,8 @@ async function recordingsNow(state: RecState): Promise<{ interrupted: Entry[]; r
 
 const state0 = await readState();
 await cleanup(Date.now(), activeId(state0));
-const [{ lang, t }, commands, settings0, mic0, recordings0] = await Promise.all([loadTranslator(), chrome.commands.getAll(), loadSettings(), micPermission(), recordingsNow(state0)]);
+const settings0 = await loadSettings();
+const [{ lang, t }, commands, mic0, recordings0] = await Promise.all([loadTranslator(settings0.language), chrome.commands.getAll(), micPermission(), recordingsNow(state0)]);
 document.documentElement.lang = lang;
 document.title = t("appName");
 
@@ -94,6 +95,7 @@ function App() {
       await refreshRecordings();
     },
     openShortcuts: () => void chrome.tabs.create({ url: SHORTCUTS_URL }),
+    openSettings: () => void chrome.runtime.openOptionsPage().then(() => window.close()),
     open: (id) => void openEditor(id).then(() => window.close()),
   };
 

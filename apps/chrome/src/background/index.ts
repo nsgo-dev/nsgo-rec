@@ -2,7 +2,7 @@
 import { REC } from "../shared/colors";
 import type { BackgroundMessage, Finalized, OffscreenMessage, OffscreenStatus } from "../shared/messages";
 import { cleanup, newId, openEditor, remove, updateMeta } from "../shared/recordings";
-import { loadSettings, type Source } from "../shared/settings";
+import { loadSettings, VIDEO_BITS, type Source } from "../shared/settings";
 import { activeId, badgeText, isActive, readState, UNDO_MS, writeState, type RecState } from "../shared/state";
 import { TOGGLE_RECORDING } from "../shared/shortcut";
 import { hasSpace } from "./space";
@@ -79,7 +79,7 @@ async function start(source: Source, tabId: number | undefined): Promise<void> {
     // The document must exist before the stream ID is asked for: the ID is single use and expires within seconds.
     await ensureOffscreen();
     const streamId = source === "tab" ? await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }) : undefined;
-    toOffscreen({ to: "offscreen", type: "start", id, source, streamId, countdown: settings.countdown, tabAudio: settings.tabAudio, microphone: settings.microphone });
+    toOffscreen({ to: "offscreen", type: "start", id, source, streamId, countdown: settings.countdown, tabAudio: settings.tabAudio, microphone: settings.microphone, videoBitsPerSecond: VIDEO_BITS[settings.bitrate] });
   } catch (e) {
     await commit({ phase: "idle", error: { kind: "record", detail: describe(e) } });
     await closeOffscreen();
