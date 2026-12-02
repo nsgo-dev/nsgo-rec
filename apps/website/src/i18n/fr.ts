@@ -43,14 +43,14 @@ export const fr: Dict = {
   },
   chips: {
     aria: "Cas d'usage",
-    tags: ['Démos produit', 'Rapports de bug', 'Tutoriels', 'GIF pour README', 'Revues de design', 'PrÃ©sentations de code', 'Notes de version', 'Réponses au support'],
+    tags: ['Démos produit', 'Rapports de bug', 'Tutoriels', 'GIF pour README', 'Revues de design', 'Présentations de code', 'Notes de version', 'Réponses au support'],
   },
   features: {
     eyebrow: 'Fonctionnalités',
     title: "L'enregistrement, aussi simple qu'il devrait l'être",
     shortcut: { title: 'Un seul raccourci', body: "⌥⇧R depuis n'importe où ; modifiable dans les réglages", start: "Lancer l'enregistrement" },
     clean: { title: 'Les commandes ne sont visibles que par vous', body: 'La barre, le cadre et les panneaux de Reel restent hors de la vidéo', yours: 'Ce que vous voyez', theirs: "Ce qu'ils reçoivent" },
-    trim: { title: 'Coupez, puis MP4 ou GIF', body: 'Faites glisser les poignées, choisissez un format et sauvegardez dans ~/Movies/Reel', alt: "Panneau de traitement de Reel avec l'aperçu, la barre de dÃ©coupage, MP4 et GIF, et le bouton Sauvegarder" },
+    trim: { title: 'Coupez, puis MP4 ou GIF', body: 'Faites glisser les poignées, choisissez un format et sauvegardez dans ~/Movies/Reel', alt: "Panneau de traitement de Reel avec l'aperçu, la barre de découpage, MP4 et GIF, et le bouton Sauvegarder" },
     panel: { title: 'Un panneau rapide dans la barre des menus', body: 'Écran, fenêtre ou zone, et vos trois derniers enregistrements', alt: "Panneau rapide de Reel avec Lancer l'enregistrement, les modes Écran, Fenêtre et Zone, et les enregistrements récents" },
     added: { label: 'Nouveau', zoom: 'Zoom automatique sur les clics et repères de zoom', issue: 'Issue #3', windows: 'Windows', linux: 'Linux' },
   },
