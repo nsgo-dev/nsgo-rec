@@ -1,7 +1,7 @@
 // Spike question 5 (#41): which encoders this platform's Chrome offers, whether Mediabunny reads a MediaRecorder WebM (no duration, no cues) and trims it to MP4 and WebM, and what a 15-second GIF costs with gifenc.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { clickAction, launch, save, serveContent, sleep, type Launched } from "./harness";
+import { clickAction, launch, save, serveContent, waitFor, type Launched } from "./harness";
 
 let l: Launched;
 let content: ReturnType<typeof serveContent>;
@@ -27,7 +27,11 @@ test("MediaRecorder WebM: read, trimmed to MP4 and to WebM", async () => {
   const page = await l.ctx.newPage();
   await page.goto(content.url);
   await clickAction(l, page);
-  await sleep(4500);
+  // Four 1-second chunks, however slow the machine.
+  await waitFor(async () => {
+    const t = (await l.probe.evaluate(() => window.spike.session())).tick as { name: string; chunks: number } | undefined;
+    return t && t.name === "tab-action" && t.chunks >= 4 ? t : undefined;
+  }, 30_000);
   await l.probe.evaluate(() => window.spike.send({ type: "offscreen-request", request: { type: "stop" } }));
   await page.close();
   const source = await l.probe.evaluate(() => window.spike.inspect("recordings/tab-action.webm"));

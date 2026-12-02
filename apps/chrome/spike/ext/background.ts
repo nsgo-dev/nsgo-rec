@@ -89,7 +89,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       // From the popup's Start: opening the popup invoked the extension on the active tab, as a click on the action does.
       case "capture-tab": {
         const { writer = "writable" } = (await chrome.storage.local.get("writer")) as { writer?: "writable" | "sync" };
-        return captureTab(msg.tabId, msg.trigger ?? "message", writer);
+        const result = await captureTab(msg.tabId, msg.trigger ?? "message", writer);
+        await record(`tab-${msg.trigger ?? "message"}`, result);
+        return result;
       }
       case "close-offscreen":
         await chrome.offscreen.closeDocument().catch(() => undefined);

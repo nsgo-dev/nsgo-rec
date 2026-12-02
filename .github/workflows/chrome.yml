@@ -57,13 +57,14 @@ jobs:
         run: bun test --timeout 240000 tests/spike
       # The pickers and the shortcut need a real window: Xvfb with a window manager on Linux, the runner's desktop elsewhere.
       - name: Headed probes
+        if: success() || failure()
         env:
           SPIKE_HEADED: '1'
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a -s "-screen 0 1280x720x24" sh -c "openbox & sleep 1; bun test --timeout 120000 tests/spike/headed.test.ts"
+            xvfb-run -a -s "-screen 0 1280x720x24" sh -c "openbox & sleep 1; bun test --timeout 120000 tests/spike/headed.test.ts tests/spike/popup.test.ts"
           else
-            bun test --timeout 120000 tests/spike/headed.test.ts
+            bun test --timeout 120000 tests/spike/headed.test.ts tests/spike/popup.test.ts
           fi
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
