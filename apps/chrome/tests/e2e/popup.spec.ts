@@ -85,6 +85,7 @@ test("the popup shows Reel and the bound recording shortcut", async () => {
     expect(shortcut === "Alt+Shift+E" || shortcut === "⌥⇧E").toBe(true);
     expect(await page.getByTestId("shortcut").textContent()).toBe(`Shortcut ${shortcut}`);
     expect(await page.getByRole("button", { name: "Change" }).isVisible()).toBe(true);
+    expect(await page.getByRole("button", { name: "Change" }).getAttribute("aria-describedby")).toBe("shortcut");
     // The popup is 360 pixels wide, as Chrome shows it.
     expect((await page.locator("main").boundingBox())?.width).toBe(360);
     if (process.env.E2E_SCREENSHOTS) await page.locator("main").screenshot({ path: join(process.env.E2E_SCREENSHOTS, "popup.png") });
