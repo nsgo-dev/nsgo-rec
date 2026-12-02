@@ -323,11 +323,15 @@ func TestSaveFolder(t *testing.T) {
 
 // TestQuickPanelShot renders the panel as the design shows it: Region chosen and three recent recordings. It runs on a target too, for review against the design.
 func TestQuickPanelShot(t *testing.T) {
+	captureShots(t)
 	dir := t.TempDir()
 	paths := writeFiles(t, dir, "Q3 review.mp4", "Bug repro steps.mp4", "New feature demo.mp4")
 	s := settings.Defaults()
 	s.Recent = paths
-	h, p := startPanelShot(t, s)
+	// A home of the test's own, holding the Movies folder the target is told to use, so the footer reads ~/Movies/Reel as on a Mac, rather than the target's temporary folder spelled out, and the user's own folders stay out of it.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	h, p := startPanelShot(t, s, nsgotest.UserDirs(map[core.StandardDir]string{core.VideosDir: filepath.Join(home, "Movies")}))
 	// nsgotest cannot click the tray on a desktop target, so the test opens the panel itself (https://github.com/nsgo-dev/nsgo/issues/2880).
 	h.do(func() { p.Toggle(core.Bounds{}) })
 	panel := h.app.Surface("id:panel")
@@ -336,10 +340,10 @@ func TestQuickPanelShot(t *testing.T) {
 }
 
 // startPanelShot is startPanel without the fake displays on a target, where the real ones place the panel.
-func startPanelShot(t *testing.T, s settings.Settings) (*harness, *QuickPanel) {
+func startPanelShot(t *testing.T, s settings.Settings, opts ...nsgotest.Option) (*harness, *QuickPanel) {
 	t.Helper()
 	if nsgotest.Target() == "" {
-		return startPanel(t, s)
+		return startPanel(t, s, opts...)
 	}
 	data, err := settings.Encode(s)
 	if err != nil {
@@ -350,6 +354,6 @@ func startPanelShot(t *testing.T, s settings.Settings) (*harness, *QuickPanel) {
 	h.app = nsgotest.StartApp(t, func(app *core.Scope) {
 		h.c = NewController(app, Deps{Recorder: h.rec, Media: h.med, Output: h.out})
 		p = NewQuickPanel(app, h.c)
-	}, nsgotest.Storage(map[string]string{settings.Key: string(data)}))
+	}, append([]nsgotest.Option{nsgotest.Storage(map[string]string{settings.Key: string(data)})}, opts...)...)
 	return h, p
 }
