@@ -86,6 +86,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case "offscreen-request":
         await ensureOffscreen();
         return toOffscreen(msg.request);
+      // From the popup's Start: opening the popup invoked the extension on the active tab, as a click on the action does.
+      case "capture-tab": {
+        const { writer = "writable" } = (await chrome.storage.local.get("writer")) as { writer?: "writable" | "sync" };
+        return captureTab(msg.tabId, msg.trigger ?? "message", writer);
+      }
       case "close-offscreen":
         await chrome.offscreen.closeDocument().catch(() => undefined);
         return { ok: true };

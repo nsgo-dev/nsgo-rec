@@ -1,7 +1,7 @@
 // Spike questions 1 and 4 (#41): tab capture started from the toolbar action and from the shortcut, through the service worker into the offscreen document, with the tab's audio played back, and 1-second chunks appended to OPFS.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { clickAction, launch, probeResult, save, serveContent, sleep, type Launched } from "./harness";
+import { clickAction, launch, probeResult, save, serveContent, sleep, variant, type Launched } from "./harness";
 
 let l: Launched;
 let content: ReturnType<typeof serveContent>;
@@ -45,6 +45,36 @@ test("toolbar action: tabCapture stream ID in the worker, capture with tab audio
   expect(file.duration).toBeGreaterThan(2.5);
   expect(file.tracks.map((t) => t.type).sort()).toEqual(["audio", "video"]);
   expect(contexts).toBe(0);
+});
+
+test("popup: the action opens a popup whose Start captures the active tab", async () => {
+  const ext = await variant("popup", (m) => {
+    m.action = { default_title: "Reel spike", default_popup: "probe.html" };
+  });
+  const p = await launch({ ext });
+  try {
+    const page = await p.ctx.newPage();
+    await page.goto(content.url);
+    await page.bringToFront();
+    await clickAction(p, page);
+    // Playwright does not attach to action popups; the probe page reaches the popup's window through chrome.extension.getViews and runs its Start there.
+    const started = await p.probe.evaluate(async () => {
+      let popup: Window | undefined;
+      for (let i = 0; i < 50 && !popup?.spike; i++) {
+        popup = chrome.extension.getViews({ type: "popup" })[0];
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      if (!popup?.spike) return { ok: false, error: "no popup" };
+      const [tab] = await popup.chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      return popup.spike.send({ type: "capture-tab", tabId: tab!.id, trigger: "popup" });
+    });
+    if (started.ok) await p.probe.evaluate(() => window.spike.send({ type: "offscreen-request", request: { type: "stop" } }));
+    await save("tab-popup", started);
+    expect(started.ok).toBe(true);
+    expect(started.audioTracks).toBe(1);
+  } finally {
+    await p.close();
+  }
 });
 
 test("without an invocation, tabCapture refuses the tab", async () => {
