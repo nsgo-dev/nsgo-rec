@@ -106,7 +106,8 @@ func TestNamingGolden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v; run go test ./output -run TestNamingGolden -update", err)
 	}
-	if !bytes.Equal(got, buf.Bytes()) {
+	// A Windows checkout may turn the file's line endings into CRLF.
+	if !bytes.Equal(bytes.ReplaceAll(got, []byte("\r\n"), []byte("\n")), buf.Bytes()) {
 		t.Errorf("%s is out of date; run go test ./output -run TestNamingGolden -update", goldenFile)
 	}
 }
