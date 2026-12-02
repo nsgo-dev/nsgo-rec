@@ -1,0 +1,75 @@
+name: Chrome
+
+# Checks apps/chrome, Reel for Chrome, for every pull request that touches it. Until the extension itself lands (M1), this runs the spike of #41 (apps/chrome/spike, tests/spike) on macOS, Windows and Linux: each probe loads the spike extension into Playwright's Chrome for Testing with fake media devices, and its findings, which ARCHITECTURE.md records, are uploaded per platform as the spike-results-<os> artifact.
+
+on:
+  pull_request:
+    paths:
+      - apps/chrome/**
+      - .github/workflows/chrome.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spike:
+    name: Spike (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/chrome
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('apps/chrome/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - name: Install
+        run: bun install --frozen-lockfile
+      # Chrome for Testing at the revision the pinned Playwright expects, with its system libraries on Linux.
+      - name: Install Chrome for Testing
+        run: bunx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - if: runner.os == 'Linux'
+        name: Install Xvfb tools
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb xauth openbox xdotool imagemagick
+      - name: Typecheck
+        run: bun run typecheck
+      - name: Unit tests
+        run: bun run test
+      - name: Build the spike extension
+        run: bun run build:spike
+      - name: Headless probes
+        run: bun test --timeout 240000 tests/spike
+      # The pickers and the shortcut need a real window: Xvfb with a window manager on Linux, the runner's desktop elsewhere.
+      - name: Headed probes
+        env:
+          SPIKE_HEADED: '1'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a -s "-screen 0 1280x720x24" sh -c "openbox & sleep 1; bun test --timeout 120000 tests/spike/headed.test.ts"
+          else
+            bun test --timeout 120000 tests/spike/headed.test.ts
+          fi
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spike-results-${{ runner.os }}
+          path: |
+            apps/chrome/spike-results/*/*.json
+            apps/chrome/spike-results/*/*.png
+          if-no-files-found: warn
