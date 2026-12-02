@@ -29,6 +29,7 @@ errorFolder: "Reel tidak dapat memilih folder: {detail}"
 errorOpen: "Reel tidak dapat membuka rekaman: {detail}"
 errorCaptureRefused: "Sistem tidak mengizinkan Reel merekam layar."
 errorNoDisplay: "Tidak ada layar untuk direkam."
+errorNoEncoder: "Reel tidak dapat merekam karena tidak menemukan encoder video di sistem ini."
 errorOK: "OK"
 
 # ---- Selection overlay and its toolbar ----

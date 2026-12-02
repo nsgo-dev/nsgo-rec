@@ -29,6 +29,7 @@ errorFolder: "Reel non è riuscito a scegliere la cartella: {detail}"
 errorOpen: "Reel non è riuscito ad aprire la registrazione: {detail}"
 errorCaptureRefused: "Il sistema non ha consentito a Reel di registrare lo schermo."
 errorNoDisplay: "Nessuno schermo da registrare."
+errorNoEncoder: "Reel non può registrare perché non ha trovato alcun encoder video su questo sistema."
 errorOK: "OK"
 
 # ---- Selection overlay and its toolbar ----

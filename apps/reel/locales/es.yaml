@@ -29,6 +29,7 @@ errorFolder: "Reel no ha podido elegir la carpeta: {detail}"
 errorOpen: "Reel no ha podido abrir la grabación: {detail}"
 errorCaptureRefused: "El sistema no ha permitido que Reel grabe la pantalla."
 errorNoDisplay: "No hay ninguna pantalla que grabar."
+errorNoEncoder: "Reel no puede grabar porque no ha encontrado ningún codificador de vídeo en este sistema."
 errorOK: "Aceptar"
 
 # ---- Selection overlay and its toolbar ----

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -51,27 +52,43 @@ func NewTray(app *core.Scope, c *Controller) (tr *desktop.Tray) {
 	return tr
 }
 
-// clicked is a primary click on the icon: while idle it shows or hides the quick panel under the icon, as long as c has the backends a recording needs; otherwise it toggles, as the shortcut does.
+// clicked is a primary click on the icon: while idle it shows or hides the quick panel under the icon, as long as c can record (mayRecord); otherwise it toggles, as the shortcut does.
 func clicked(c *Controller, panel *QuickPanel, tr *desktop.Tray) {
 	if c.state.GetUntracked() != StateIdle {
 		c.Toggle()
 		return
 	}
-	if !c.canRecord() {
+	if !c.mayRecord() {
 		return
 	}
 	anchor, _ := tr.ClickBounds()
 	panel.Toggle(anchor)
 }
 
-// canRecord reports whether c has what a recording needs.
-func (c *Controller) canRecord() bool {
+// hasBackends reports whether c has the backends a recording needs.
+func (c *Controller) hasBackends() bool {
 	return c.deps.Recorder != nil && c.deps.Media != nil && c.deps.Output != nil
 }
 
-// pressed is a press of the shortcut: Controller.Toggle, which starts selecting a region when idle, except that it starts nothing without the backends a recording needs.
+// canRecord reports whether c has what a recording needs: the backends, and a video encoder unless the recorder reported none.
+func (c *Controller) canRecord() bool {
+	return c.hasBackends() && !c.noEncoder.GetUntracked()
+}
+
+// mayRecord is canRecord, telling the user when what is missing is the video encoder, so a record action says why it does nothing instead of failing after the selection and countdown.
+func (c *Controller) mayRecord() bool {
+	if c.canRecord() {
+		return true
+	}
+	if c.hasBackends() {
+		c.ShowError(errors.New(locales.ErrorNoEncoder(c.cx)))
+	}
+	return false
+}
+
+// pressed is a press of the shortcut: Controller.Toggle, which starts selecting a region when idle, except that it starts nothing when c cannot record (mayRecord).
 func pressed(c *Controller) {
-	if c.state.GetUntracked() == StateIdle && !c.canRecord() {
+	if c.state.GetUntracked() == StateIdle && !c.mayRecord() {
 		return
 	}
 	c.Toggle()
@@ -188,7 +205,8 @@ func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 	case StateSelecting, StateCountdown, StateStarting:
 		return append([]desktop.MenuItem{{Label: tr.Cancel(), OnSelect: c.Cancel}}, tail...)
 	}
-	idle := state == StateIdle && c.canRecord()
+	// Without an encoder the record items stay enabled, so choosing one says why nothing can be recorded (mayRecord).
+	idle := state == StateIdle && c.hasBackends()
 	var items []desktop.MenuItem
 	// Only the kinds of target that can be chosen here are offered (Controller.CanChoose).
 	for _, k := range []struct {

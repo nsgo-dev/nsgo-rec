@@ -75,6 +75,9 @@ errorCaptureRefused:
 errorNoDisplay:
   message: There is no display to record.
   description: An alert when no screen is connected.
+errorNoEncoder:
+  message: Reel can't record because it found no video encoder on this system.
+  description: An alert when the user starts a recording on a system where no video encoder (H.264 or HEVC) is available, so nothing can be recorded.
 errorOK:
   message: OK
   description: The button that closes an error alert.

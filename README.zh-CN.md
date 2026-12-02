@@ -24,7 +24,7 @@
 - macOS 15 或更新版本，Apple 芯片。
 - 屏幕录制权限。第一次启动时的引导会带你去系统设置；macOS 要在 Reel 重启后才让权限生效，引导也会替你重启。
 
-Windows 和 Linux 版正在移植，还没有发布。界面已经按平台适配：Windows 10 2004 及更新版本和 macOS 一样，Reel 自己的窗口不会被录进去。Linux 上 Reel 的窗口会被录进去，所以录制时不显示控制条（从托盘图标或快捷键停止）；在 Wayland 下由系统的 ScreenCast 选择器选屏幕或窗口，区域则在一张定格的屏幕画面上拖出来。Linux 的预览需要 GStreamer 的 H.264 解码器（gst-libav）。这两个平台的版本都带有 LGPL 2.1 授权的 FFmpeg 库，设置 › 致谢和 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) 写明了源码在哪里。
+Windows 和 Linux 版已经发布，支持 x64。Windows 需要 Windows 10 2004 或更新版本，和 macOS 一样，Reel 自己的窗口不会被录进去。Linux 版（.deb、Arch 软件包或 AppImage）通过桌面的 ScreenCast 门户和 PipeWire 录制，在没有门户的 X11 会话里则直接通过 X 服务器录制；Reel 的窗口会被录进去，所以录制时不显示控制条（从托盘图标或快捷键停止）；在 Wayland 下由系统的 ScreenCast 选择器选屏幕或窗口，区域则在一张定格的屏幕画面上拖出来。Linux 的预览需要 GStreamer 的 H.264 解码器（gst-libav）。这两个平台的版本都用自带的 LGPL 2.1 授权 FFmpeg 库编码，能打开硬件编码器时用硬件编码，否则用软件编码（Linux 上的 H.264 用 OpenH264）；设置 › 致谢和 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) 写明了源码在哪里。
 
 ## 快捷键
 

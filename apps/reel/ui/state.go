@@ -163,6 +163,8 @@ type Controller struct {
 	measured   *core.Signal[bool]
 	discarding *core.Signal[bool]
 	errMsg     *core.Signal[string]
+	// noEncoder is set once the recorder reported that this system encodes no codec at all, which canRecord refuses and the record actions explain (checkEncoder).
+	noEncoder *core.Signal[bool]
 	// marked is set for markFlashTime after a zoom mark is recorded (ZoomMarked).
 	marked *core.Signal[bool]
 	prefs  *core.Signal[settings.Settings]
@@ -239,6 +241,7 @@ func NewController(cx *core.Scope, deps Deps) *Controller {
 		measured:   core.NewSignal(cx, false),
 		discarding: core.NewSignal(cx, false),
 		errMsg:     core.NewSignal(cx, ""),
+		noEncoder:  core.NewSignal(cx, false),
 		marked:     core.NewSignal(cx, false),
 		prefs:      core.NewSignalFunc(cx, settings.Load(cx), settings.Settings.Equal),
 		total:      core.NewSignal(cx, 0),
@@ -392,11 +395,27 @@ func (c *Controller) failed(what func(cx *core.Scope, detail string) string, err
 // DismissError clears the current error.
 func (c *Controller) DismissError() { c.errMsg.Set("") }
 
-// Start opens the first-run onboarding at its first step unless the user has been through it; app.go calls it once Views are set.
+// Start opens the first-run onboarding at its first step unless the user has been through it, and checks that the system has a video encoder; app.go calls it once Views are set.
 func (c *Controller) Start() {
+	c.checkEncoder()
 	if !c.prefs.GetUntracked().OnboardingDone && c.Views.OpenOnboarding != nil {
 		c.Views.OpenOnboarding(0)
 	}
+}
+
+// checkEncoder asks the recorder for its codecs on a goroutine, as the first answer may probe the encoders, and sets noEncoder when it found none or has no encoder at all. Until the answer comes a recording may start, and Recorder.Start reports a missing encoder itself; other errors, such as a platform without capture, are left to the paths that report them.
+func (c *Controller) checkEncoder() {
+	rec := c.deps.Recorder
+	if rec == nil {
+		return
+	}
+	ctx := c.ctx
+	go func() {
+		codecs, err := rec.Codecs(ctx)
+		if (err == nil && len(codecs) == 0) || errors.Is(err, recorder.ErrNoEncoder) {
+			c.cx.Post(func() { c.noEncoder.Set(true) })
+		}
+	}()
 }
 
 // FinishOnboarding records that the user went through onboarding, so it does not open again, and starts selecting a target of the quick panel's mode when record is true. The onboarding closes its own window.
@@ -478,7 +497,7 @@ func (c *Controller) Toggle() {
 
 // StartSelect asks for a target of kind with the overlay, when idle and c has the backends a recording needs. Without Screen Recording permission it opens the permission window instead.
 func (c *Controller) StartSelect(kind recorder.TargetKind) {
-	if c.state.GetUntracked() != StateIdle || !c.canRecord() {
+	if c.state.GetUntracked() != StateIdle || !c.mayRecord() {
 		return
 	}
 	// A recording discarded a moment ago goes now: Undo would open its editor over the new selection.

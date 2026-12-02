@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/recorderfake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo/core"
@@ -200,6 +201,43 @@ func TestHotKeyWithoutBackendsDoesNotRecord(t *testing.T) {
 	if s := c.state.GetUntracked(); s != StateIdle {
 		t.Fatalf("state = %v, want idle", s)
 	}
+}
+
+// Without a video encoder the tray's click, its menu and the shortcut each say so instead of starting a selection.
+func TestTrayWithoutEncoderSaysSo(t *testing.T) {
+	u := startRecUIWith(t, noCountdown(), func(r *recorderfake.Recorder) recorder.Recorder {
+		r.CodecList = []recorder.Codec{}
+		return r
+	})
+	u.do(u.c.Start)
+	u.app.WaitUntil(wait, func() bool { return u.c.noEncoder.GetUntracked() })
+	want := en.ErrorNoEncoder()
+	expectError := func(after string) {
+		t.Helper()
+		if s := u.state(); s != StateIdle {
+			t.Fatalf("after %s: state %v, want idle", after, s)
+		}
+		if msg := u.c.Error(); msg != want {
+			t.Fatalf("after %s: error %q, want %q", after, msg, want)
+		}
+		u.do(u.c.DismissError)
+	}
+
+	u.app.ClickTrayIndex(0, core.MouseButtonLeft, bounds(1300, 0, 22, 24))
+	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
+		t.Fatalf("%d panels open without an encoder", n)
+	}
+	expectError("a click")
+
+	u.app.ClickTrayIndex(0, core.MouseButtonRight)
+	if it, _ := findItem(u.app.PopupMenu, "Record Screen"); it.Disabled {
+		t.Fatal("Record Screen is disabled, so it cannot say why it does nothing")
+	}
+	u.app.ChoosePopup("Record Screen")
+	expectError("Record Screen")
+
+	u.do(func() { pressed(u.c) })
+	expectError("the shortcut")
 }
 
 func TestHotKeyTogglesTheSelection(t *testing.T) {

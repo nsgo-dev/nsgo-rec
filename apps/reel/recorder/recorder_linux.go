@@ -48,11 +48,16 @@ func checkOptions(o Options) error {
 	return nil
 }
 
-func codecs() ([]Codec, error) {
-	if sinkCodecs == nil {
-		return nil, errNoEncoder
+// codecs lists what the registered Encoder can encode, for both Linux recorders; the first call probes the encoders and blocks while it does.
+func codecs(ctx context.Context) ([]Codec, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	return sinkCodecs(), nil
+	enc, err := registeredEncoder()
+	if err != nil {
+		return nil, err
+	}
+	return enc.Codecs(), nil
 }
 
 // capture is a running source of frames, which hands each one to its session's offer.
@@ -63,23 +68,24 @@ type capture interface {
 	Done() <-chan error
 }
 
-// buffers is how many frames may wait for the encoder; a capture that finds none free drops its frame, and the sink repeats the previous one to keep the constant frame rate.
+// buffers is how many frames may wait for the encoder; a capture that finds none free drops its frame, and the FrameWriter repeats the previous one to keep the constant frame rate.
 const buffers = 3
 
-// session is a Linux recording: a capture feeding frames to an encoder goroutine that opens the sink on the first frame, at its size.
+// session is a Linux recording: a capture feeding frames to an encoder goroutine that opens the registered Encoder's FrameWriter on the first frame, at its size.
 type session struct {
 	path  string
 	codec Codec
 	fps   int
 	start time.Time
+	enc   Encoder
 
 	cap      capture
 	frames   chan frame
 	free     chan []byte
 	encoded  chan struct{}
 	firstErr chan error
-	sink     frameSink
-	sinkErr  error
+	writer   FrameWriter
+	openErr  error
 	last     atomic.Int64
 
 	done     chan error
@@ -88,9 +94,9 @@ type session struct {
 	ended    chan struct{}
 }
 
-func newSession(o Options) *session {
+func newSession(o Options, enc Encoder) *session {
 	s := &session{
-		path: o.OutPath, codec: o.Codec, fps: o.FPS, start: time.Now(),
+		path: o.OutPath, codec: o.Codec, fps: o.FPS, start: time.Now(), enc: enc,
 		frames: make(chan frame, buffers), free: make(chan []byte, buffers),
 		encoded: make(chan struct{}), firstErr: make(chan error, 1), done: make(chan error, 1), ended: make(chan struct{}),
 	}
@@ -121,17 +127,17 @@ func (s *session) offer(w, h int, format pixFormat, fill func(dst []byte)) {
 func (s *session) encode() {
 	defer close(s.encoded)
 	for f := range s.frames {
-		if s.sink == nil && s.sinkErr == nil {
-			s.sink, s.sinkErr = openSink(s.path, s.codec, f.w, f.h, s.fps)
-			s.firstErr <- s.sinkErr
+		if s.writer == nil && s.openErr == nil {
+			s.writer, s.openErr = s.enc.Open(EncoderConfig{Path: s.path, Codec: s.codec, W: f.w &^ 1, H: f.h &^ 1, FPS: s.fps})
+			s.firstErr <- s.openErr
 		}
-		if s.sink != nil {
-			s.sink.Push(f)
+		if s.writer != nil {
+			s.writer.Push(Frame{Pix: f.px, W: f.w, H: f.h, Stride: f.stride, Format: f.format.pixel(), T: f.t})
 			s.last.Store(int64(f.t))
 		}
 		s.free <- f.px
 	}
-	if s.sink == nil && s.sinkErr == nil {
+	if s.writer == nil && s.openErr == nil {
 		s.firstErr <- errors.New("recorder: the capture ended before its first frame")
 	}
 }
@@ -162,11 +168,11 @@ func (s *session) begin(ctx context.Context, c capture) error {
 	return nil
 }
 
-// Stats reads the sink that begin waited for the encoder to open, so it is called only on a session Start returned.
+// Stats reads the FrameWriter that begin waited for the encoder to open, so it is called only on a session Start returned.
 func (s *session) Stats() Stats {
 	st := Stats{Duration: time.Duration(s.last.Load())}
-	if s.sink != nil {
-		st.Bytes = s.sink.Bytes()
+	if s.writer != nil {
+		st.Bytes = s.writer.Bytes()
 	}
 	return st
 }
@@ -191,10 +197,10 @@ func (s *session) Stop() (string, error) {
 		return "", errors.New("recorder: the recording has already ended")
 	}
 	s.deliver(nil)
-	if s.sink == nil {
+	if s.writer == nil {
 		return "", errors.New("recorder: nothing was recorded")
 	}
-	if err := s.sink.Close(); err != nil {
+	if err := s.writer.Close(); err != nil {
 		return "", err
 	}
 	return s.path, nil
@@ -209,8 +215,8 @@ func (s *session) Cancel() error {
 	}
 	s.deliver(nil)
 	var err error
-	if s.sink != nil {
-		err = s.sink.Abort()
+	if s.writer != nil {
+		err = s.writer.Abort()
 	}
 	if rerr := os.Remove(s.path); rerr != nil && !errors.Is(rerr, os.ErrNotExist) && err == nil {
 		err = rerr

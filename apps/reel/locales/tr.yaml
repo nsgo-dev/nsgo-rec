@@ -31,6 +31,7 @@ errorFolder: "Reel klasörü seçemedi: {detail}"
 errorOpen: "Reel kaydı açamadı: {detail}"
 errorCaptureRefused: "Sistem, Reel'in ekranı kaydetmesine izin vermedi."
 errorNoDisplay: "Kaydedilecek ekran yok."
+errorNoEncoder: "Reel kayıt yapamıyor çünkü bu sistemde bir video kodlayıcı bulamadı."
 errorOK: "Tamam"
 
 # ---- Selection overlay and its toolbar ----

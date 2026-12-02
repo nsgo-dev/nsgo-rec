@@ -31,6 +31,7 @@ errorFolder: "Reel nie mógł wybrać folderu: {detail}"
 errorOpen: "Reel nie mógł otworzyć nagrania: {detail}"
 errorCaptureRefused: "System nie pozwolił aplikacji Reel nagrywać ekranu."
 errorNoDisplay: "Brak ekranu do nagrania."
+errorNoEncoder: "Reel nie może nagrywać, ponieważ w tym systemie nie znaleziono kodera wideo."
 errorOK: "OK"
 
 # ---- Selection overlay and its toolbar ----

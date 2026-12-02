@@ -30,6 +30,7 @@ errorFolder: "Reel 無法選擇資料夾：{detail}"
 errorOpen: "Reel 無法打開錄影：{detail}"
 errorCaptureRefused: "系統不允許 Reel 錄製螢幕。"
 errorNoDisplay: "沒有可錄製的顯示器。"
+errorNoEncoder: "Reel 無法錄製，因為在此系統上找不到視訊編碼器。"
 errorOK: "好"
 
 # ---- Selection overlay and its toolbar ----

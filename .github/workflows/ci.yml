@@ -67,20 +67,32 @@ jobs:
       - name: Vet for Linux
         run: GOOS=linux go vet ./...
 
-  # Captures a real X server (Xvfb) and a real PipeWire stream on Linux: the MIT-SHM, RandR, XFixes and XInput 2 bindings, and the SPA pods and stream callbacks the portal recorder uses, fed by a GStreamer test source. The ScreenCast portal itself needs a desktop session and is checked by hand.
+  # Captures a real X server (Xvfb) and a real PipeWire stream on Linux: the MIT-SHM, RandR, XFixes and XInput 2 bindings, and the SPA pods and stream callbacks the portal recorder uses, fed by a GStreamer test source. It also records a second of Xvfb through the FFmpeg encoder the app links in and probes the file. The ScreenCast portal itself needs a desktop session and is checked by hand.
   integration-linux:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/reel
+    env:
+      # The same FFmpeg release the integration job uses; bump both together.
+      FFMPEG_RELEASE: ffmpeg-9.0.2-4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/reel/go.mod
           cache-dependency-path: apps/reel/go.sum
-      - name: Install X11 and PipeWire
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libxtst6 libxcomposite1 libxfixes3 libxrandr2 libxi6 openbox x11-apps dbus pipewire pipewire-bin wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-base
+      - name: Install X11, PipeWire and VA-API
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libxtst6 libxcomposite1 libxfixes3 libxrandr2 libxi6 openbox x11-apps dbus pipewire pipewire-bin wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-base libva2 libva-drm2
+      - name: Download FFmpeg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="ffmpeg-9.0.2-linux_x64.zip"
+          gh release download "$FFMPEG_RELEASE" -R nsgo-dev/nsgo-media -p "$zip" -D "$RUNNER_TEMP"
+          echo "20eff5984dbc34ee5df5899ae9f4617bd7f4f821cced3c09f6c74b988660c313  $RUNNER_TEMP/$zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/ffmpeg"
+          echo "NSGO_MEDIA_FFMPEG=$RUNNER_TEMP/ffmpeg" >> "$GITHUB_ENV"
       - name: Test capture
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"
@@ -116,7 +128,7 @@ jobs:
         shell: bash
         working-directory: apps/reel
     env:
-      # The FFmpeg release the pinned nsgo-media's internal/ffmpeg/library/nsgo-natives.yaml names; bump both together.
+      # The FFmpeg release the pinned nsgo-media's internal/ffmpeg/library/nsgo-natives.yaml names; bump it, and integration-linux's, together.
       FFMPEG_RELEASE: ffmpeg-9.0.2-4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -256,14 +256,15 @@ func (r *portalRecorder) Windows(context.Context) ([]WindowInfo, error) {
 	return nil, fmt.Errorf("recorder: windows are chosen in the portal's picker: %w", errors.ErrUnsupported)
 }
 
-func (r *portalRecorder) Codecs(context.Context) ([]Codec, error) { return codecs() }
+func (r *portalRecorder) Codecs(ctx context.Context) ([]Codec, error) { return codecs(ctx) }
 
 func (r *portalRecorder) Start(ctx context.Context, t Target, o Options) (Session, error) {
 	if err := checkOptions(o); err != nil {
 		return nil, err
 	}
-	if openSink == nil {
-		return nil, errNoEncoder
+	enc, err := registeredEncoder()
+	if err != nil {
+		return nil, err
 	}
 	source := portalmsg.SourceMonitor
 	if t.Kind == TargetWindow {
@@ -273,7 +274,7 @@ func (r *portalRecorder) Start(ctx context.Context, t Target, o Options) (Sessio
 	if err != nil {
 		return nil, err
 	}
-	s := newSession(o)
+	s := newSession(o, enc)
 	c, err := startPortalCapture(cs, t, o.FPS, s.offer)
 	if err != nil {
 		cs.close()

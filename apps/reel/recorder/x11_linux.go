@@ -34,7 +34,7 @@ func x11Usable() error {
 
 func (x11Recorder) Caps() Caps { return Caps{ListWindows: true} }
 
-func (x11Recorder) Codecs(context.Context) ([]Codec, error) { return codecs() }
+func (x11Recorder) Codecs(ctx context.Context) ([]Codec, error) { return codecs(ctx) }
 
 // x11Scale is the toolkit's scale on X11, where GTK applies one integer factor to every monitor from GDK_SCALE; NSGo's points are root window pixels divided by it.
 func x11Scale() float64 {
@@ -133,10 +133,11 @@ func (x11Recorder) Start(ctx context.Context, t Target, o Options) (Session, err
 	if err := checkOptions(o); err != nil {
 		return nil, err
 	}
-	if openSink == nil {
-		return nil, errNoEncoder
+	enc, err := registeredEncoder()
+	if err != nil {
+		return nil, err
 	}
-	s := newSession(o)
+	s := newSession(o, enc)
 	c, err := startX11(t, o, s)
 	if err != nil {
 		s.Cancel()

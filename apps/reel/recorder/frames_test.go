@@ -53,3 +53,11 @@ func TestCopyRect(t *testing.T) {
 		t.Fatalf("copyRect = %v, want %v", dst, want)
 	}
 }
+
+func TestPixFormatPixel(t *testing.T) {
+	for f, want := range map[pixFormat]PixelFormat{pixBGRx: PixelBGRX, pixBGRA: PixelBGRA, pixRGBx: PixelRGBX, pixRGBA: PixelRGBA} {
+		if got := f.pixel(); got != want {
+			t.Errorf("pixFormat(%d).pixel() = %v, want %v", f, got, want)
+		}
+	}
+}
