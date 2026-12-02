@@ -1,5 +1,5 @@
 // The controls the extension's pages share, drawn with the design tokens of tokens.css.
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 type ButtonProps = {
   kind?: "rec" | "primary" | "secondary" | "link";
@@ -33,11 +33,26 @@ type SegmentedProps<T extends string | number> = {
   testId?: string;
 };
 
-// A row of mutually exclusive choices, a radio group to assistive technology.
+// The arrow keys that move a radio group's choice, and by how many options.
+const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+
+// A row of mutually exclusive choices, a radio group to assistive technology: one Tab stop, the checked option (the first when none is), and the arrow keys move the choice, wrapping around.
 export function Segmented<T extends string | number>({ label, value, options, onChange, testId }: SegmentedProps<T>) {
+  const checked = options.findIndex((o) => o.value === value);
+  const focusable = checked < 0 ? 0 : checked;
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = ARROWS[e.key];
+    if (step === undefined || options.length === 0) return;
+    e.preventDefault();
+    // From the focused option, not the value: the value comes back only after the settings were saved, so two quick presses would both start from the old one.
+    const at = Array.prototype.indexOf.call(e.currentTarget.children, e.target);
+    const next = ((at < 0 ? focusable : at) + step + options.length) % options.length;
+    onChange(options[next]!.value);
+    (e.currentTarget.children[next] as HTMLElement | undefined)?.focus();
+  };
   return (
-    <div role="radiogroup" aria-label={label} data-testid={testId} className="flex rounded-s bg-track p-0.5">
-      {options.map((o) => {
+    <div role="radiogroup" aria-label={label} data-testid={testId} onKeyDown={onKeyDown} className="flex rounded-s bg-track p-0.5">
+      {options.map((o, i) => {
         const on = o.value === value;
         return (
           <button
@@ -45,6 +60,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={i === focusable ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={`h-8 flex-1 cursor-pointer rounded-[10px] text-[13px] font-medium focus-visible:outline-2 focus-visible:outline-accent ${on ? "bg-card text-ink shadow-[0_1px_2px_rgba(10,40,50,0.12)]" : "text-muted hover:text-ink"}`}
           >

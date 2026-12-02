@@ -15,7 +15,9 @@ export type PopupActions = {
   enableMic: () => void;
   openMicSettings: () => void;
   recover: (id: string) => void;
-  forget: (id: string) => void;
+  // Discards a cut-off recording; it is deleted once the Undo window has passed, unless unforget brings it back.
+  forget: (entry: Entry) => void;
+  unforget: (id: string) => void;
   openShortcuts: () => void;
 };
 
@@ -27,6 +29,8 @@ export type PopupProps = {
   micPermission: PermissionState;
   // Recordings cut off by a crash, newest first.
   interrupted: readonly Entry[];
+  // The cut-off recording discarded last, while its Undo window lasts.
+  forgotten: { id: string; durationMs: number } | null;
   // The recording shortcut as Chrome bound it, or null when it has none.
   shortcut: string | null;
   // Now, in milliseconds since the epoch, for the recording's time.
@@ -62,7 +66,7 @@ export function Popup(p: PopupProps) {
   );
 }
 
-function Idle({ t, state, settings, micPermission, interrupted, actions }: PopupProps & { state: Extract<RecState, { phase: "idle" }> }) {
+function Idle({ t, state, settings, micPermission, interrupted, forgotten, actions }: PopupProps & { state: Extract<RecState, { phase: "idle" }> }) {
   const sources: { value: Source; label: string }[] = [
     { value: "tab", label: t("popupSourceTab") },
     { value: "window", label: t("modeWindow") },
@@ -72,14 +76,24 @@ function Idle({ t, state, settings, micPermission, interrupted, actions }: Popup
   const micOn = settings.microphone && micPermission === "granted";
   return (
     <>
+      {forgotten && (
+        <section className="flex items-center justify-between gap-3 rounded-s border border-line bg-card px-3.5 py-3 text-[13px]" data-testid="forgotten">
+          <span className="text-text2" role="status">
+            {t("noticeDiscarded", { duration: clock(forgotten.durationMs) })}
+          </span>
+          <Button kind="link" onClick={() => actions.unforget(forgotten.id)} testId="unforget">
+            {t("noticeUndo")}
+          </Button>
+        </section>
+      )}
       {interrupted.map((e) => (
         <section key={e.id} data-testid="interrupted" className="flex flex-col gap-2.5 rounded-s bg-warn-bg px-3.5 py-3 text-[13px] text-ink">
-          <p>{t("popupInterrupted", { duration: clock(interruptedMs(e)) })}</p>
+          <p id={`interrupted-${e.id}`}>{t("popupInterrupted", { duration: clock(interruptedMs(e)) })}</p>
           <div className="flex justify-end gap-2">
-            <Button onClick={() => actions.forget(e.id)} testId="forget">
+            <Button onClick={() => actions.forget(e)} testId="forget" describedBy={`interrupted-${e.id}`}>
               {t("menuDiscard")}
             </Button>
-            <Button kind="primary" onClick={() => actions.recover(e.id)} testId="recover">
+            <Button kind="primary" onClick={() => actions.recover(e.id)} testId="recover" describedBy={`interrupted-${e.id}`}>
               {t("popupRecover")}
             </Button>
           </div>

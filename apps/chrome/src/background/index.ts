@@ -9,7 +9,7 @@ import { hasSpace } from "./space";
 
 const OFFSCREEN_URL = "src/offscreen/index.html";
 
-// The badge shows the countdown and the recording's time on the rec color. Chrome keeps the action's settings only while the worker's profile is loaded, so they are set again on every startup.
+// The badge shows the countdown and the recording's time on the rec color. Chrome resets the action's colors on browser startup and when the extension is turned off and on, which fires neither onStartup nor onInstalled, so they are set again whenever the worker starts.
 function setUpBadge(): void {
   void chrome.action.setBadgeBackgroundColor({ color: REC });
   void chrome.action.setBadgeTextColor({ color: "#FFFFFF" });
@@ -86,11 +86,24 @@ async function start(source: Source, tabId: number | undefined): Promise<void> {
   }
 }
 
+// The offscreen document's own state, or undefined when it is gone or does not answer (its renderer crashed).
+async function offscreenState(): Promise<RecState | undefined> {
+  if (!(await hasOffscreen())) return undefined;
+  const status = (await chrome.runtime.sendMessage({ to: "offscreen", type: "status" } satisfies OffscreenMessage).catch(() => undefined)) as OffscreenStatus | undefined;
+  return status?.state;
+}
+
+// Stop and Cancel ask the offscreen document first instead of trusting the mirror: a document that died or never got its Start would never answer with finalized, and the state would stay "finalizing" or "starting" until the worker restarted. Such a document is closed and the state goes idle; a recording it cut off stays in OPFS for the popup to recover.
 async function stop(discard: boolean): Promise<void> {
   const s = await readState();
-  if (s.phase === "starting" && !(await hasOffscreen())) return commit({ phase: "idle" });
+  if (!isActive(s)) return;
+  const doc = await offscreenState();
+  if (!doc || !isActive(doc)) {
+    await commit({ phase: "idle" });
+    return closeOffscreen();
+  }
   if (s.phase === "recording") await commit({ phase: "finalizing", id: s.id });
-  if (isActive(s)) toOffscreen({ to: "offscreen", type: discard ? "discard" : "stop" });
+  toOffscreen({ to: "offscreen", type: discard ? "discard" : "stop" });
 }
 
 // Deletes a discarded recording for good once its Undo window has passed, or at once when another recording starts; not one Undo brought back.
@@ -141,8 +154,8 @@ async function resync(): Promise<void> {
   let s = await readState();
   if (isActive(s)) {
     if (await hasOffscreen()) {
-      const status = (await chrome.runtime.sendMessage({ to: "offscreen", type: "status" } satisfies OffscreenMessage).catch(() => undefined)) as OffscreenStatus | undefined;
-      if (status) s = status.state;
+      const doc = await offscreenState();
+      if (doc) s = doc;
       // An offscreen document that records nothing (the worker stopped before it sent Start) only holds Chrome's indicator.
       if (s.phase === "idle") await closeOffscreen();
     } else s = { phase: "idle" };
@@ -152,8 +165,7 @@ async function resync(): Promise<void> {
   await cleanup(Date.now(), activeId(s));
 }
 
-chrome.runtime.onInstalled.addListener(setUpBadge);
-chrome.runtime.onStartup.addListener(setUpBadge);
+setUpBadge();
 
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === TOGGLE_RECORDING) serial(() => toggle(tab));

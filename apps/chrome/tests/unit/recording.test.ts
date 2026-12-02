@@ -110,6 +110,8 @@ test("a cut-off recording ran from its start to its last write", () => {
   expect(interruptedMs(entry("cut", meta("cut", "recording"), 1, now))).toBe(60_000);
   expect(interruptedMs(entry(`${now - 5000}-abcdef`, undefined, 1, now))).toBe(5000);
   expect(interruptedMs(entry("odd", undefined, 1, now))).toBe(0);
+  // Discarding rewrites the Meta, which must not lengthen the recording shown by Undo.
+  expect(interruptedMs(entry("cut", { ...meta("cut", "recording"), durationMs: 42_000 }, 1, now))).toBe(42_000);
 });
 
 test("cleanup takes what is a day old and the discarded past their Undo window, never the active recording", () => {

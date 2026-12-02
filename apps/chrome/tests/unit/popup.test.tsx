@@ -11,11 +11,11 @@ import { Popup, type PopupActions } from "../../src/popup/Popup";
 
 const t = translator("en", en as Messages);
 const noop = () => undefined;
-const actions: PopupActions = { start: noop, stop: noop, discard: noop, undo: noop, changeSettings: noop, enableMic: noop, openMicSettings: noop, recover: noop, forget: noop, openShortcuts: noop };
+const actions: PopupActions = { start: noop, stop: noop, discard: noop, undo: noop, changeSettings: noop, enableMic: noop, openMicSettings: noop, recover: noop, forget: noop, unforget: noop, openShortcuts: noop };
 
-function render(state: RecState, o: { micPermission?: PermissionState; interrupted?: Entry[]; now?: number; microphone?: boolean } = {}): string {
+function render(state: RecState, o: { micPermission?: PermissionState; interrupted?: Entry[]; forgotten?: { id: string; durationMs: number }; now?: number; microphone?: boolean } = {}): string {
   return renderToStaticMarkup(
-    <Popup t={t} state={state} settings={{ ...defaults(), microphone: o.microphone ?? false }} micPermission={o.micPermission ?? "prompt"} interrupted={o.interrupted ?? []} shortcut="Alt+Shift+E" now={o.now ?? 0} actions={actions} />,
+    <Popup t={t} state={state} settings={{ ...defaults(), microphone: o.microphone ?? false }} micPermission={o.micPermission ?? "prompt"} interrupted={o.interrupted ?? []} forgotten={o.forgotten ?? null} shortcut="Alt+Shift+E" now={o.now ?? 0} actions={actions} />,
   );
 }
 
@@ -43,6 +43,21 @@ test("the microphone switch is on only with the permission, and a block points t
 test("a cut-off recording is offered for recovery, with its length", () => {
   const html = render({ phase: "idle" }, { interrupted: [{ id: "1000-abcdef", size: 10, lastModified: 66_000 }] });
   expect(text(html)).toStartWith("Reel A recording was interrupted after 01:05. Discard Recover Tab");
+  // Both buttons are described by their own card's text, so several cards stay apart.
+  expect(html.match(/aria-describedby="interrupted-1000-abcdef"/g)).toHaveLength(2);
+  expect(html).toContain('id="interrupted-1000-abcdef"');
+});
+
+test("a discarded cut-off recording can be undone", () => {
+  expect(text(render({ phase: "idle" }, { forgotten: { id: "1000-abcdef", durationMs: 65_000 } }))).toStartWith("Reel Discarded 01:05 recording Undo Tab");
+});
+
+test("a radio group is one Tab stop, the checked option", () => {
+  const html = render({ phase: "idle" });
+  const source = html.slice(html.indexOf('data-testid="source"'), html.indexOf('data-testid="tab-audio"'));
+  expect(source.match(/tabindex="0"/g)).toHaveLength(1);
+  expect(source.match(/tabindex="-1"/g)).toHaveLength(2);
+  expect(source).toMatch(/aria-checked="true" tabindex="0"/);
 });
 
 test("countdown: the seconds left and Cancel", () => {

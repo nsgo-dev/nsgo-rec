@@ -1,4 +1,4 @@
-// Recording (#43) end to end, in Chrome for Testing with fake media devices and the packed extension: a tab recorded from the popup with its countdown and badge, stopped and played back from OPFS; the worker killed mid-recording; Discard and Undo; the recorded tab closed; the screen through Chrome's picker; the microphone permission page and a recording with the microphone; and a recording cut off by a browser crash, recovered from the popup on the next start. Run bun run build && bun run zip first.
+// Recording (#43) end to end, in Chrome for Testing with fake media devices and the packed extension: a tab recorded from the popup with its countdown and badge, stopped and played back from OPFS; the worker killed mid-recording; Discard and Undo; Stop after the offscreen document died, and a cut-off recording discarded with Undo; the recorded tab closed; the screen through Chrome's picker; the microphone permission page and a recording with the microphone; and a recording cut off by a browser crash, recovered from the popup on the next start. Run bun run build && bun run zip first.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
@@ -271,6 +271,46 @@ test("with the microphone allowed, the popup turns it on and a recording mixes i
     await waitForState(f, "the recording to be kept", (s) => s.phase === "idle" && s.lastId === rec.id);
     // The screen brings no sound here (system audio is off), so the audio track is the microphone's.
     expect((await inspect(await webm(f, rec.id))).tracks).toEqual(["audio", "video"]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("Stop after the offscreen document died ends at idle, and its cut-off recording can be discarded with Undo", async () => {
+  await setSettings(l, { countdown: 0, source: "tab" });
+  const page = await contentTab();
+  try {
+    await popupClick(l, page, "start");
+    const rec = (await waitForState(l, "two chunks", recordingWith(2))) as Recording;
+    const { targetInfos } = (await l.browser.send("Target.getTargets" as never)) as { targetInfos: { targetId: string; url: string }[] };
+    const doc = targetInfos.find((t) => t.url.startsWith(`chrome-extension://${l.id}/src/offscreen/`));
+    expect(doc).toBeDefined();
+    // The document goes without a word to the worker, as when its renderer crashes; the mirror still says recording.
+    await l.browser.send("Target.closeTarget" as never, { targetId: doc!.targetId } as never);
+    await waitFor("the offscreen document to go", async () => ((await offscreenCount(l)) === 0 ? true : undefined));
+    expect((await state(l)).phase).toBe("recording");
+    await popupClick(l, page, "stop");
+    const idle = await waitForState(l, "idle", (s) => s.phase === "idle");
+    expect(idle.phase === "idle" && idle.lastId).toBeFalsy();
+    expect(await badge(l)).toBe("");
+    expect((await meta(l, rec.id))?.state).toBe("recording");
+    await closePopup(l);
+
+    // The popup offers the cut-off recording; Discard can be undone, and once the window has passed it is gone.
+    const popup = await l.ctx.newPage();
+    await popup.goto(`chrome-extension://${l.id}/src/popup/index.html`);
+    await popup.getByTestId("forget").click();
+    await popup.getByTestId("forgotten").waitFor();
+    expect(await popup.getByTestId("interrupted").count()).toBe(0);
+    expect((await meta(l, rec.id))?.state).toBe("discarded");
+    await popup.getByTestId("unforget").click();
+    await popup.getByTestId("interrupted").waitFor();
+    expect((await meta(l, rec.id))?.state).toBe("recording");
+    await popup.getByTestId("forget").click();
+    await popup.getByTestId("forgotten").waitFor();
+    await popup.getByTestId("forgotten").waitFor({ state: "detached", timeout: 15_000 });
+    await waitFor("the files to go", async () => ((await files(l)).some((n) => n.startsWith(rec.id)) ? undefined : true));
+    await popup.close();
   } finally {
     await page.close();
   }

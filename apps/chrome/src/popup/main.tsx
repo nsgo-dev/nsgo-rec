@@ -4,9 +4,9 @@ import "../ui/app.css";
 import { loadTranslator } from "../shared/i18n";
 import type { BackgroundMessage } from "../shared/messages";
 import { micPermission, micSettingsUrl, PERMISSION_PAGE } from "../shared/mic";
-import { cleanup, list, recoverable, remove, updateMeta, type Entry } from "../shared/recordings";
+import { cleanup, interruptedMs, list, readMeta, recoverable, remove, updateMeta, type Entry } from "../shared/recordings";
 import { loadSettings, saveSettings, SETTINGS_KEY, normalize, type Settings } from "../shared/settings";
-import { activeId, parseState, readState, STATE_KEY, type RecState } from "../shared/state";
+import { activeId, parseState, readState, STATE_KEY, UNDO_MS, type RecState } from "../shared/state";
 import { recordingShortcut, SHORTCUTS_URL } from "../shared/shortcut";
 import { Popup, type PopupActions } from "./Popup";
 
@@ -31,6 +31,7 @@ function App() {
   const [mic, setMic] = useState(mic0);
   const [interrupted, setInterrupted] = useState(interrupted0);
   const [now, setNow] = useState(Date.now());
+  const [forgotten, setForgotten] = useState<{ id: string; durationMs: number } | null>(null);
 
   useEffect(() => {
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
@@ -72,14 +73,27 @@ function App() {
       await updateMeta(id, { state: "done", recovered: true });
       await refreshInterrupted();
     },
-    forget: async (id) => {
-      await remove(id);
+    // Marked discarded rather than deleted at once, so a misclick can be undone as a live recording's Discard can. If the popup closes first, the next cleanup (popup or worker) deletes it once the Undo window has passed.
+    forget: async (e) => {
+      const durationMs = interruptedMs(e);
+      await updateMeta(e.id, { state: "discarded", discardedAt: Date.now(), durationMs });
+      await refreshInterrupted();
+      setForgotten({ id: e.id, durationMs });
+      // Undo sets the Meta back to "recording", which keeps the file.
+      setTimeout(async () => {
+        setForgotten((f) => (f?.id === e.id ? null : f));
+        if ((await readMeta(e.id))?.state === "discarded") await remove(e.id);
+      }, UNDO_MS);
+    },
+    unforget: async (id) => {
+      setForgotten(null);
+      await updateMeta(id, { state: "recording", discardedAt: undefined });
       await refreshInterrupted();
     },
     openShortcuts: () => void chrome.tabs.create({ url: SHORTCUTS_URL }),
   };
 
-  return <Popup t={t} state={state} settings={settings} micPermission={mic} interrupted={interrupted} shortcut={recordingShortcut(commands)} now={now} actions={actions} />;
+  return <Popup t={t} state={state} settings={settings} micPermission={mic} interrupted={interrupted} forgotten={forgotten} shortcut={recordingShortcut(commands)} now={now} actions={actions} />;
 }
 
 createRoot(document.getElementById("root")!).render(

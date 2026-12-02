@@ -101,8 +101,9 @@ export function recoverable(entries: readonly Entry[], active?: string): Entry[]
   return entries.filter((e) => e.id !== active && e.size > 0 && (e.meta === undefined || e.meta.state === "recording"));
 }
 
-// What the popup shows of a cut-off recording's length: from its start to the last chunk written.
+// What the popup shows of a cut-off recording's length: from its start to the last chunk written, or the length noted when it was discarded, since rewriting its Meta moves its last modification.
 export function interruptedMs(e: Entry): number {
+  if (e.meta?.durationMs !== undefined) return e.meta.durationMs;
   const start = e.meta?.createdAt ?? Number(e.id.split("-")[0]);
   return Number.isFinite(start) ? Math.max(0, e.lastModified - start) : 0;
 }
