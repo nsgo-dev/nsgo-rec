@@ -6,7 +6,10 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "og": "bun tools/og.ts",
+    "icons": "bun tools/icons.ts",
+    "check:seo": "bun tools/check-seo.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
@@ -17,9 +20,11 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
+    "@types/bun": "1.4.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "playwright": "1.65.2",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.0"

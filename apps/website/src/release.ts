@@ -10,6 +10,7 @@ interface GitHubAsset {
 interface GitHubRelease {
   tag_name: string
   html_url: string
+  published_at: string
   assets: GitHubAsset[]
 }
 
@@ -30,6 +31,8 @@ export interface ReleaseAssets {
 export interface LatestRelease {
   version: string
   pageUrl: string
+  // ISO 8601 time GitHub published the release.
+  publishedAt: string
   assets: ReleaseAssets
 }
 
@@ -49,18 +52,20 @@ function pickAssets(assets: GitHubAsset[]): ReleaseAssets {
   return { mac: pick(PATTERNS.mac), windows: pick(PATTERNS.windows), deb: pick(PATTERNS.deb), arch: pick(PATTERNS.arch), appImage: pick(PATTERNS.appImage) }
 }
 
-// GitHub answers 404 while the repository has no release; that is a normal state, not an error.
-async function fetchLatestRelease(): Promise<LatestRelease | null> {
-  const res = await fetch(LATEST_RELEASE_API, { headers: { Accept: 'application/vnd.github+json' } })
+// GitHub answers 404 while the repository has no release; that is a normal state, not an error. The build passes a token (vite.config.ts) so CI runners sharing an IP stay under the anonymous rate limit; the browser never does.
+export async function fetchLatestRelease(token?: string): Promise<LatestRelease | null> {
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  const res = await fetch(LATEST_RELEASE_API, { headers })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`GitHub releases: ${res.status}`)
   const release = (await res.json()) as GitHubRelease
-  return { version: release.tag_name, pageUrl: release.html_url, assets: pickAssets(release.assets) }
+  return { version: release.tag_name, pageUrl: release.html_url, publishedAt: release.published_at, assets: pickAssets(release.assets) }
 }
 
 export const latestReleaseQuery = queryOptions({
   queryKey: ['github', 'reel-app', 'latest-release'],
-  queryFn: fetchLatestRelease,
+  queryFn: () => fetchLatestRelease(),
   staleTime: 10 * 60 * 1000,
   retry: 1,
 })
