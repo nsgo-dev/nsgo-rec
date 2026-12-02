@@ -17,3 +17,51 @@ popupSetShortcut:
 popupChangeShortcut:
   message: Change
   description: A link beside the shortcut in the popup that opens Chrome's keyboard shortcut settings for extensions. One short word.
+popupSourceTab:
+  message: Tab
+  description: The choice in the popup that records the current browser tab, beside "Window" and "Screen". One short word; three of these share a 320-pixel row.
+popupTabAudio:
+  message: Tab audio
+  description: A switch in the popup that records the tab's sound when the current tab is recorded. Short.
+popupSystemAudio:
+  message: System audio
+  description: A switch in the popup that records the computer's sound, when Chrome offers it, while a window or screen is recorded. Short.
+popupMicrophone:
+  message: Microphone
+  description: A switch in the popup that records the microphone along with the tab, window or screen. Short.
+popupMicBlocked:
+  message: The microphone is blocked for Reel.
+  description: A note under the popup's Microphone switch, and on the microphone permission page, when the user blocked the microphone for the extension; an "Open settings" link follows it.
+popupOpenSettings:
+  message: Open settings
+  description: A link after "The microphone is blocked for Reel." that opens Chrome's site settings for the extension, where the microphone can be allowed again. Short.
+popupMicUnavailable:
+  message: Recording without the microphone.
+  description: A note in the popup during a recording that asked for the microphone but could not get it (no permission or no device).
+popupCountdown:
+  message: "Recording in {seconds, number}"
+  description: The popup while the countdown before recording runs; {seconds} is the whole seconds left (5, 4, 3, 2, 1).
+popupInterrupted:
+  message: "A recording was interrupted after {duration}."
+  description: A note at the top of the popup about a recording cut off when Chrome closed or crashed; {duration} is how long it ran, as "01:05" (minutes:seconds). The buttons "Discard" and "Recover" follow it.
+popupRecover:
+  message: Recover
+  description: The button after "A recording was interrupted…" that keeps what was recorded. One short word.
+popupNoSpace:
+  message: There isn't enough free disk space to record.
+  description: An error in the popup when the disk is nearly full and a recording cannot start.
+
+# ---- Microphone permission page ----
+
+permissionTitle:
+  message: Allow the microphone
+  description: The title of the page that asks for the microphone permission, opened when the user first turns the popup's Microphone switch on; also the tab's title.
+permissionBody:
+  message: Reel uses the microphone only while you record with the Microphone switch on.
+  description: The explanation under the permission page's title, before Chrome asks for the microphone.
+permissionAllow:
+  message: Allow microphone
+  description: The permission page's button that makes Chrome ask for the microphone. Short.
+permissionGranted:
+  message: The microphone is ready. You can close this tab.
+  description: The permission page once the user allowed the microphone.

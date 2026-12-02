@@ -1,39 +1,178 @@
 import type { Translate } from "../shared/i18n";
+import { interruptedMs, type Entry } from "../shared/recordings";
+import { COUNTDOWNS, type Settings, type Source } from "../shared/settings";
+import type { RecState } from "../shared/state";
+import { clock } from "../shared/time";
+import { Button, Segmented, Switch } from "../ui/kit";
+
+export type PopupActions = {
+  start: () => void;
+  stop: () => void;
+  discard: () => void;
+  undo: () => void;
+  changeSettings: (change: Partial<Settings>) => void;
+  // Turning the microphone on: asks for the permission first when the extension has none.
+  enableMic: () => void;
+  openMicSettings: () => void;
+  recover: (id: string) => void;
+  forget: (id: string) => void;
+  openShortcuts: () => void;
+};
 
 export type PopupProps = {
   t: Translate;
+  state: RecState;
+  settings: Settings;
+  // The extension's microphone permission as navigator.permissions reports it.
+  micPermission: PermissionState;
+  // Recordings cut off by a crash, newest first.
+  interrupted: readonly Entry[];
   // The recording shortcut as Chrome bound it, or null when it has none.
   shortcut: string | null;
-  onOpenShortcuts: () => void;
+  // Now, in milliseconds since the epoch, for the recording's time.
+  now: number;
+  actions: PopupActions;
 };
 
-// The toolbar popup. It holds no state of its own: closing it never affects a recording, and it reads everything again when it opens.
-export function Popup({ t, shortcut, onOpenShortcuts }: PopupProps) {
+// The toolbar popup. It holds no state of its own: closing it never affects a recording, and it shows the state the worker keeps in storage.session whenever it is open.
+export function Popup(p: PopupProps) {
+  const { t, state } = p;
   return (
     <main className="flex w-[360px] flex-col gap-3 p-4">
       <header className="flex items-center gap-2.5">
         <img src="/icons/icon-48.png" alt="" width={28} height={28} />
         <h1 className="text-[15px] font-semibold tracking-tight text-ink">{t("appName")}</h1>
       </header>
+      {state.phase === "idle" ? <Idle {...p} state={state} /> : <Active {...p} />}
       <section className="flex items-center justify-between gap-3 rounded-s border border-line bg-card px-3.5 py-3 text-[13px]">
-        {shortcut ? (
+        {p.shortcut ? (
           <span className="text-text2" id="shortcut" data-testid="shortcut">
-            {t("settingsShortcutLabel", { keys: shortcut })}
+            {t("settingsShortcutLabel", { keys: p.shortcut })}
           </span>
         ) : (
           <span className="text-muted" id="shortcut" data-testid="shortcut">
             {t("settingsNoShortcutLabel")}
           </span>
         )}
-        <button
-          type="button"
-          onClick={onOpenShortcuts}
-          aria-describedby="shortcut"
-          className="shrink-0 cursor-pointer rounded-xs px-1.5 py-0.5 font-medium text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent active:text-accent-pressed"
-        >
-          {shortcut ? t("popupChangeShortcut") : t("popupSetShortcut")}
-        </button>
+        <Button kind="link" onClick={p.actions.openShortcuts} describedBy="shortcut">
+          {p.shortcut ? t("popupChangeShortcut") : t("popupSetShortcut")}
+        </Button>
       </section>
     </main>
   );
+}
+
+function Idle({ t, state, settings, micPermission, interrupted, actions }: PopupProps & { state: Extract<RecState, { phase: "idle" }> }) {
+  const sources: { value: Source; label: string }[] = [
+    { value: "tab", label: t("popupSourceTab") },
+    { value: "window", label: t("modeWindow") },
+    { value: "screen", label: t("modeScreen") },
+  ];
+  const countdowns = COUNTDOWNS.map((n) => ({ value: n as number, label: n === 0 ? t("settingsCountdownOff") : t("settingsSeconds", { seconds: n }) }));
+  const micOn = settings.microphone && micPermission === "granted";
+  return (
+    <>
+      {interrupted.map((e) => (
+        <section key={e.id} data-testid="interrupted" className="flex flex-col gap-2.5 rounded-s bg-warn-bg px-3.5 py-3 text-[13px] text-ink">
+          <p>{t("popupInterrupted", { duration: clock(interruptedMs(e)) })}</p>
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => actions.forget(e.id)} testId="forget">
+              {t("menuDiscard")}
+            </Button>
+            <Button kind="primary" onClick={() => actions.recover(e.id)} testId="recover">
+              {t("popupRecover")}
+            </Button>
+          </div>
+        </section>
+      ))}
+      <section className="flex flex-col gap-3 rounded-s border border-line bg-card p-3.5">
+        <Segmented label={t("panelModeLabel")} value={settings.source} options={sources} onChange={(source) => actions.changeSettings({ source })} testId="source" />
+        <div className="flex flex-col">
+          <Switch label={settings.source === "tab" ? t("popupTabAudio") : t("popupSystemAudio")} checked={settings.tabAudio} onChange={(tabAudio) => actions.changeSettings({ tabAudio })} testId="tab-audio" />
+          <Switch label={t("popupMicrophone")} checked={micOn} onChange={(on) => (on ? actions.enableMic() : actions.changeSettings({ microphone: false }))} testId="microphone" />
+          {micPermission === "denied" && (
+            <div className="flex items-center justify-between gap-3 px-1 pb-1 text-[12px] text-warn-fg">
+              <span>{t("popupMicBlocked")}</span>
+              <Button kind="link" onClick={actions.openMicSettings}>
+                {t("popupOpenSettings")}
+              </Button>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[13px] text-text2">{t("settingsCountdown")}</span>
+          <div className="w-44">
+            <Segmented label={t("settingsCountdown")} value={settings.countdown} options={countdowns} onChange={(countdown) => actions.changeSettings({ countdown })} testId="countdown" />
+          </div>
+        </div>
+      </section>
+      {state.error && (
+        <p role="alert" data-testid="error" className="rounded-s bg-warn-bg px-3.5 py-2.5 text-[13px] text-warn-fg">
+          {state.error.kind === "space" ? t("popupNoSpace") : t("errorRecord", { detail: state.error.detail })}
+        </p>
+      )}
+      <Button kind="rec" className="h-10" onClick={actions.start} testId="start">
+        {t("panelRecord")}
+      </Button>
+    </>
+  );
+}
+
+function Active({ t, state, now, actions }: PopupProps) {
+  const card = "flex flex-col gap-3 rounded-s border border-line bg-card p-3.5";
+  switch (state.phase) {
+    case "starting":
+    case "countdown":
+      return (
+        <section className={card} data-testid="countdown">
+          <p className="text-[15px] font-medium text-ink" role="status">
+            {state.phase === "countdown" ? t("popupCountdown", { seconds: state.left }) : t("hudStarting")}
+          </p>
+          <Button onClick={actions.stop} testId="cancel">
+            {t("cancel")}
+          </Button>
+        </section>
+      );
+    case "recording":
+      return (
+        <section className={card} data-testid="recording">
+          <div className="flex items-center gap-2.5" role="timer" aria-label={t("hudRecording")}>
+            <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-rec-dot" />
+            <span className="font-mono text-[22px] font-medium tabular-nums text-ink" data-testid="clock">
+              {clock(now - state.startedAt)}
+            </span>
+          </div>
+          {state.mic === "unavailable" && <p className="text-[12px] text-warn-fg" data-testid="mic-unavailable">{t("popupMicUnavailable")}</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={actions.discard} testId="discard">
+              {t("menuDiscard")}
+            </Button>
+            <Button kind="rec" className="h-9" onClick={actions.stop} testId="stop">
+              {t("menuStop")}
+            </Button>
+          </div>
+        </section>
+      );
+    case "finalizing":
+      return (
+        <section className={card}>
+          <p className="text-[13px] text-text2" role="status">
+            {t("hudStopping")}
+          </p>
+        </section>
+      );
+    case "discarded":
+      return (
+        <section className="flex items-center justify-between gap-3 rounded-s border border-line bg-card px-3.5 py-3 text-[13px]" data-testid="discarded">
+          <span className="text-text2" role="status">
+            {t("noticeDiscarded", { duration: clock(state.durationMs) })}
+          </span>
+          <Button kind="link" onClick={actions.undo} testId="undo">
+            {t("noticeUndo")}
+          </Button>
+        </section>
+      );
+    case "idle":
+      return null;
+  }
 }

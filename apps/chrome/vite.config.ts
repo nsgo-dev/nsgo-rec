@@ -11,5 +11,12 @@ export default defineConfig({
     emptyOutDir: true,
     // Chrome 116 is the oldest the manifest allows; top-level await in the popup needs ES2022.
     target: "chrome116",
+    // Pages the manifest does not name: the offscreen document, which the worker creates, and the microphone permission page, which the popup opens.
+    rollupOptions: {
+      input: {
+        offscreen: "src/offscreen/index.html",
+        permission: "src/permission/index.html",
+      },
+    },
   },
 });
