@@ -285,6 +285,11 @@ func (r *portalRecorder) Start(ctx context.Context, t Target, o Options) (Sessio
 	if err != nil {
 		return nil, err
 	}
+	// A region is a rectangle of the display it was drawn on: cropped out of another display's stream it would record the wrong screen.
+	if t.Kind == TargetRegion && portalmsg.PickedOther(t.DisplayID, cs.displayID) {
+		cs.close()
+		return nil, fmt.Errorf("recorder: the region is on display %s, but display %s was picked", t.DisplayID, cs.displayID)
+	}
 	s := newSession(o, enc)
 	c, err := startPortalCapture(cs, t, o.FPS, s.offer)
 	if err != nil {

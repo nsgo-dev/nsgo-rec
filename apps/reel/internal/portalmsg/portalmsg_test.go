@@ -213,3 +213,21 @@ func TestUnmatchedStoresNoToken(t *testing.T) {
 		t.Fatalf("tokens file = %q, %v; want no token", b, err)
 	}
 }
+
+func TestPickedOther(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		want, picked string
+		other        bool
+	}{
+		{"picked the region's display", "DP-1", "DP-1", false},
+		{"picked another display", "DP-1", "eDP-1", true},
+		{"unmatched", "DP-1", "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := PickedOther(c.want, c.picked); got != c.other {
+				t.Fatalf("PickedOther(%q, %q) = %v; want %v", c.want, c.picked, got, c.other)
+			}
+		})
+	}
+}

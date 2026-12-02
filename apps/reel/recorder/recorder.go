@@ -153,7 +153,7 @@ type Recorder interface {
 	Windows(ctx context.Context) ([]WindowInfo, error)
 	// Codecs lists the codecs Options.Codec may name, CodecH264 first.
 	Codecs(ctx context.Context) ([]Codec, error)
-	// Start starts recording t to o.OutPath and returns once frames are being written. Where Caps.PickDisplay or Caps.PickWindow is set, it first opens the system picker for that kind of target and fails with ErrPickerCancelled when the user dismisses it. Where Caps.ExcludesSelf is set, this app's own windows (overlays, borders, the editor) never appear in the recording. ctx bounds only the start, picker included.
+	// Start starts recording t to o.OutPath and returns once frames are being written. Where Caps.PickDisplay or Caps.PickWindow is set, it first opens the system picker for that kind of target and fails with ErrPickerCancelled when the user dismisses it; a TargetRegion fails when the user picks another display than the region's, which Options.Displays tells. Where Caps.ExcludesSelf is set, this app's own windows (overlays, borders, the editor) never appear in the recording. ctx bounds only the start, picker included.
 	Start(ctx context.Context, t Target, o Options) (Session, error)
 }
 

@@ -204,6 +204,9 @@ func TokenKeys(source uint32, hint, picked string, restored bool) (store, spent 
 	return store, spent
 }
 
+// PickedOther reports whether the user picked another display than want, the one a region was drawn on, so that cropping the region out of the picked display's stream would record the wrong screen. picked "", a display MatchDisplay could not name, is not known to be another and passes.
+func PickedOther(want, picked string) bool { return picked != "" && picked != want }
+
 // Tokens is the restore tokens Reel keeps between runs, in a JSON file of its own (portal.json in its configuration directory) rather than in the settings, which other code owns.
 type Tokens struct {
 	path string
