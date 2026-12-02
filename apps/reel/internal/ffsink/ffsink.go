@@ -321,7 +321,7 @@ func (s *Sink) Close() (Stats, error) {
 			s.enc.Abort()
 			return s.Stats(), err
 		}
-		// What was written before the failure is worth keeping, as after a GPU reset; an encoder that cannot finish the file says so and removes it.
+		// What was written before the failure is worth keeping, as after a GPU reset; an encoder that cannot finish the file says so and removes it. On Windows and Linux mediafile's VideoWriter.Close still removes the file after any failed write, so the take is lost there until this calls VideoWriter.ClosePartial from https://github.com/nsgo-dev/nsgo-media/pull/91.
 		if cerr := s.enc.Close(); cerr != nil {
 			return s.Stats(), errors.Join(err, cerr)
 		}
