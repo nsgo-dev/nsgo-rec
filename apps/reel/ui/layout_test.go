@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/mediafake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/fakes/outputfake"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
@@ -167,6 +168,9 @@ func (f fitCheck) hud() {
 	app.Advance(500 * time.Millisecond)
 	toast := app.Surface("id:toast-panel")
 	f.check("discard toast", toast, "id:toast-panel")
+	app.Post(func() { c.Notify(locales.NoticeRecordingKept(c.cx), "", nil) })
+	app.Advance(500 * time.Millisecond)
+	f.check("recording kept toast", app.Surface("id:toast-panel"), "id:toast-panel")
 }
 
 func (f fitCheck) editor() {

@@ -25,6 +25,7 @@ type Media struct {
 	mu      sync.Mutex
 	trims   []Trim
 	renders []Render
+	corrupt map[string]bool
 }
 
 // Trim is one call of Media.Trim.
@@ -48,7 +49,7 @@ func New(w, h int, d time.Duration, fps float64) *Media {
 	return &Media{Info: media.Info{Duration: d, Width: w, Height: h, FPS: fps}}
 }
 
-// Probe returns Info if path exists.
+// Probe returns Info if path exists and was not made Corrupt.
 func (m *Media) Probe(path string) (media.Info, error) {
 	if m.Err != nil {
 		return media.Info{}, m.Err
@@ -56,7 +57,23 @@ func (m *Media) Probe(path string) (media.Info, error) {
 	if _, err := os.Stat(path); err != nil {
 		return media.Info{}, err
 	}
+	m.mu.Lock()
+	bad := m.corrupt[path]
+	m.mu.Unlock()
+	if bad {
+		return media.Info{}, errors.New("mediafake: " + path + " is not a movie")
+	}
 	return m.Info, nil
+}
+
+// Corrupt makes Probe fail for the file at path from now on, as for a recording whose writer could not finish it.
+func (m *Media) Corrupt(path string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.corrupt == nil {
+		m.corrupt = map[string]bool{}
+	}
+	m.corrupt[path] = true
 }
 
 // Trim copies in to out and records the call.

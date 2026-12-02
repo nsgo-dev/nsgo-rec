@@ -86,7 +86,9 @@ type session struct {
 	firstErr chan error
 	writer   FrameWriter
 	openErr  error
-	last     atomic.Int64
+	// encErr is the FrameWriter's first Push error, after which frames are dropped; only the encoder goroutine writes it, and Stop reads it once that goroutine has ended.
+	encErr error
+	last   atomic.Int64
 
 	done     chan error
 	doneOnce sync.Once
@@ -131,9 +133,14 @@ func (s *session) encode() {
 			s.writer, s.openErr = s.enc.Open(EncoderConfig{Path: s.path, Codec: s.codec, W: f.w &^ 1, H: f.h &^ 1, FPS: s.fps})
 			s.firstErr <- s.openErr
 		}
-		if s.writer != nil {
-			s.writer.Push(Frame{Pix: f.px, W: f.w, H: f.h, Stride: f.stride, Format: f.format.pixel(), T: f.t})
-			s.last.Store(int64(f.t))
+		if s.writer != nil && s.encErr == nil {
+			if err := s.writer.Push(Frame{Pix: f.px, W: f.w, H: f.h, Stride: f.stride, Format: f.format.pixel(), T: f.t}); err != nil {
+				// The session ends now, so the user does not record on for nothing after a GPU reset or with the disk full; Stop finishes the file with what was written.
+				s.encErr = fmt.Errorf("recorder: encoding: %w", err)
+				s.deliver(s.encErr)
+			} else {
+				s.last.Store(int64(f.t))
+			}
 		}
 		s.free <- f.px
 	}
@@ -200,23 +207,24 @@ func (s *session) Stop() (string, error) {
 	if s.writer == nil {
 		return "", errors.New("recorder: nothing was recorded")
 	}
+	// After an encoding error the FrameWriter still finishes what it wrote, and the path goes back with the error for the caller to probe.
 	if err := s.writer.Close(); err != nil {
-		return "", err
+		return s.path, errors.Join(s.encErr, err)
 	}
-	return s.path, nil
+	return s.path, s.encErr
 }
 
 // Mark does nothing: the Linux recorders write no pointer sidecar while Caps.Input is false.
 func (s *session) Mark() {}
 
+// Cancel ends the recording and deletes its file; after Stop it only deletes the file, as the caller does with one Stop finished but that does not play.
 func (s *session) Cancel() error {
-	if !s.end() {
-		return nil
-	}
-	s.deliver(nil)
 	var err error
-	if s.writer != nil {
-		err = s.writer.Abort()
+	if s.end() {
+		s.deliver(nil)
+		if s.writer != nil {
+			err = s.writer.Abort()
+		}
 	}
 	if rerr := os.Remove(s.path); rerr != nil && !errors.Is(rerr, os.ErrNotExist) && err == nil {
 		err = rerr

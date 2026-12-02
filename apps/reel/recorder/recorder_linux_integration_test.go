@@ -35,11 +35,12 @@ type countSink struct {
 	closed bool
 }
 
-func (s *countSink) Push(f Frame) {
+func (s *countSink) Push(f Frame) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.frames++
 	s.w, s.h = f.W, f.H
+	return nil
 }
 
 func (s *countSink) Close() error { s.closed = true; return nil }

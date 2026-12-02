@@ -63,11 +63,11 @@ type EncoderConfig struct {
 
 // FrameWriter encodes the frames of one recording. One goroutine calls its methods, one at a time.
 type FrameWriter interface {
-	// Push adds a frame. A writer of constant frame rate places it at the tick its T falls on, counted from the first frame's T, repeating the previous frame over ticks no frame reached and keeping the last of frames that share a tick. It does not report errors: Close does.
-	Push(f Frame)
+	// Push adds a frame. A writer of constant frame rate places it at the tick its T falls on, counted from the first frame's T, repeating the previous frame over ticks no frame reached and keeping the last of frames that share a tick. It returns an error once the writer cannot encode, as after a GPU reset or with the disk full, and the same error for every later frame, which it drops; the recorder then ends the recording instead of capturing on for nothing.
+	Push(f Frame) error
 	// Bytes is the size of what has been written so far, an estimate while recording.
 	Bytes() int64
-	// Close finishes the file at EncoderConfig.Path and reports any error since the first Push.
+	// Close finishes the file at EncoderConfig.Path and reports any error since the first Push. After a Push error it still finishes the file with the frames written before it where the encoder can, returning that error all the same; the file exists exactly when it could.
 	Close() error
 	// Abort stops and deletes what was written.
 	Abort() error

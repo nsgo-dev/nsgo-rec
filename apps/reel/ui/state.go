@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"path/filepath"
@@ -711,7 +712,7 @@ func (c *Controller) poll(sess recorder.Session) {
 	})
 }
 
-// ended takes the end of sess the system reported; ends Stop, Restart and Cancel caused are ignored, as they no longer hold the session. A recording stopped outside the app, as from the menu bar's screen recording indicator, is complete and is kept as Stop keeps it.
+// ended takes the end of sess the system reported; ends Stop, Restart and Cancel caused are ignored, as they no longer hold the session. A recording stopped outside the app, as from the menu bar's screen recording indicator, is complete and is kept as Stop keeps it. A revoked permission throws the recording away and opens the permission window; any other failure, of the capture or of the encoder, keeps what was recorded when it plays (finish).
 func (c *Controller) ended(sess recorder.Session, err error) {
 	if c.session != sess || err == nil {
 		return
@@ -720,9 +721,13 @@ func (c *Controller) ended(sess recorder.Session, err error) {
 		c.Stop()
 		return
 	}
-	c.dropSession()
-	go sess.Cancel()
-	c.fail(err)
+	if errors.Is(err, recorder.ErrPermission) {
+		c.dropSession()
+		go sess.Cancel()
+		c.fail(err)
+		return
+	}
+	c.finish(c.dropSession(), err)
 }
 
 // MarkZoom records a zoom mark at the pointer in the running recording's sidecar, for the zoom-marker shortcut, and flashes the HUD to confirm it; at any other time, or when the recorder writes no sidecar, it does nothing.
@@ -752,22 +757,49 @@ func (c *Controller) Stop() {
 	if c.state.GetUntracked() != StateRecording {
 		return
 	}
-	sess, fps, target := c.dropSession(), c.recFPS, c.target.GetUntracked()
+	c.finish(c.dropSession(), nil)
+}
+
+// finish stops sess, whose recording ended with cause (nil for the user's Stop), and opens its file in the editor. When the recording failed, or Stop did, the file is kept only when it plays, with a notice that the recording ended early: a display unplugged, a GPU reset or a full disk then leaves what was recorded instead of nothing. A file that does not play is deleted, with its sidecar, and the failure is reported.
+func (c *Controller) finish(sess recorder.Session, cause error) {
+	fps, target := c.recFPS, c.target.GetUntracked()
 	c.state.Set(StateStopping)
 	go func() {
 		path, err := sess.Stop()
+		if cause == nil {
+			cause = err
+		}
+		kept := cause == nil || c.playable(path)
+		if !kept {
+			if rerr := sess.Cancel(); rerr != nil {
+				cause = errors.Join(cause, rerr)
+			}
+		}
 		c.cx.Post(func() {
 			if c.state.GetUntracked() != StateStopping {
 				return
 			}
-			if err != nil {
-				c.fail(err)
+			if !kept {
+				c.fail(cause)
 				return
 			}
 			c.masterFPS, c.masterTarget = fps, target
 			c.OpenEditor(path)
+			if cause != nil {
+				log.Printf("ui: kept a recording that ended early: %v", cause)
+				c.Notify(locales.NoticeRecordingKept(c.cx), "", nil)
+			}
 		})
 	}()
+}
+
+// playable reports whether the recording at path can be opened in the editor: the media layer reads it and it lasts. It runs on any goroutine.
+func (c *Controller) playable(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := c.deps.Media.Probe(path)
+	return err == nil && info.Duration > 0
 }
 
 // DiscardRecording ends the running recording and throws it away after UndoWindow: the file is finished, the overlay closes and a notice offers Undo, which opens it in the editor (UndoDiscardRecording). A new selection deletes it at once.
@@ -782,6 +814,12 @@ func (c *Controller) DiscardRecording() {
 	c.state.Set(StateStopping)
 	go func() {
 		path, err := sess.Stop()
+		if err != nil {
+			// The user is throwing the recording away, so what a failed Stop left of it goes now rather than with the cache's cleanup.
+			if rerr := sess.Cancel(); rerr != nil {
+				err = errors.Join(err, rerr)
+			}
+		}
 		c.cx.Post(func() {
 			if gen != c.gen || c.state.GetUntracked() != StateStopping {
 				if err == nil {

@@ -17,6 +17,7 @@ noticeSaved: "已儲存到 {folder}"
 noticeDiscarded: "已捨棄 {duration} 的錄影"
 noticeUndo: "還原"
 noticeCodecFallback: "此電腦無法使用 HEVC，Reel 改用 H.264 錄製"
+noticeRecordingKept: "錄製意外停止，已錄下的內容已保留。"
 
 # ---- Errors ----
 

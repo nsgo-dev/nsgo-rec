@@ -161,12 +161,12 @@ type Recorder interface {
 type Session interface {
 	// Stats returns the progress so far; it does not block.
 	Stats() Stats
-	// Stop ends the recording and blocks until the file is complete, returning its path, Options.OutPath.
+	// Stop ends the recording and blocks until the file is complete, returning its path, Options.OutPath. It returns the path with its error too, after a failure Done reported or one of its own: the recorder then finished what the file holds as far as it could, and the file may play, be broken or be missing, which the caller finds out by probing it before keeping it or calling Cancel.
 	Stop() (path string, err error)
 	// Cancel ends the recording and deletes its file, and its pointer sidecar when it records one.
 	Cancel() error
 	// Mark records a zoom mark at the pointer's position now in the pointer sidecar, for the zoom-marker shortcut; a session that records no sidecar (Options.Input unset, or Caps.Input false) ignores it. It does not block.
 	Mark()
-	// Done delivers one value and then closes: nil after Stop or Cancel has ended the recording; an error wrapping ErrStoppedBySystem when the recording was stopped outside the app and its file is complete; or the error that ended it when it failed, as when the permission is revoked or the display is unplugged, whose file is incomplete and which Cancel removes.
+	// Done delivers one value and then closes: nil after Stop or Cancel has ended the recording; an error wrapping ErrStoppedBySystem when the recording was stopped outside the app, as when the target display or window went away, and its file is complete; or, as soon as it happens, the error that ended it when it failed, as when the permission is revoked, the capture fails or the encoder cannot write, after which the caller calls Stop to finish what was written, and keeps it or calls Cancel to remove it.
 	Done() <-chan error
 }

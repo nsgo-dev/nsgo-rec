@@ -42,6 +42,9 @@ noticeUndo:
 noticeCodecFallback:
   message: "HEVC isn't available on this computer, so Reel records in H.264"
   description: A toast when a recording starts in H.264 because the codec chosen in the settings, HEVC, cannot be encoded on this computer, as when it was chosen on another one; the settings switch to H.264 too. Shown once.
+noticeRecordingKept:
+  message: The recording stopped unexpectedly. What was recorded is kept.
+  description: A toast over the processing panel when a recording ended by itself because something failed (a display was unplugged, the graphics card reset, the disk filled up) and Reel kept the part recorded before it.
 
 # ---- Errors ----
 

@@ -18,6 +18,7 @@ noticeSaved: "Zapisano w {folder}"
 noticeDiscarded: "Odrzucono nagranie {duration}"
 noticeUndo: "Cofnij"
 noticeCodecFallback: "HEVC nie jest dostępny na tym komputerze, więc Reel nagrywa w H.264"
+noticeRecordingKept: "Nagrywanie nieoczekiwanie się zatrzymało. To, co zostało nagrane, zachowano."
 
 # ---- Errors ----
 
