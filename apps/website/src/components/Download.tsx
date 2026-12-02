@@ -1,12 +1,10 @@
 import { useState, type KeyboardEvent } from 'react'
 import { RELEASES_URL, REPO_URL, type Dict } from '../i18n'
+import { PLATFORMS, useVisitorPlatform, type Platform } from '../platform'
 import { useLatestRelease } from '../release'
 import { DownloadIcon, GitHubIcon } from './icons'
 import { SectionHead } from './SectionHead'
 import { clock, useTicker } from './useTicker'
-
-type Platform = 'mac' | 'windows' | 'linux'
-const PLATFORMS: readonly Platform[] = ['mac', 'windows', 'linux']
 
 function ScreenContent({ time }: { time: string }) {
   return (
@@ -51,7 +49,7 @@ function MacArt({ time }: { time: string }) {
 
 function DesktopArt({ time }: { time: string }) {
   return (
-    <div className="flex flex-col items-center opacity-60 grayscale-[0.4]" style={{ animation: 'floatsm 4s ease-in-out infinite' }}>
+    <div className="flex flex-col items-center" style={{ animation: 'floatsm 4s ease-in-out infinite' }}>
       <div className="box-border flex h-[142px] w-[236px] flex-col rounded-[10px] bg-[#1F2937] p-1.5">
         <div className="min-h-0 flex-1">
           <ScreenContent time={time} />
@@ -64,18 +62,23 @@ function DesktopArt({ time }: { time: string }) {
   )
 }
 
-function MacPanel({ t }: { t: Dict }) {
+const primaryClass = 'btn flex h-[54px] items-center gap-2.5 rounded-[27px] bg-accent px-[26px] text-base font-bold text-white no-underline shadow-glow'
+const secondaryClass = 'btn flex h-[54px] items-center gap-2 rounded-[27px] border border-black/10 bg-white px-[22px] text-[15px] font-semibold text-ink no-underline'
+const smallClass = 'btn flex h-10 items-center gap-2 rounded-[20px] border border-black/10 bg-white px-4 text-sm font-semibold text-ink no-underline'
+
+// The platform's download: its installer from the latest release, else the release's page or GitHub Releases while there is none or it is loading.
+function PlatformPanel({ t, plat }: { t: Dict; plat: Platform }) {
   const { data } = useLatestRelease()
-  const d = t.download.mac
-  const primaryClass = 'btn flex h-[54px] items-center gap-2.5 rounded-[27px] bg-accent px-[26px] text-base font-bold text-white no-underline shadow-glow'
-  const secondaryClass = 'btn flex h-[54px] items-center gap-2 rounded-[27px] border border-black/10 bg-white px-[22px] text-[15px] font-semibold text-ink no-underline'
+  const d = t.download
+  const asset = data ? { mac: data.assets.mac, windows: data.assets.windows, linux: data.assets.deb }[plat] : null
+  const others = plat === 'linux' && data ? ([[d.linux.appImage, data.assets.appImage], [d.linux.arch, data.assets.arch]] as const) : []
   return (
     <>
       <div className="flex flex-wrap justify-center gap-3">
-        {data?.macAsset ? (
-          <a href={data.macAsset.url} className={primaryClass}>
+        {asset && data ? (
+          <a href={asset.url} className={primaryClass}>
             <DownloadIcon />
-            {d.ctaVersion.replace('{version}', data.version)}
+            {plat === 'linux' ? d.linux.deb : d.ctaVersion.replace('{version}', data.version)}
           </a>
         ) : (
           <a href={data?.pageUrl ?? RELEASES_URL} className={primaryClass}>
@@ -88,17 +91,32 @@ function MacPanel({ t }: { t: Dict }) {
           {d.source}
         </a>
       </div>
+      {others.some(([, a]) => a) && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {others.map(([label, a]) =>
+            a ? (
+              <a key={label} href={a.url} className={smallClass}>
+                <DownloadIcon size={14} />
+                {label}
+              </a>
+            ) : null,
+          )}
+        </div>
+      )}
       {data === null && <p className="m-0 max-w-[34em] text-sm text-muted">{d.noRelease}</p>}
-      <div className="text-[13px] font-semibold text-muted">{d.meta}</div>
+      {plat === 'linux' && <p className="m-0 max-w-[34em] text-sm text-balance text-muted">{d.linux.note}</p>}
+      <div className="text-[13px] font-semibold text-balance text-muted">{d[plat].meta}</div>
     </>
   )
 }
 
 export function Download({ t }: { t: Dict }) {
-  const [plat, setPlat] = useState<Platform>('mac')
+  // The visitor's own platform is open until they choose another.
+  const visitor = useVisitorPlatform()
+  const [chosen, setPlat] = useState<Platform | null>(null)
+  const plat = chosen ?? visitor
   const time = clock(useTicker())
-  const label: Record<Platform, string> = { mac: t.download.mac.tab, windows: t.download.soon.windows, linux: t.download.soon.linux }
-  const title = plat === 'mac' ? t.download.mac.title : t.download.soon.title.replace('{platform}', label[plat])
+  const title = t.download[plat].title
 
   // Arrow keys move between tabs, as the WAI-ARIA tabs pattern expects.
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -130,8 +148,7 @@ export function Download({ t }: { t: Dict }) {
                 onClick={() => setPlat(p)}
                 className={`flex h-11 cursor-pointer items-center gap-2 rounded-[22px] border-0 px-[22px] text-[15px] font-bold transition-[background,color,box-shadow] duration-250 ${on ? 'bg-accent text-white shadow-[0_6px_16px_var(--color-glow)]' : 'bg-transparent text-ink'}`}
               >
-                {label[p]}
-                {p !== 'mac' && <span className={`rounded-md px-1.5 text-[11px] ${on ? 'bg-white/20' : 'bg-soft text-accent'}`}>{t.download.soon.badge}</span>}
+                {t.download[p].tab}
               </button>
             )
           })}
@@ -148,17 +165,7 @@ export function Download({ t }: { t: Dict }) {
               {plat === 'mac' ? <MacArt time={time} /> : <DesktopArt time={time} />}
             </div>
             <div className="text-2xl font-extrabold">{title}</div>
-            {plat === 'mac' ? (
-              <MacPanel t={t} />
-            ) : (
-              <>
-                <a href={REPO_URL} className="btn flex h-[54px] items-center gap-2.5 rounded-[27px] border border-black/10 bg-white px-[26px] text-base font-bold text-ink no-underline">
-                  <GitHubIcon />
-                  {t.download.soon.cta}
-                </a>
-                <div className="max-w-[34em] text-[13px] font-semibold text-muted">{t.download.soon.meta}</div>
-              </>
-            )}
+            <PlatformPanel t={t} plat={plat} />
           </div>
         </div>
       </div>

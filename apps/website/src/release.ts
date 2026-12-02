@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
 
-const LATEST_RELEASE_API = 'https://api.github.com/repos/nsgo-dev/nsgo-reel/releases/latest'
+const LATEST_RELEASE_API = 'https://api.github.com/repos/nsgo-dev/reel-app/releases/latest'
 
 interface GitHubAsset {
   name: string
@@ -13,16 +13,40 @@ interface GitHubRelease {
   assets: GitHubAsset[]
 }
 
+export interface ReleaseAsset {
+  name: string
+  url: string
+}
+
+// The installers the release workflow attaches, named reel-<version>-<target>; each is null when the release lacks it.
+export interface ReleaseAssets {
+  mac: ReleaseAsset | null
+  windows: ReleaseAsset | null
+  deb: ReleaseAsset | null
+  arch: ReleaseAsset | null
+  appImage: ReleaseAsset | null
+}
+
 export interface LatestRelease {
   version: string
   pageUrl: string
-  macAsset: { name: string; url: string } | null
+  assets: ReleaseAssets
 }
 
-// Prefer a disk image, then a zipped app; a name that says it is for another platform is skipped.
-function pickMacAsset(assets: GitHubAsset[]): GitHubAsset | undefined {
-  const forMac = assets.filter((a) => !/windows|win64|linux|\.exe$|\.msi$|\.deb$|\.rpm$|\.appimage$/i.test(a.name))
-  return forMac.find((a) => /\.dmg$/i.test(a.name)) ?? forMac.find((a) => /\.zip$/i.test(a.name) && /mac|darwin|arm64|reel/i.test(a.name))
+const PATTERNS: Record<keyof ReleaseAssets, RegExp> = {
+  mac: /-macos-arm64\.dmg$/i,
+  windows: /-windows-x64-setup\.exe$/i,
+  deb: /-linux-x64\.deb$/i,
+  arch: /-linux-x64\.pkg\.tar\.(gz|zst)$/i,
+  appImage: /-linux-x64\.AppImage$/i,
+}
+
+function pickAssets(assets: GitHubAsset[]): ReleaseAssets {
+  const pick = (pattern: RegExp) => {
+    const a = assets.find((asset) => pattern.test(asset.name))
+    return a ? { name: a.name, url: a.browser_download_url } : null
+  }
+  return { mac: pick(PATTERNS.mac), windows: pick(PATTERNS.windows), deb: pick(PATTERNS.deb), arch: pick(PATTERNS.arch), appImage: pick(PATTERNS.appImage) }
 }
 
 // GitHub answers 404 while the repository has no release; that is a normal state, not an error.
@@ -31,16 +55,11 @@ async function fetchLatestRelease(): Promise<LatestRelease | null> {
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`GitHub releases: ${res.status}`)
   const release = (await res.json()) as GitHubRelease
-  const asset = pickMacAsset(release.assets)
-  return {
-    version: release.tag_name,
-    pageUrl: release.html_url,
-    macAsset: asset ? { name: asset.name, url: asset.browser_download_url } : null,
-  }
+  return { version: release.tag_name, pageUrl: release.html_url, assets: pickAssets(release.assets) }
 }
 
 export const latestReleaseQuery = queryOptions({
-  queryKey: ['github', 'nsgo-reel', 'latest-release'],
+  queryKey: ['github', 'reel-app', 'latest-release'],
   queryFn: fetchLatestRelease,
   staleTime: 10 * 60 * 1000,
   retry: 1,

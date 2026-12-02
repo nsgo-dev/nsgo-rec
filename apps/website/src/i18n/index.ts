@@ -21,7 +21,7 @@ export type { Card, Dict } from './dict'
 export { LANGS, LANG_INFO, isLang, isPageLang, langFromPath, preferredLang, type Lang, type LangInfo } from './langs'
 
 export const SITE_URL = 'https://reel.nsgo.dev'
-export const REPO_URL = 'https://github.com/nsgo-dev/nsgo-reel'
+export const REPO_URL = 'https://github.com/nsgo-dev/reel-app'
 export const RELEASES_URL = `${REPO_URL}/releases`
 export const NSGO_URL = 'https://github.com/nsgo-dev/nsgo'
 export const ZOOM_ISSUE_URL = `${REPO_URL}/issues/3`

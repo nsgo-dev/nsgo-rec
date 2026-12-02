@@ -175,9 +175,10 @@ function PanelCard({ t }: { t: Dict }) {
   )
 }
 
-function ComingSoon({ t }: { t: Dict }) {
-  const s = t.features.soon
-  const item = 'flex items-center gap-2 rounded-[18px] border border-dashed border-accent/40 bg-white/70 px-4 py-2.5 text-[15px] font-bold text-ink'
+// What came after the first features: zoom, and Windows and Linux, which lead to their downloads.
+function Added({ t }: { t: Dict }) {
+  const s = t.features.added
+  const item = 'flex items-center gap-2 rounded-[18px] border border-accent/25 bg-white/70 px-4 py-2.5 text-[15px] font-bold text-ink'
   return (
     <div className="reveal flex flex-wrap items-center justify-center gap-3">
       <span className="flex h-7 items-center rounded-[14px] bg-accent px-3 text-[13px] font-bold text-white">{s.label}</span>
@@ -192,14 +193,14 @@ function ComingSoon({ t }: { t: Dict }) {
           <ArrowIcon size={12} />
         </span>
       </a>
-      <span className={item}>
+      <a href="#download" className={`${item} nl no-underline`}>
         <MonitorIcon />
         {s.windows}
-      </span>
-      <span className={item}>
+      </a>
+      <a href="#download" className={`${item} nl no-underline`}>
         <TerminalIcon />
         {s.linux}
-      </span>
+      </a>
     </div>
   )
 }
@@ -214,7 +215,7 @@ export function Features({ t }: { t: Dict }) {
         <TrimCard t={t} />
         <PanelCard t={t} />
       </div>
-      <ComingSoon t={t} />
+      <Added t={t} />
     </section>
   )
 }
