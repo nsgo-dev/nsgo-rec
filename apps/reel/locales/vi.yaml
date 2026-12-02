@@ -29,6 +29,7 @@ errorFolder: "Reel không thể chọn thư mục: {detail}"
 errorOpen: "Reel không thể mở bản ghi: {detail}"
 errorCaptureRefused: "Hệ thống không cho phép Reel ghi màn hình."
 errorNoDisplay: "Không có màn hình nào để ghi."
+errorNoEncoder: "Reel không thể ghi vì không tìm thấy bộ mã hóa video nào trên hệ thống này."
 errorOK: "OK"
 
 # ---- Selection overlay and its toolbar ----

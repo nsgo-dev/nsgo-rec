@@ -29,6 +29,7 @@ errorFolder: "Reel เลือกโฟลเดอร์ไม่ได้: {d
 errorOpen: "Reel เปิดคลิปไม่ได้: {detail}"
 errorCaptureRefused: "ระบบไม่อนุญาตให้ Reel อัดหน้าจอ"
 errorNoDisplay: "ไม่มีจอแสดงผลให้อัด"
+errorNoEncoder: "Reel อัดไม่ได้ เพราะไม่พบตัวเข้ารหัสวิดีโอในระบบนี้"
 errorOK: "ตกลง"
 
 # ---- Selection overlay and its toolbar ----

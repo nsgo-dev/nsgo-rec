@@ -1,4 +1,4 @@
-//go:build windows
+//go:build windows || linux
 
 package recorder
 
@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/ffsink"
 )
 
-// The Windows recorder writes its MP4 through ffsink, FFmpeg by way of nsgo-media. ffsink does not import this package, so the recorder registers it here itself and the app needs no extra import; tests register their own Encoder over it.
+// The Windows and Linux recorders write their MP4 through ffsink, FFmpeg by way of nsgo-media. ffsink does not import this package, so the recorder registers it here itself and the app needs no extra import; tests register their own Encoder over it.
 func init() { RegisterEncoder(ffsinkEncoder{}) }
 
 // ffsinkEncoder is the Encoder on ffsink.
@@ -50,6 +50,8 @@ func (w *ffsinkWriter) Push(f Frame) {
 		format = ffsink.BGRX
 	case PixelRGBA:
 		format = ffsink.RGBA
+	case PixelRGBX:
+		format = ffsink.RGBX
 	default:
 		w.err = fmt.Errorf("recorder: the encoder takes no %v frames", f.Format)
 		return

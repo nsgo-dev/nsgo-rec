@@ -20,6 +20,19 @@ const (
 	pixRGBA
 )
 
+// pixel is f as the PixelFormat a FrameWriter takes.
+func (f pixFormat) pixel() PixelFormat {
+	switch f {
+	case pixBGRA:
+		return PixelBGRA
+	case pixRGBx:
+		return PixelRGBX
+	case pixRGBA:
+		return PixelRGBA
+	}
+	return PixelBGRX
+}
+
 // frame is one captured image: w×h pixels of format, rows stride bytes apart, taken t after the recording's clock started.
 type frame struct {
 	px     []byte

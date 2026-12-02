@@ -40,6 +40,8 @@ const (
 	BGRX
 	// RGBA is red, green, blue and premultiplied alpha.
 	RGBA
+	// RGBX is red, green, blue and an unused byte, as PipeWire's RGBx delivers; the frame is opaque.
+	RGBX
 )
 
 // ErrClosed is what Push, Close and Abort return once the Sink was closed or aborted.
@@ -235,7 +237,7 @@ func (s *Sink) Push(px []byte, w, h, stride int, format PixFmt, t time.Duration)
 
 // checkFrame rejects a frame whose buffer is too short for its size.
 func checkFrame(px []byte, w, h, stride int, format PixFmt) error {
-	if format < BGRA || format > RGBA {
+	if format < BGRA || format > RGBX {
 		return fmt.Errorf("ffsink: unknown pixel format %d", format)
 	}
 	if w <= 0 || h <= 0 || stride < 4*w {
@@ -447,6 +449,10 @@ func swizzle(dst []byte, dstStride int, src []byte, srcStride, w, h int, format 
 		switch format {
 		case RGBA:
 			copy(d, s)
+		case RGBX:
+			for i := 0; i < len(d); i += 4 {
+				d[i], d[i+1], d[i+2], d[i+3] = s[i], s[i+1], s[i+2], 0xff
+			}
 		case BGRA, BGRX:
 			var alpha uint32
 			if format == BGRX {

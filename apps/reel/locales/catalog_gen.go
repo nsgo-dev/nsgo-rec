@@ -3705,6 +3705,7 @@ const (
 	textNoticeUndo
 	textErrorCaptureRefused
 	textErrorNoDisplay
+	textErrorNoEncoder
 	textErrorOK
 	textOverlayLabel
 	textOverlayHintRegionNew
@@ -3866,6 +3867,7 @@ var keyOfText = [numTexts]string{
 	"noticeUndo",
 	"errorCaptureRefused",
 	"errorNoDisplay",
+	"errorNoEncoder",
 	"errorOK",
 	"overlayLabel",
 	"overlayHintRegionNew",
@@ -4025,6 +4027,7 @@ var textsEn = i18n.NewTexts(""+
 	"Undo"+
 	"The system didn't allow Reel to record the screen."+
 	"There is no display to record."+
+	"Reel can't record because it found no video encoder on this system."+
 	"OK"+
 	"Choose what to record"+
 	"Drag anywhere for a new selection"+
@@ -4181,6 +4184,7 @@ var textsEn = i18n.NewTexts(""+
 		4,
 		50,
 		30,
+		67,
 		2,
 		21,
 		33,
@@ -4340,6 +4344,7 @@ var textsDe = i18n.NewTexts(""+
 	"Rückgängig"+
 	"Das System hat Reel die Bildschirmaufnahme nicht erlaubt."+
 	"Es ist kein Bildschirm zum Aufnehmen vorhanden."+
+	"Reel kann nicht aufnehmen, weil auf diesem System kein Video-Encoder gefunden wurde."+
 	"OK"+
 	"Wähle, was du aufnehmen willst"+
 	"Irgendwo ziehen für neue Auswahl"+
@@ -4496,6 +4501,7 @@ var textsDe = i18n.NewTexts(""+
 		12,
 		57,
 		47,
+		84,
 		2,
 		31,
 		33,
@@ -4655,6 +4661,7 @@ var textsEs = i18n.NewTexts(""+
 	"Deshacer"+
 	"El sistema no ha permitido que Reel grabe la pantalla."+
 	"No hay ninguna pantalla que grabar."+
+	"Reel no puede grabar porque no ha encontrado ningún codificador de vídeo en este sistema."+
 	"Aceptar"+
 	"Elige qué grabar"+
 	"Arrastra donde quieras para seleccionar"+
@@ -4811,6 +4818,7 @@ var textsEs = i18n.NewTexts(""+
 		8,
 		54,
 		35,
+		91,
 		7,
 		17,
 		39,
@@ -4970,6 +4978,7 @@ var textsFr = i18n.NewTexts(""+
 	"Annuler"+
 	"Le système n’a pas autorisé Reel à enregistrer l’écran."+
 	"Aucun écran à enregistrer."+
+	"Reel ne peut pas enregistrer, car aucun encodeur vidéo n’a été trouvé sur ce système."+
 	"OK"+
 	"Choisissez quoi enregistrer"+
 	"Glissez n’importe où pour sélectionner"+
@@ -5126,6 +5135,7 @@ var textsFr = i18n.NewTexts(""+
 		7,
 		63,
 		28,
+		92,
 		2,
 		27,
 		42,
@@ -5285,6 +5295,7 @@ var textsId = i18n.NewTexts(""+
 	"Urungkan"+
 	"Sistem tidak mengizinkan Reel merekam layar."+
 	"Tidak ada layar untuk direkam."+
+	"Reel tidak dapat merekam karena tidak menemukan encoder video di sistem ini."+
 	"OK"+
 	"Pilih yang akan direkam"+
 	"Seret di mana saja untuk pilihan baru"+
@@ -5441,6 +5452,7 @@ var textsId = i18n.NewTexts(""+
 		8,
 		44,
 		30,
+		76,
 		2,
 		23,
 		37,
@@ -5600,6 +5612,7 @@ var textsIt = i18n.NewTexts(""+
 	"Annulla"+
 	"Il sistema non ha consentito a Reel di registrare lo schermo."+
 	"Nessuno schermo da registrare."+
+	"Reel non può registrare perché non ha trovato alcun encoder video su questo sistema."+
 	"OK"+
 	"Scegli cosa registrare"+
 	"Trascina ovunque per una nuova selezione"+
@@ -5756,6 +5769,7 @@ var textsIt = i18n.NewTexts(""+
 		7,
 		61,
 		30,
+		86,
 		2,
 		22,
 		40,
@@ -5915,6 +5929,7 @@ var textsJa = i18n.NewTexts(""+
 	"取り消す"+
 	"システムが Reel による画面の録画を許可しませんでした。"+
 	"録画できるディスプレイがありません。"+
+	"このシステムにビデオエンコーダが見つからないため、Reel は録画できません。"+
 	"OK"+
 	"録画する対象を選択"+
 	"どこでもドラッグして新しく選択"+
@@ -6071,6 +6086,7 @@ var textsJa = i18n.NewTexts(""+
 		12,
 		78,
 		54,
+		107,
 		2,
 		27,
 		45,
@@ -6230,6 +6246,7 @@ var textsKo = i18n.NewTexts(""+
 	"실행 취소"+
 	"시스템이 Reel의 화면 녹화를 허용하지 않았습니다."+
 	"녹화할 디스플레이가 없습니다."+
+	"이 시스템에서 비디오 인코더를 찾을 수 없어 Reel이 녹화할 수 없습니다."+
 	"확인"+
 	"녹화할 대상 선택"+
 	"아무 곳이나 드래그하여 새로 선택"+
@@ -6386,6 +6403,7 @@ var textsKo = i18n.NewTexts(""+
 		13,
 		67,
 		42,
+		96,
 		6,
 		23,
 		46,
@@ -6545,6 +6563,7 @@ var textsPl = i18n.NewTexts(""+
 	"Cofnij"+
 	"System nie pozwolił aplikacji Reel nagrywać ekranu."+
 	"Brak ekranu do nagrania."+
+	"Reel nie może nagrywać, ponieważ w tym systemie nie znaleziono kodera wideo."+
 	"OK"+
 	"Wybierz, co nagrać"+
 	"Przeciągnij gdziekolwiek, by zaznaczyć od nowa"+
@@ -6701,6 +6720,7 @@ var textsPl = i18n.NewTexts(""+
 		6,
 		53,
 		24,
+		79,
 		2,
 		19,
 		48,
@@ -6860,6 +6880,7 @@ var textsPtBR = i18n.NewTexts(""+
 	"Desfazer"+
 	"O sistema não permitiu que o Reel gravasse a tela."+
 	"Não há nenhuma tela para gravar."+
+	"O Reel não pode gravar porque não encontrou nenhum codificador de vídeo neste sistema."+
 	"OK"+
 	"Escolha o que gravar"+
 	"Arraste em qualquer lugar para selecionar"+
@@ -7016,6 +7037,7 @@ var textsPtBR = i18n.NewTexts(""+
 		8,
 		51,
 		34,
+		89,
 		2,
 		20,
 		41,
@@ -7175,6 +7197,7 @@ var textsRu = i18n.NewTexts(""+
 	"Вернуть"+
 	"Система не разрешила Reel записывать экран."+
 	"Нет экрана для записи."+
+	"Reel не может записывать: в системе не найден видеокодировщик."+
 	"ОК"+
 	"Выберите, что записывать"+
 	"Тяните где угодно, чтобы выделить заново"+
@@ -7331,6 +7354,7 @@ var textsRu = i18n.NewTexts(""+
 		14,
 		76,
 		40,
+		110,
 		4,
 		45,
 		74,
@@ -7490,6 +7514,7 @@ var textsTh = i18n.NewTexts(""+
 	"เลิกทำ"+
 	"ระบบไม่อนุญาตให้ Reel อัดหน้าจอ"+
 	"ไม่มีจอแสดงผลให้อัด"+
+	"Reel อัดไม่ได้ เพราะไม่พบตัวเข้ารหัสวิดีโอในระบบนี้"+
 	"ตกลง"+
 	"เลือกสิ่งที่จะอัด"+
 	"ลากที่ใดก็ได้เพื่อเลือกใหม่"+
@@ -7646,6 +7671,7 @@ var textsTh = i18n.NewTexts(""+
 		18,
 		81,
 		57,
+		141,
 		12,
 		51,
 		81,
@@ -7805,6 +7831,7 @@ var textsTr = i18n.NewTexts(""+
 	"Geri Al"+
 	"Sistem, Reel'in ekranı kaydetmesine izin vermedi."+
 	"Kaydedilecek ekran yok."+
+	"Reel kayıt yapamıyor çünkü bu sistemde bir video kodlayıcı bulamadı."+
 	"Tamam"+
 	"Neyi kaydedeceğinizi seçin"+
 	"Yeni seçim için herhangi bir yere sürükleyin"+
@@ -7961,6 +7988,7 @@ var textsTr = i18n.NewTexts(""+
 		7,
 		50,
 		23,
+		76,
 		5,
 		28,
 		48,
@@ -8120,6 +8148,7 @@ var textsVi = i18n.NewTexts(""+
 	"Hoàn tác"+
 	"Hệ thống không cho phép Reel ghi màn hình."+
 	"Không có màn hình nào để ghi."+
+	"Reel không thể ghi vì không tìm thấy bộ mã hóa video nào trên hệ thống này."+
 	"OK"+
 	"Chọn nội dung cần ghi"+
 	"Kéo ở bất kỳ đâu để chọn vùng mới"+
@@ -8276,6 +8305,7 @@ var textsVi = i18n.NewTexts(""+
 		10,
 		50,
 		37,
+		94,
 		2,
 		27,
 		50,
@@ -8435,6 +8465,7 @@ var textsZhHans = i18n.NewTexts(""+
 	"撤销"+
 	"系统不允许 Reel 录制屏幕。"+
 	"没有可录制的显示器。"+
+	"Reel 无法录制，因为在此系统上找不到视频编码器。"+
 	"好"+
 	"选择要录制的内容"+
 	"在任意处拖动以重新框选"+
@@ -8591,6 +8622,7 @@ var textsZhHans = i18n.NewTexts(""+
 		6,
 		36,
 		30,
+		68,
 		3,
 		24,
 		33,
@@ -8750,6 +8782,7 @@ var textsZhHant = i18n.NewTexts(""+
 	"還原"+
 	"系統不允許 Reel 錄製螢幕。"+
 	"沒有可錄製的顯示器。"+
+	"Reel 無法錄製，因為在此系統上找不到視訊編碼器。"+
 	"好"+
 	"選擇要錄製的內容"+
 	"在任意處拖曳以重新選取"+
@@ -8906,6 +8939,7 @@ var textsZhHant = i18n.NewTexts(""+
 		6,
 		36,
 		30,
+		68,
 		3,
 		24,
 		33,
@@ -9966,6 +10000,15 @@ func ErrorNoDisplay(cx *core.Scope) string { return For(cx).ErrorNoDisplay() }
 
 // ErrorNoDisplay is the package's ErrorNoDisplay in the language of msgs.
 func (msgs Messages) ErrorNoDisplay() string { return msgs.text(textErrorNoDisplay) }
+
+// ErrorNoEncoder says "Reel can't record because it found no video encoder on this system."
+// in the language the app shows under cx.
+//
+// An alert when the user starts a recording on a system where no video encoder (H.264 or HEVC) is available, so nothing can be recorded.
+func ErrorNoEncoder(cx *core.Scope) string { return For(cx).ErrorNoEncoder() }
+
+// ErrorNoEncoder is the package's ErrorNoEncoder in the language of msgs.
+func (msgs Messages) ErrorNoEncoder() string { return msgs.text(textErrorNoEncoder) }
 
 // ErrorOK says "OK"
 // in the language the app shows under cx.

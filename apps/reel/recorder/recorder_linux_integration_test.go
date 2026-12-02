@@ -18,44 +18,49 @@ import (
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/internal/x11"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 )
 
 // These tests read a real X server (Xvfb in CI) and a real PipeWire daemon. CI runs them as:
 //
 //	dbus-run-session -- xvfb-run go test -tags integration ./recorder/ ./input/
 //
-// with pipewire, wireplumber and a GStreamer pipewiresink test source running; see .github/workflows/ci.yml. The encoder is replaced by a sink that only counts frames, so they check capture, not encoding.
+// with pipewire, wireplumber and a GStreamer pipewiresink test source running, and NSGO_MEDIA_FFMPEG naming NSGo Media's FFmpeg libraries; see .github/workflows/ci.yml. Most of them register an Encoder that only counts frames, so they check capture, not encoding; TestLinuxCodecs and TestX11RecordsProbedMP4 use the real FFmpeg encoder.
 
-// countSink records what a recording pushes.
+// countSink is a FrameWriter that records what a recording pushes.
 type countSink struct {
 	mu     sync.Mutex
 	frames int
 	w, h   int
-	first  frame
 	closed bool
 }
 
-func (s *countSink) Push(f frame) {
+func (s *countSink) Push(f Frame) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.frames == 0 {
-		s.first = frame{px: append([]byte(nil), f.px...), stride: f.stride, w: f.w, h: f.h, format: f.format}
-	}
 	s.frames++
-	s.w, s.h = f.w, f.h
+	s.w, s.h = f.W, f.H
 }
 
 func (s *countSink) Close() error { s.closed = true; return nil }
 func (s *countSink) Abort() error { return nil }
-func (s *countSink) Bytes() int64 { return int64(s.frames) }
+func (s *countSink) Bytes() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return int64(s.frames)
+}
 
-// withCountSink links a countSink in as the encoder for the test.
+// countEncoder is an Encoder whose every FrameWriter is its one countSink.
+type countEncoder struct{ sink *countSink }
+
+func (e countEncoder) Codecs() []Codec                         { return []Codec{CodecH264} }
+func (e countEncoder) Open(EncoderConfig) (FrameWriter, error) { return e.sink, nil }
+
+// withCountSink registers a countEncoder for the test.
 func withCountSink(t *testing.T) *countSink {
 	t.Helper()
 	sink := &countSink{}
-	old := openSink
-	openSink = func(path string, codec Codec, w, h, fps int) (frameSink, error) { return sink, nil }
-	t.Cleanup(func() { openSink = old })
+	useEncoder(t, countEncoder{sink: sink})
 	return sink
 }
 
@@ -117,6 +122,59 @@ func TestX11RecordRegion(t *testing.T) {
 	sink := recordX11(t, Target{Kind: TargetRegion, DisplayID: m.Name, Rect: geom.Rect{X: 10, Y: 20, W: 100, H: 50}, Scale: 1})
 	if sink.w != 100 || sink.h != 50 {
 		t.Fatalf("frames are %dx%d, want 100x50", sink.w, sink.h)
+	}
+}
+
+// TestLinuxCodecs asks the Recorder the app gets for its codecs, through the encoder linked into the build rather than a test's: with NSGo Media's FFmpeg it must offer H.264, or no recording could start.
+func TestLinuxCodecs(t *testing.T) {
+	r := New()
+	if _, ok := r.(unsupported); ok {
+		if x11Session() {
+			t.Fatal("New() found no capture backend on an X11 session")
+		}
+		t.Skip("no capture backend on this machine")
+	}
+	got, err := r.Codecs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 || got[0] != CodecH264 {
+		t.Fatalf("New().Codecs() = %v, want H.264 first", got)
+	}
+	t.Logf("codecs: %v", got)
+}
+
+// TestX11RecordsProbedMP4 records a second of the screen with the X11 backend and the FFmpeg encoder the build links in, and reads the file back.
+func TestX11RecordsProbedMP4(t *testing.T) {
+	m := requireX11(t)
+	path := filepath.Join(t.TempDir(), "x11.mp4")
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	s, err := x11Recorder{}.Start(ctx, Target{Kind: TargetDisplay, DisplayID: m.Name, Scale: 1}, Options{FPS: 30, Codec: CodecH264, ShowCursor: true, OutPath: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	if st := s.Stats(); st.Duration <= 0 {
+		t.Errorf("Stats = %+v after a second", st)
+	}
+	got, err := s.Stop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != path {
+		t.Fatalf("Stop = %q, want %q", got, path)
+	}
+	info, err := media.New().Probe(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("probed %+v", info)
+	if info.Width != m.Rect.Dx()&^1 || info.Height != m.Rect.Dy()&^1 {
+		t.Errorf("the file is %dx%d, want the monitor's %v", info.Width, info.Height, m.Rect.Size())
+	}
+	if info.Duration < 500*time.Millisecond || info.Duration > 3*time.Second {
+		t.Errorf("a recording of about a second lasts %v", info.Duration)
 	}
 }
 

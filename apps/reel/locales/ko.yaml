@@ -30,6 +30,7 @@ errorFolder: "Reel에서 폴더를 선택할 수 없습니다: {detail}"
 errorOpen: "Reel에서 녹화를 열 수 없습니다: {detail}"
 errorCaptureRefused: "시스템이 Reel의 화면 녹화를 허용하지 않았습니다."
 errorNoDisplay: "녹화할 디스플레이가 없습니다."
+errorNoEncoder: "이 시스템에서 비디오 인코더를 찾을 수 없어 Reel이 녹화할 수 없습니다."
 errorOK: "확인"
 
 # ---- Selection overlay and its toolbar ----

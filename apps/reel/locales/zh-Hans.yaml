@@ -30,6 +30,7 @@ errorFolder: "Reel 无法选择文件夹：{detail}"
 errorOpen: "Reel 无法打开录制：{detail}"
 errorCaptureRefused: "系统不允许 Reel 录制屏幕。"
 errorNoDisplay: "没有可录制的显示器。"
+errorNoEncoder: "Reel 无法录制，因为在此系统上找不到视频编码器。"
 errorOK: "好"
 
 # ---- Selection overlay and its toolbar ----

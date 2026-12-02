@@ -30,6 +30,7 @@ errorFolder: "Reel でフォルダを選択できませんでした：{detail}"
 errorOpen: "Reel で録画を開けませんでした：{detail}"
 errorCaptureRefused: "システムが Reel による画面の録画を許可しませんでした。"
 errorNoDisplay: "録画できるディスプレイがありません。"
+errorNoEncoder: "このシステムにビデオエンコーダが見つからないため、Reel は録画できません。"
 errorOK: "OK"
 
 # ---- Selection overlay and its toolbar ----

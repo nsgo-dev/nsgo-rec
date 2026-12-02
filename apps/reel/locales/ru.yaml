@@ -31,6 +31,7 @@ errorFolder: "Reel не удалось выбрать папку: {detail}"
 errorOpen: "Reel не удалось открыть запись: {detail}"
 errorCaptureRefused: "Система не разрешила Reel записывать экран."
 errorNoDisplay: "Нет экрана для записи."
+errorNoEncoder: "Reel не может записывать: в системе не найден видеокодировщик."
 errorOK: "ОК"
 
 # ---- Selection overlay and its toolbar ----

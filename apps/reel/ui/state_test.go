@@ -239,6 +239,47 @@ func TestStartErrorShowsError(t *testing.T) {
 	h.expectViews("overlay region", "close overlay", "error "+en.ErrorRecord("no display"))
 }
 
+// A system with no video encoder says so when a recording is asked for, instead of selecting and counting down to a failure.
+func TestNoEncoderExplainsInsteadOfSelecting(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		set  func(r *recorderfake.Recorder)
+	}{
+		{"no codecs", func(r *recorderfake.Recorder) { r.CodecList = []recorder.Codec{} }},
+		{"no encoder", func(r *recorderfake.Recorder) { r.Err = fmt.Errorf("codecs: %w", recorder.ErrNoEncoder) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newHarness(t, 3)
+			c.set(h.rec)
+			h.do(h.c.Start)
+			h.app.WaitUntil(wait, func() bool { return h.c.noEncoder.GetUntracked() })
+			h.takeViews()
+			h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+			h.expectState(StateIdle)
+			h.expectViews("error " + en.ErrorNoEncoder())
+			if h.rec.Count() != 0 {
+				t.Fatal("a recording started without an encoder")
+			}
+		})
+	}
+}
+
+// Codecs failing for another reason leaves recording to Recorder.Start.
+func TestEncoderCheckOnlyRefusesAMissingEncoder(t *testing.T) {
+	h := newHarness(t, 0)
+	h.rec.Err = errors.New("capture is unavailable")
+	h.do(h.c.Start)
+	// Wait for the probe to answer, then run what it may have posted, so a check that refused on any error would have set noEncoder by now.
+	h.app.WaitUntil(wait, func() bool { return h.rec.CodecsCalls() > 0 })
+	h.do(func() {})
+	if h.c.noEncoder.GetUntracked() {
+		t.Fatal("an unrelated Codecs error counts as no encoder")
+	}
+	h.takeViews()
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.expectState(StateSelecting)
+}
+
 func TestSystemEndGoesIdleWithError(t *testing.T) {
 	h := newHarness(t, 0)
 	sess := h.record()
