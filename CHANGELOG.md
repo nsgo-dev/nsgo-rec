@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The website's quick panel screenshot shows Reel and `~/Movies/Reel` instead of the old name Rec, captured again from the panel's `nsgo test -target macos` screenshot.
+
 ## 0.1.0
 
 - Renamed to Reel: the app is Reel (bundle id `dev.nsgo.reel`, so its settings and Screen Recording permission start fresh), it saves to `~/Movies/Reel`, the repository is nsgo-dev/reel-app with the app in `apps/reel`, and the site is reel.nsgo.dev.
