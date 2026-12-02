@@ -48,6 +48,8 @@ type Recorder struct {
 	Started []*Session
 	// Input, when set, makes Caps report Input, and a session started with Options.Input writes it to input.Path(OutPath) on Stop.
 	Input *input.Track
+
+	codecsCalls int
 }
 
 var (
@@ -98,10 +100,11 @@ func (r *Recorder) Windows(ctx context.Context) ([]recorder.WindowInfo, error) {
 	return append([]recorder.WindowInfo(nil), r.WindowList...), ctx.Err()
 }
 
-// Codecs returns CodecList.
+// Codecs returns CodecList, or Err.
 func (r *Recorder) Codecs(ctx context.Context) ([]recorder.Codec, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.codecsCalls++
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -146,6 +149,13 @@ func (r *Recorder) Last() *Session {
 		return nil
 	}
 	return r.Started[len(r.Started)-1]
+}
+
+// CodecsCalls returns how many times Codecs was called.
+func (r *Recorder) CodecsCalls() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.codecsCalls
 }
 
 // Count returns how many sessions Start returned.

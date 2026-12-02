@@ -264,17 +264,20 @@ func TestNoEncoderExplainsInsteadOfSelecting(t *testing.T) {
 	}
 }
 
-// Codecs failing for another reason, or still being probed, leaves recording to Recorder.Start.
+// Codecs failing for another reason leaves recording to Recorder.Start.
 func TestEncoderCheckOnlyRefusesAMissingEncoder(t *testing.T) {
 	h := newHarness(t, 0)
 	h.rec.Err = errors.New("capture is unavailable")
 	h.do(h.c.Start)
-	h.takeViews()
-	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
-	h.expectState(StateSelecting)
+	// Wait for the probe to answer, then run what it may have posted, so a check that refused on any error would have set noEncoder by now.
+	h.app.WaitUntil(wait, func() bool { return h.rec.CodecsCalls() > 0 })
+	h.do(func() {})
 	if h.c.noEncoder.GetUntracked() {
 		t.Fatal("an unrelated Codecs error counts as no encoder")
 	}
+	h.takeViews()
+	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
+	h.expectState(StateSelecting)
 }
 
 func TestSystemEndGoesIdleWithError(t *testing.T) {
