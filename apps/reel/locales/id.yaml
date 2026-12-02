@@ -16,6 +16,7 @@ noticeSaved: "Tersimpan di {folder}"
 noticeDiscarded: "Rekaman {duration} dibuang"
 noticeUndo: "Urungkan"
 noticeCodecFallback: "HEVC tidak tersedia di komputer ini, jadi Reel merekam dalam H.264"
+noticeRecordingKept: "Rekaman berhenti tiba-tiba. Hasil yang sudah terekam tetap disimpan."
 
 # ---- Errors ----
 

@@ -18,6 +18,7 @@ noticeSaved: "In {folder} gespeichert"
 noticeDiscarded: "Aufnahme ({duration}) verworfen"
 noticeUndo: "Rückgängig"
 noticeCodecFallback: "HEVC ist auf diesem Computer nicht verfügbar, Reel nimmt in H.264 auf"
+noticeRecordingKept: "Die Aufnahme wurde unerwartet beendet. Das Aufgenommene bleibt erhalten."
 
 # ---- Errors ----
 

@@ -202,7 +202,7 @@ func (s *Sink) FellBack() bool { return s.fellBack }
 // Size returns the file's size in pixels.
 func (s *Sink) Size() (w, h int) { return s.w, s.h }
 
-// Push queues one captured frame: h rows of stride bytes holding w pixels of format, captured at t on any clock that only moves forward, the same for every frame of the Sink. It returns at once, after copying the pixels, so the caller may reuse px; it returns the encoder's error once encoding failed, after which the file is lost and the caller should Abort.
+// Push queues one captured frame: h rows of stride bytes holding w pixels of format, captured at t on any clock that only moves forward, the same for every frame of the Sink. It returns at once, after copying the pixels, so the caller may reuse px; it returns the encoder's error once encoding failed, after which it takes no more frames and the caller should end the recording: Close finishes the file with the frames written before the failure where the encoder can, and Abort removes it.
 func (s *Sink) Push(px []byte, w, h, stride int, format PixFmt, t time.Duration) error {
 	if err := checkFrame(px, w, h, stride, format); err != nil {
 		return err
@@ -296,7 +296,7 @@ func globEscape(name string) string {
 	return string(out)
 }
 
-// Close writes the frames still queued, shows the last one until now, finishes the file and moves it to Path. It fails, leaving no file, when no frame was pushed or encoding failed.
+// Close writes the frames still queued, shows the last one until now, finishes the file and moves it to Path. It fails, leaving no file, when no frame was pushed or none was written before encoding failed. When encoding failed after frames were written, it asks the encoder to finish the file with them and returns the failure all the same; the file is at Path when the encoder could finish it.
 func (s *Sink) Close() (Stats, error) {
 	s.mu.Lock()
 	if s.closed {
@@ -317,7 +317,14 @@ func (s *Sink) Close() (Stats, error) {
 		return s.Stats(), errors.New("ffsink: no frame was captured")
 	}
 	if err := s.failure(); err != nil {
-		s.enc.Abort()
+		if s.frames.Load() == 0 {
+			s.enc.Abort()
+			return s.Stats(), err
+		}
+		// What was written before the failure is worth keeping, as after a GPU reset; an encoder that cannot finish the file says so and removes it.
+		if cerr := s.enc.Close(); cerr != nil {
+			return s.Stats(), errors.Join(err, cerr)
+		}
 		return s.Stats(), err
 	}
 	return s.Stats(), s.enc.Close()

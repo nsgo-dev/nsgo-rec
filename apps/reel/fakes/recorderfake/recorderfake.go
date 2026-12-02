@@ -181,7 +181,7 @@ const (
 	Stopped
 	// Canceled is a session Cancel ended.
 	Canceled
-	// Failed is a session Fail ended.
+	// Failed is a session Fail ended, whose Stop still writes the file, as a real recorder finishes what was written.
 	Failed
 )
 
@@ -195,6 +195,7 @@ type Session struct {
 	stats   recorder.Stats
 	state   State
 	stopErr error
+	failErr error
 	done    chan error
 	ended   bool
 	input   *input.Track
@@ -210,19 +211,20 @@ func (s *Session) SetStats(st recorder.Stats) {
 	s.mu.Unlock()
 }
 
-// FailStop makes the next Stop return err after ending the session, without writing a file.
+// FailStop makes the next Stop end the session and write the file, then return its path with err, as a recorder that could not finish cleanly does; whether the file plays is up to the test's media fake.
 func (s *Session) FailStop(err error) {
 	s.mu.Lock()
 	s.stopErr = err
 	s.mu.Unlock()
 }
 
-// Fail ends the session as the system would, delivering err on Done.
+// Fail ends the session as a failure of the capture or the encoder would, delivering err on Done; Stop then writes the file and returns its path with err.
 func (s *Session) Fail(err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.state == Running {
 		s.state = Failed
+		s.failErr = err
 		s.end(err)
 	}
 }
@@ -250,18 +252,15 @@ func (s *Session) Stats() recorder.Stats {
 	return s.stats
 }
 
-// Stop ends the session and writes Content to Options.OutPath, and the Recorder's Input to its sidecar when the session records input.
+// Stop ends the session and writes Content to Options.OutPath, and the Recorder's Input to its sidecar when the session records input. After Fail or FailStop it returns the path with that error.
 func (s *Session) Stop() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.state != Running {
+	if s.state != Running && s.state != Failed {
 		return "", errors.New("recorderfake: session already ended")
 	}
 	s.state = Stopped
 	s.end(nil)
-	if s.stopErr != nil {
-		return "", s.stopErr
-	}
 	if err := os.WriteFile(s.Options.OutPath, Content, 0o644); err != nil {
 		return "", err
 	}
@@ -270,7 +269,10 @@ func (s *Session) Stop() (string, error) {
 			return "", err
 		}
 	}
-	return s.Options.OutPath, nil
+	if s.failErr != nil {
+		return s.Options.OutPath, s.failErr
+	}
+	return s.Options.OutPath, s.stopErr
 }
 
 // Cancel ends the session and removes Options.OutPath, and its sidecar when the session records input, if they exist.

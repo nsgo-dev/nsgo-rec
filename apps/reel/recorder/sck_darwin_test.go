@@ -263,7 +263,7 @@ func TestSessionFailureRacesStop(t *testing.T) {
 }
 
 func TestStreamStoppedByUser(t *testing.T) {
-	for _, code := range []int{scUserStopped, scSystemStopped} {
+	for _, code := range []int{scUserStopped, scSystemStopped, scNoCaptureSource} {
 		s := testSession(t, true)
 		s.streamDidStop(nsError(t, code))
 		if err := doneValue(t, s); !errors.Is(err, ErrStoppedBySystem) {

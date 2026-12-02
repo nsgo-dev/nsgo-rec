@@ -16,6 +16,7 @@ noticeSaved: "Sauvegardé dans {folder}"
 noticeDiscarded: "Enregistrement de {duration} supprimé"
 noticeUndo: "Annuler"
 noticeCodecFallback: "HEVC n’est pas disponible sur cet ordinateur, Reel enregistre donc en H.264"
+noticeRecordingKept: "L'enregistrement s'est arrêté de façon inattendue. Ce qui a été enregistré est conservé."
 
 # ---- Errors ----
 

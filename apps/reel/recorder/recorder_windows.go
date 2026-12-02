@@ -205,14 +205,11 @@ func (s *winSession) Stats() Stats {
 
 func (s *winSession) Done() <-chan error { return s.done }
 
-// Stop ends the recording and returns its path once the file is complete; after the system stopped it, it only returns that path.
+// Stop ends the recording and returns its path once the file is complete; after the system stopped it, or after a failure, it only returns that path, with what went wrong.
 func (s *winSession) Stop() (string, error) {
 	s.ask(requestStop)
 	<-s.finished
-	if s.result != nil {
-		return "", s.result
-	}
-	return s.path, nil
+	return s.path, s.result
 }
 
 // Cancel ends the recording and deletes its file.
@@ -263,9 +260,10 @@ type capture struct {
 	writer FrameWriter
 	// region is a Region target's box in the monitor's texture.
 	region box
-	// first is the first frame's time, lastT the latest pushed one's.
+	// first is the first frame's time, lastT the latest pushed one's; pushed counts the frames the writer took.
 	first, lastT time.Duration
 	started      bool
+	pushed       int
 	// clicks are the rings drawn when Options.ShowClicks is set; scratch holds a frame they are drawn on, as staging memory is read-only.
 	clicks  clickRings
 	scratch []byte
@@ -292,35 +290,39 @@ func (s *winSession) run(ctx context.Context, spec winSpec, o Options, enc Encod
 		return
 	}
 	ready <- nil
-	err = c.loop()
-	t1 := qpcNow()
+	result, done := c.settle(c.loop(), qpcNow())
+	c.end()
+	s.result = result
+	close(s.finished)
+	s.finish(done)
+}
+
+// settle ends the writer the way err, how the loop ended at t1, calls for: a Cancel aborts the file, a Stop or a stop by the system finishes it. A failure, of the capture or of the encoder, finishes it too once the writer took frames, so that what was recorded before a lost GPU or a full disk is not thrown away; Stop returns it with the failure and the UI keeps it when it plays. It returns what Stop reports and what Done delivers.
+func (c *capture) settle(err error, t1 time.Duration) (result, done error) {
 	switch {
 	case errors.Is(err, errCancelled):
 		c.endInput(false, t1)
-		err = c.writer.Abort()
-		c.end()
-		s.result = err
-		close(s.finished)
-		s.finish(nil)
+		return c.writer.Abort(), nil
 	case err == nil || errors.Is(err, ErrStoppedBySystem):
 		closeErr := c.close()
-		c.endInput(closeErr == nil, t1)
-		c.end()
-		s.result = closeErr
-		close(s.finished)
+		c.endInput(closeErr == nil || c.kept(), t1)
 		if closeErr != nil {
-			s.finish(closeErr)
-		} else {
-			s.finish(err)
+			return closeErr, closeErr
 		}
-	default:
+		return nil, err
+	}
+	if c.pushed == 0 {
 		c.endInput(false, t1)
 		c.writer.Abort()
-		c.end()
-		s.result = err
-		close(s.finished)
-		s.finish(err)
+		return err, err
 	}
+	// The frames still queued are not pushed: after a failure the device or the writer may refuse them, and Close finishes the file with what the writer took.
+	closeErr := c.writer.Close()
+	c.endInput(c.kept(), t1)
+	if closeErr != nil {
+		return errors.Join(err, closeErr), err
+	}
+	return err, err
 }
 
 // errCancelled is how the loop reports a Cancel.
@@ -491,6 +493,12 @@ func (c *capture) loop() error {
 	}
 }
 
+// kept reports whether the writer left a file at the session's path.
+func (c *capture) kept() bool {
+	_, err := os.Stat(c.s.path)
+	return err == nil
+}
+
 // alive reports ErrStoppedBySystem, wrapped, when the window closed or the display was detached.
 func (c *capture) alive() error {
 	if c.spec.kind == TargetWindow {
@@ -553,6 +561,7 @@ func (c *capture) frame(f *wgcFrame, tex *comObject, texW, texH int) error {
 // push hands slot i to the writer as the frame at t, or at the latest time pushed when t is earlier: a frame composed just before a tick that repeated the last one can arrive after it, and a writer's times must not go back.
 func (c *capture) push(i int, t time.Duration) error {
 	t = max(t, c.lastT)
+	var pushErr error
 	err := c.rb.with(i, func(px []byte, w, h, stride int) {
 		if c.o.ShowClicks {
 			n := stride*(h-1) + w*4
@@ -564,11 +573,15 @@ func (c *capture) push(i int, t time.Duration) error {
 			c.clicks.draw(c.scratch, w, h, stride, PixelBGRA, t, c.spec.scale)
 			px = c.scratch
 		}
-		c.writer.Push(Frame{Pix: px, W: w, H: h, Stride: stride, Format: PixelBGRA, T: t})
+		pushErr = c.writer.Push(Frame{Pix: px, W: w, H: h, Stride: stride, Format: PixelBGRA, T: t})
 	})
 	if err != nil {
 		return err
 	}
+	if pushErr != nil {
+		return fmt.Errorf("recorder: encoding: %w", pushErr)
+	}
+	c.pushed++
 	c.rb.slots[i].full = false
 	c.rb.last = i
 	c.lastT = max(c.lastT, t)
@@ -608,7 +621,7 @@ func (c *capture) pollClicks() {
 	c.clicks.add(float64(x-ox), float64(y-oy), qpcNow())
 }
 
-// close pushes the frames still queued, then the last again at the time of the stop so the movie lasts until it, and finishes the file.
+// close pushes the frames still queued, then the last again at the time of the stop so the movie lasts until it, and finishes the file; when a push fails, it finishes the file with the frames the writer took, or aborts it when it took none.
 func (c *capture) close() error {
 	var err error
 	for range 2 {
@@ -620,8 +633,11 @@ func (c *capture) close() error {
 	if now := qpcNow(); err == nil && c.rb.last >= 0 && now > c.lastT {
 		err = c.push(c.rb.last, now)
 	}
-	if err != nil {
+	if err != nil && c.pushed == 0 {
 		return errors.Join(err, c.writer.Abort())
+	}
+	if err != nil {
+		return errors.Join(err, c.writer.Close())
 	}
 	return c.writer.Close()
 }

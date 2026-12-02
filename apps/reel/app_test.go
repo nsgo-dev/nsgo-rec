@@ -210,11 +210,14 @@ func TestPermissionErrorFromTheRecorderOpensTheGuide(t *testing.T) {
 	}
 }
 
+// A recording that fails with a file that does not play is deleted, with an alert.
 func TestSessionErrorShowsAnAlertAndGoesIdle(t *testing.T) {
 	h := startApp(t, settings.Defaults())
 	h.selectDisplay()
 	h.waitState(ui.StateRecording)
-	h.rec.Last().Fail(errors.New("the display was disconnected"))
+	sess := h.rec.Last()
+	h.med.Corrupt(sess.Options.OutPath)
+	sess.Fail(errors.New("the display was disconnected"))
 	h.waitState(ui.StateIdle)
 	alerts := h.app.Alerts()
 	if len(alerts) != 1 || !strings.Contains(alerts[0].Message, "the display was disconnected") {
@@ -222,6 +225,22 @@ func TestSessionErrorShowsAnAlertAndGoesIdle(t *testing.T) {
 	}
 	if n := len(h.app.Surfaces()); n != 1 {
 		t.Errorf("%d surfaces after the failure, want the tray icon alone", n)
+	}
+}
+
+// A recording that fails with a file that plays opens in the editor without an alert, keeping what was recorded.
+func TestSessionErrorKeepsAPlayableRecording(t *testing.T) {
+	h := startApp(t, settings.Defaults())
+	h.selectDisplay()
+	h.waitState(ui.StateRecording)
+	sess := h.rec.Last()
+	sess.Fail(errors.New("the display was disconnected"))
+	h.waitState(ui.StateEditing)
+	if alerts := h.app.Alerts(); len(alerts) != 0 {
+		t.Fatalf("alerts = %+v, want none", alerts)
+	}
+	if got := h.c.Master(); got != sess.Options.OutPath {
+		t.Fatalf("master = %q, want %q", got, sess.Options.OutPath)
 	}
 }
 

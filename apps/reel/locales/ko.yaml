@@ -17,6 +17,7 @@ noticeSaved: "{folder}에 저장됨"
 noticeDiscarded: "{duration} 녹화를 버림"
 noticeUndo: "실행 취소"
 noticeCodecFallback: "이 컴퓨터에서는 HEVC를 사용할 수 없어 Reel이 H.264로 녹화합니다"
+noticeRecordingKept: "녹화가 예기치 않게 중지되었습니다. 녹화된 부분은 보관되었습니다."
 
 # ---- Errors ----
 

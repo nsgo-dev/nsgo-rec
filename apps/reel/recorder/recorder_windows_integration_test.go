@@ -60,7 +60,7 @@ type countingWriter struct {
 	closed, aborted bool
 }
 
-func (w *countingWriter) Push(f Frame) {
+func (w *countingWriter) Push(f Frame) error {
 	if w.sizes == nil {
 		w.sizes = map[[2]int]int{}
 		w.first = f.T
@@ -76,6 +76,7 @@ func (w *countingWriter) Push(f Frame) {
 	for i := 0; i < len(f.Pix) && !w.nonBlack; i += 4 * 97 {
 		w.nonBlack = f.Pix[i]|f.Pix[i+1]|f.Pix[i+2] != 0
 	}
+	return nil
 }
 
 func (w *countingWriter) Bytes() int64 { return int64(w.frames) }
@@ -215,5 +216,45 @@ func TestCancelAbortsWriter(t *testing.T) {
 	}
 	if w := enc.last(t); !w.aborted || w.closed {
 		t.Fatalf("writer closed %v, aborted %v", w.closed, w.aborted)
+	}
+}
+
+// failingEncoder opens one fakeWriter whose Push fails from its first frame, as an encoder after a GPU reset does.
+type failingEncoder struct {
+	err error
+	w   *fakeWriter
+}
+
+func (e *failingEncoder) Codecs() []Codec { return []Codec{CodecH264} }
+
+func (e *failingEncoder) Open(cfg EncoderConfig) (FrameWriter, error) {
+	e.w = &fakeWriter{path: cfg.Path, failAt: 1, err: e.err}
+	return e.w, nil
+}
+
+// An encoder error ends the recording at once, rather than letting the user record on for nothing; TestSettleFailureKeepsWrittenFrames covers keeping what the writer took before it.
+func TestEncoderErrorEndsRecording(t *testing.T) {
+	m := primaryMonitor(t)
+	boom := errors.New("device lost")
+	enc := &failingEncoder{err: boom}
+	useEncoder(t, enc)
+	s, err := New().Start(context.Background(), Target{Kind: TargetDisplay, DisplayID: m.ID}, Options{FPS: 30, Codec: CodecH264, OutPath: filepath.Join(t.TempDir(), "rec.mp4")})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	select {
+	case err := <-s.Done():
+		if !errors.Is(err, boom) {
+			t.Fatalf("Done = %v, want the encoder's error", err)
+		}
+	case <-time.After(2 * time.Second):
+		s.Cancel()
+		t.Fatal("the recording ran on after its encoder failed")
+	}
+	if path, err := s.Stop(); path == "" || !errors.Is(err, boom) {
+		t.Fatalf("Stop = %q, %v; want the path and the encoder's error", path, err)
+	}
+	if !enc.w.aborted || enc.w.closed {
+		t.Fatalf("writer closed %v, aborted %v; a writer that took no frame is aborted", enc.w.closed, enc.w.aborted)
 	}
 }

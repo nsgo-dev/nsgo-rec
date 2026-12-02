@@ -25,6 +25,8 @@ const (
 	scUserDeclined = -3801
 	// scAttemptToStop is SCStreamErrorAttemptToStopStreamState: stopCapture was sent to a stream that is not running.
 	scAttemptToStop = -3808
+	// scNoCaptureSource is SCStreamErrorNoCaptureSource: what the stream captured went away, as when its display is unplugged or its window closes.
+	scNoCaptureSource = -3815
 	// scUserStopped is SCStreamErrorUserStopped: the user stopped the stream from the system's screen recording indicator.
 	scUserStopped = -3817
 	// scSystemStopped is SCStreamErrorSystemStoppedStream: the system stopped the stream.

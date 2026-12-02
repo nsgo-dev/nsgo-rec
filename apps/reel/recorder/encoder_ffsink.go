@@ -32,15 +32,15 @@ func (ffsinkEncoder) Open(cfg EncoderConfig) (FrameWriter, error) {
 	return &ffsinkWriter{s: s}, nil
 }
 
-// ffsinkWriter is a FrameWriter on one ffsink.Sink. It keeps the first error Push met, after which the file is lost: later frames are dropped and Close aborts and returns it.
+// ffsinkWriter is a FrameWriter on one ffsink.Sink. It keeps the first error Push met and returns it for every later frame, which it drops; Close still finishes the file with the frames written before it, which ffsink does where the encoder can.
 type ffsinkWriter struct {
 	s   *ffsink.Sink
 	err error
 }
 
-func (w *ffsinkWriter) Push(f Frame) {
+func (w *ffsinkWriter) Push(f Frame) error {
 	if w.err != nil {
-		return
+		return w.err
 	}
 	var format ffsink.PixFmt
 	switch f.Format {
@@ -54,21 +54,25 @@ func (w *ffsinkWriter) Push(f Frame) {
 		format = ffsink.RGBX
 	default:
 		w.err = fmt.Errorf("recorder: the encoder takes no %v frames", f.Format)
-		return
+		return w.err
 	}
-	w.err = w.s.Push(f.Pix, f.W, f.H, f.Stride, format, f.T)
+	if err := w.s.Push(f.Pix, f.W, f.H, f.Stride, format, f.T); err != nil {
+		w.err = fmt.Errorf("recorder: %w", err)
+	}
+	return w.err
 }
 
 func (w *ffsinkWriter) Bytes() int64 { return w.s.Bytes() }
 
 func (w *ffsinkWriter) Close() error {
+	_, err := w.s.Close()
+	if err != nil {
+		err = fmt.Errorf("recorder: %w", err)
+	}
 	if w.err != nil {
-		return errors.Join(w.err, w.s.Abort())
+		return errors.Join(w.err, err)
 	}
-	if _, err := w.s.Close(); err != nil {
-		return fmt.Errorf("recorder: %w", err)
-	}
-	return nil
+	return err
 }
 
 func (w *ffsinkWriter) Abort() error { return w.s.Abort() }

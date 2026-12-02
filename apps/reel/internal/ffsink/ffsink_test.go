@@ -344,6 +344,7 @@ func TestSinkDropsWhenBehind(t *testing.T) {
 	}
 }
 
+// An encoder that fails before writing a frame leaves nothing worth keeping.
 func TestSinkEncodeError(t *testing.T) {
 	enc := &fakeEncoder{failAt: 1, writeErr: errors.New("device lost")}
 	clock := time.Unix(0, 0)
@@ -367,6 +368,41 @@ func TestSinkEncodeError(t *testing.T) {
 	}
 	if !enc.aborted || enc.closed {
 		t.Errorf("closed %v, aborted %v; want the file aborted", enc.closed, enc.aborted)
+	}
+}
+
+// An encoder that fails after writing frames, as after a GPU reset, still gets to finish the file with them, and Close reports the failure.
+func TestSinkEncodeErrorKeepsWrittenFrames(t *testing.T) {
+	boom := errors.New("device lost")
+	enc := &fakeEncoder{failAt: 2, writeErr: boom}
+	clock := time.Unix(0, 0)
+	useFake(t, enc, &clock)
+	s, err := Open(Config{Path: filepath.Join(t.TempDir(), "a.mp4"), W: 2, H: 2, FPS: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each frame is written when the next arrives: frame 1 is, frame 2 fails.
+	for i, v := range []byte{1, 2, 3} {
+		if err := s.Push(solid(v), 2, 2, 8, BGRA, time.Duration(i)*100*time.Millisecond); err != nil {
+			t.Fatalf("Push %d: %v", v, err)
+		}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for s.failure() == nil && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if err := s.Push(solid(4), 2, 2, 8, BGRA, 300*time.Millisecond); !errors.Is(err, boom) {
+		t.Fatalf("Push after the encode error = %v, want %v", err, boom)
+	}
+	st, err := s.Close()
+	if !errors.Is(err, boom) {
+		t.Fatalf("Close = %v, want the encode error", err)
+	}
+	if !enc.closed || enc.aborted {
+		t.Fatalf("closed %v, aborted %v; want the file finished", enc.closed, enc.aborted)
+	}
+	if len(enc.writes) != 1 || enc.writes[0][0] != 1 || st.Frames != 1 {
+		t.Fatalf("wrote %v (stats %+v), want frame 1 alone", enc.writes, st)
 	}
 }
 

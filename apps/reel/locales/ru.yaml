@@ -18,6 +18,7 @@ noticeSaved: "Сохранено в {folder}"
 noticeDiscarded: "Запись {duration} удалена"
 noticeUndo: "Вернуть"
 noticeCodecFallback: "HEVC недоступен на этом компьютере, поэтому Reel записывает в H.264"
+noticeRecordingKept: "Запись неожиданно остановилась. Записанное сохранено."
 
 # ---- Errors ----
 

@@ -280,20 +280,86 @@ func TestEncoderCheckOnlyRefusesAMissingEncoder(t *testing.T) {
 	h.expectState(StateSelecting)
 }
 
-func TestSystemEndGoesIdleWithError(t *testing.T) {
+// A failure of the capture or the encoder, as an unplugged display or a GPU reset, keeps what was recorded when it plays: the editor opens with a notice instead of an error.
+func TestFailureKeepsPlayableRecording(t *testing.T) {
 	h := newHarness(t, 0)
 	sess := h.record()
 	sess.Fail(errors.New("display unplugged"))
+	h.waitState(StateEditing)
+	h.expectKeptEarly(sess)
+}
+
+// A failure whose file does not play deletes it and reports the failure.
+func TestFailureRemovesUnplayableRecording(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	h.med.Corrupt(sess.Options.OutPath)
+	sess.Fail(errors.New("display unplugged"))
 	h.waitState(StateIdle)
-	if msg := h.c.errMsg.GetUntracked(); msg != en.ErrorRecord("display unplugged") {
-		t.Fatalf("error = %q", msg)
-	}
-	h.app.WaitUntil(wait, func() bool { return sess.State() == recorderfake.Canceled })
-	h.expectViews("close overlay", "error "+en.ErrorRecord("display unplugged"))
+	h.expectRemoved(sess, "display unplugged")
 	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
 	if msg := h.c.errMsg.GetUntracked(); msg != "" {
 		t.Fatalf("a new selection kept the error %q", msg)
 	}
+}
+
+// A Stop that fails keeps the file when it plays, as a failure while recording does, instead of leaving it unseen in the cache.
+func TestStopErrorKeepsPlayableRecording(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	sess.FailStop(errors.New("the recording did not finish writing"))
+	h.do(func() { h.c.Stop() })
+	h.waitState(StateEditing)
+	h.expectKeptEarly(sess)
+}
+
+// A Stop that fails with a file that does not play deletes it and reports the failure.
+func TestStopErrorRemovesUnplayableRecording(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	h.med.Corrupt(sess.Options.OutPath)
+	sess.FailStop(errors.New("the recording did not finish writing"))
+	h.do(func() { h.c.Stop() })
+	h.waitState(StateIdle)
+	h.expectRemoved(sess, "the recording did not finish writing")
+}
+
+// expectKeptEarly checks that sess's file, from a recording that ended early, is open in the editor with the notice saying so.
+func (h *harness) expectKeptEarly(sess *recorderfake.Session) {
+	h.t.Helper()
+	if st := sess.State(); st != recorderfake.Stopped {
+		h.t.Fatalf("session state = %v, want stopped", st)
+	}
+	path := sess.Options.OutPath
+	if master := h.c.master.GetUntracked(); master != path {
+		h.t.Fatalf("master = %q, want %q", master, path)
+	}
+	if _, err := os.Stat(path); err != nil {
+		h.t.Fatalf("the recording was not kept: %v", err)
+	}
+	if n := h.c.notice.GetUntracked(); n.Text != en.NoticeRecordingKept() {
+		h.t.Fatalf("notice = %q, want %q", n.Text, en.NoticeRecordingKept())
+	}
+	if msg := h.c.errMsg.GetUntracked(); msg != "" {
+		h.t.Fatalf("error = %q, want none", msg)
+	}
+	h.expectViews("close overlay", "editor "+filepath.Base(path))
+}
+
+// expectRemoved checks that sess's file was deleted and the failure, detail, reported.
+func (h *harness) expectRemoved(sess *recorderfake.Session, detail string) {
+	h.t.Helper()
+	h.app.WaitUntil(wait, func() bool { return sess.State() == recorderfake.Canceled })
+	if _, err := os.Stat(sess.Options.OutPath); !errors.Is(err, os.ErrNotExist) {
+		h.t.Fatalf("the unplayable recording was kept: %v", err)
+	}
+	if msg := h.c.errMsg.GetUntracked(); msg != en.ErrorRecord(detail) {
+		h.t.Fatalf("error = %q, want %q", msg, en.ErrorRecord(detail))
+	}
+	if master := h.c.master.GetUntracked(); master != "" {
+		h.t.Fatalf("master = %q, want none", master)
+	}
+	h.expectViews("close overlay", "error "+en.ErrorRecord(detail))
 }
 
 func TestStopOutsideKeepsRecording(t *testing.T) {
@@ -846,6 +912,22 @@ func TestDiscardRecordingKeepsFileForUndo(t *testing.T) {
 	}
 	if h.c.master.GetUntracked() != "" {
 		t.Fatal("the discarded recording became the master")
+	}
+}
+
+// A discard whose Stop fails deletes what the failed Stop left at once, rather than leaving it unseen in the cache, and reports the failure.
+func TestDiscardRecordingStopErrorRemovesFile(t *testing.T) {
+	h := newHarness(t, 0)
+	sess := h.record()
+	sess.FailStop(errors.New("the recording did not finish writing"))
+	h.do(func() { h.c.DiscardRecording() })
+	h.waitState(StateIdle)
+	h.app.WaitUntil(wait, func() bool { return sess.State() == recorderfake.Canceled })
+	if _, err := os.Stat(sess.Options.OutPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the failed discard kept its file: %v", err)
+	}
+	if msg, want := h.c.errMsg.GetUntracked(), en.ErrorRecord("the recording did not finish writing"); msg != want {
+		t.Fatalf("error = %q, want %q", msg, want)
 	}
 }
 

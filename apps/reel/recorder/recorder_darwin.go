@@ -365,15 +365,20 @@ func containsCodec(list []Codec, c Codec) bool {
 	return false
 }
 
-// streamDidStop handles stream:didStopWithError: on an SCK queue. Once the recording has started, a stop by the user or the system ends the session keeping its file; any other stop, or one during the start, fails it.
+// streamDidStop handles stream:didStopWithError: on an SCK queue. Once the recording has started, a stop by the user or the system, or the display or window going away, ends the session keeping its file, as Windows does when its target goes; any other stop, or one during the start, fails it.
 func (s *session) streamDidStop(err error) {
 	s.streamStopped.Store(true)
-	if code := scCode(err); (code == scUserStopped || code == scSystemStopped) && s.isStarted() {
+	if stoppedBySystem(scCode(err)) && s.isStarted() {
 		// end waits for recordingOutputDidFinishRecording, and release must not run inside the delegate's own callback.
 		go s.stoppedOutside(err)
 		return
 	}
 	s.failed(fmt.Errorf("recorder: the capture stopped: %w", err))
+}
+
+// stoppedBySystem reports whether a stream stop with the SCStreamError code ended the recording outside the app rather than failing it: the user or the system stopped it, or what it captured went away.
+func stoppedBySystem(code int) bool {
+	return code == scUserStopped || code == scSystemStopped || code == scNoCaptureSource
 }
 
 // stoppedOutside ends a session stopped outside the app. Done reports ErrStoppedBySystem once the file is complete, or what went wrong finishing it; when Stop or Cancel is already ending the session, they report instead.
@@ -541,9 +546,8 @@ func (s *session) Stats() Stats {
 func (s *session) Stop() (string, error) {
 	err := s.end()
 	s.deliver(nil)
-	if err == nil {
-		s.saveTrack()
-	}
+	// After a failure too: the caller may keep what was written, and Cancel removes the sidecar with the movie when it does not.
+	s.saveTrack()
 	return s.path, err
 }
 
