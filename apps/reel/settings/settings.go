@@ -48,6 +48,31 @@ type Aspect struct {
 // Aspects are the region's aspect ratios, free first; Normalize replaces any other Settings.Aspect with "".
 var Aspects = []Aspect{{Name: ""}, {Name: "16:9", W: 16, H: 9}, {Name: "9:16", W: 9, H: 16}, {Name: "1:1", W: 1, H: 1}, {Name: "4:3", W: 4, H: 3}}
 
+// Language is a language Reel is translated to: Tag is its BCP 47 tag, as Settings.Language stores it and core.Scope.SetLocale takes it, and Name its own name (an endonym), which the language picker shows in every language.
+type Language struct {
+	Tag, Name string
+}
+
+// Languages are the languages Reel is translated to, the website's, in its menu order; each has a catalog in locales/.
+var Languages = []Language{
+	{Tag: "en", Name: "English"},
+	{Tag: "zh-Hans", Name: "简体中文"},
+	{Tag: "zh-Hant", Name: "繁體中文"},
+	{Tag: "ja", Name: "日本語"},
+	{Tag: "ko", Name: "한국어"},
+	{Tag: "es", Name: "Español"},
+	{Tag: "pt-BR", Name: "Português (Brasil)"},
+	{Tag: "fr", Name: "Français"},
+	{Tag: "de", Name: "Deutsch"},
+	{Tag: "ru", Name: "Русский"},
+	{Tag: "it", Name: "Italiano"},
+	{Tag: "tr", Name: "Türkçe"},
+	{Tag: "id", Name: "Bahasa Indonesia"},
+	{Tag: "vi", Name: "Tiếng Việt"},
+	{Tag: "th", Name: "ไทย"},
+	{Tag: "pl", Name: "Polski"},
+}
+
 // SavedRegion is the last region recorded, offered again by the selection overlay.
 type SavedRegion struct {
 	// DisplayID is the display's core.DisplayInfo.ID.
@@ -94,6 +119,8 @@ type Settings struct {
 	Mode recorder.TargetKind `json:"mode"`
 	// Aspect is the region's aspect ratio the quick panel chose last, one of Aspects' names; "" is a free region.
 	Aspect string `json:"aspect"`
+	// Language is the language Reel shows, one of Languages' tags; "" follows the system's.
+	Language string `json:"language,omitempty"`
 	// OnboardingDone is set once the user went through the first-run onboarding; Load sets it for settings stored before onboarding existed, so existing users skip it.
 	OnboardingDone bool `json:"onboardingDone"`
 }
@@ -116,7 +143,7 @@ func Defaults() Settings {
 	}
 }
 
-// Normalize returns s with every value a choice does not offer replaced by its default, and Recent cut to MaxRecent.
+// Normalize returns s with every value a choice does not offer replaced by its default, a language Reel is not translated to by the system's, and Recent cut to MaxRecent.
 func (s Settings) Normalize() Settings {
 	d := Defaults()
 	if !slices.Contains(Countdowns, s.Countdown) {
@@ -153,6 +180,9 @@ func (s Settings) Normalize() Settings {
 	}
 	if !slices.ContainsFunc(Aspects, func(a Aspect) bool { return a.Name == s.Aspect }) {
 		s.Aspect = ""
+	}
+	if !slices.ContainsFunc(Languages, func(l Language) bool { return l.Tag == s.Language }) {
+		s.Language = ""
 	}
 	if len(s.Recent) > MaxRecent {
 		s.Recent = s.Recent[:MaxRecent]
@@ -199,7 +229,8 @@ func (s Settings) Equal(o Settings) bool {
 	return slices.Equal(s.Recent, o.Recent) && s.HotKey == o.HotKey && s.ZoomMarkKey == o.ZoomMarkKey && s.Countdown == o.Countdown && s.LastCountdown == o.LastCountdown && s.Format == o.Format &&
 		s.FPS == o.FPS && s.GIFFPS == o.GIFFPS && s.GIFScale == o.GIFScale && s.ShowCursor == o.ShowCursor &&
 		s.ShowClicks == o.ShowClicks && s.Codec == o.Codec && s.SaveDir == o.SaveDir && s.SaveDirToken == o.SaveDirToken &&
-		s.Mode == o.Mode && s.Aspect == o.Aspect && s.OnboardingDone == o.OnboardingDone && s.AutoZoom == o.AutoZoom && s.ZoomScale == o.ZoomScale
+		s.Mode == o.Mode && s.Aspect == o.Aspect && s.OnboardingDone == o.OnboardingDone && s.AutoZoom == o.AutoZoom && s.ZoomScale == o.ZoomScale &&
+		s.Language == o.Language
 }
 
 // Decode reads settings from JSON: fields the document lacks keep their defaults, and values out of range are normalized. Malformed JSON returns the defaults and the error.

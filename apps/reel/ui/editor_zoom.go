@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/settings"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/zoom"
@@ -17,19 +17,6 @@ import (
 )
 
 // The editor's zoom: the segments of the recording's zoom on a lane under the trim track, the switch that adds and removes the ones planned from clicks, the controls of the segment selected, and the preview zoomed as the export will be. Segments are in the recording file's time, independent of the trim; an export takes those that show within its range.
-
-// The zoom's words.
-const (
-	editorAutoZoom    = "Auto-zoom on clicks"
-	editorAddZoom     = "Add zoom at playhead"
-	editorDeleteZoom  = "Remove zoom"
-	editorZoomRemoved = "Zoom removed"
-	editorUndo        = "Undo"
-	editorZoomLane    = "Zoom track"
-	editorZoomScale   = "Zoom level"
-	editorZoomStart   = "Zoom start"
-	editorZoomEnd     = "Zoom end"
-)
 
 // The zoom lane's sizes in points: its height, a selected segment's edge handle's width, and the narrowest segment that shows its zoom level.
 const (
@@ -56,8 +43,8 @@ var zoomChoices = func() []float64 {
 	return out
 }()
 
-// scaleText is a zoom factor as the editor shows it: "1.25×", "1.5×", "2×".
-func scaleText(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) + "×" }
+// scaleText is a zoom factor as the editor shows it, in tr's language: "1.25×", "1.5×", "2×".
+func scaleText(tr locales.Messages, f float64) string { return tr.ZoomScale(f) }
 
 // planSettings are the settings segments are planned with: zoom.Default at the zoom level the settings name.
 func planSettings(s settings.Settings) zoom.Settings {
@@ -272,7 +259,8 @@ func (e *editState) deleteZoom() {
 			}
 		})
 	})
-	e.showToast(editorZoomRemoved, editorUndo, func() { e.undoDeleteZoom() }, UndoWindow)
+	tr := locales.For(e.cx)
+	e.showToast(tr.EditorZoomRemoved(), tr.NoticeUndo(), func() { e.undoDeleteZoom() }, UndoWindow)
 }
 
 // undoDeleteZoom brings back the segment deleted last, unless one made since overlaps it, and reports whether there was one to bring back.
@@ -282,7 +270,7 @@ func (e *editState) undoDeleteZoom() bool {
 		return false
 	}
 	e.z.removed = nil
-	if e.toast.GetUntracked() == editorZoomRemoved {
+	if e.toast.GetUntracked() == locales.EditorZoomRemoved(e.cx) {
 		e.toastGen++
 		e.toast.Set("")
 	}
@@ -354,14 +342,14 @@ func (e *editState) previewZoom() core.Style {
 // ---- Lane ----
 
 // zoomLane is the lane under the trim track that shows each segment where it lies in the recording, as a pill showing its level when it has room. A press selects a segment; the one selected gets a handle at each edge. The parts the trim leaves out are whitened, as on the track.
-func (e *editState) zoomLane(cx *core.Scope, frac func(time.Duration) float32) core.Node {
+func (e *editState) zoomLane(cx *core.Scope, tr locales.Messages, frac func(time.Duration) float32) core.Node {
 	count := core.NewMemo(cx, func() int { return len(e.z.zooms.Get()) })
 	band := func(s core.Style) core.Style {
 		s.Position, s.Top, s.Bottom = core.Absolute, core.Pt(0), core.Pt(0)
 		return s
 	}
 	return core.View{
-		TestID: "zoom-lane", Role: core.RoleGroup, Label: editorZoomLane,
+		TestID: "zoom-lane", Role: core.RoleGroup, Label: tr.EditorZoomLane(),
 		Style:    core.Style{Height: core.Pt(zoomLaneHeight), FlexShrink: core.NoShrink},
 		OnLayout: func(b core.Bounds) { e.z.laneWidth.Set(float64(b.Size.Width)) },
 		Children: []core.Node{
@@ -376,9 +364,9 @@ func (e *editState) zoomLane(cx *core.Scope, frac func(time.Duration) float32) c
 				items := make([]core.Node, 0, 2*n)
 				for i := range n {
 					on := func() bool { return e.z.sel.Get() == i }
-					items = append(items, e.zoomPill(i, frac),
-						core.Show{When: on, Then: func(*core.Scope) core.Node { return e.zoomEdge(i, true, frac) }},
-						core.Show{When: on, Then: func(*core.Scope) core.Node { return e.zoomEdge(i, false, frac) }})
+					items = append(items, e.zoomPill(tr, i, frac),
+						core.Show{When: on, Then: func(*core.Scope) core.Node { return e.zoomEdge(tr, i, true, frac) }},
+						core.Show{When: on, Then: func(*core.Scope) core.Node { return e.zoomEdge(tr, i, false, frac) }})
 				}
 				return core.View{PointerEvents: core.PointerEventsBoxNone, Style: fill(), Children: items}
 			}),
@@ -402,7 +390,7 @@ func (e *editState) zoomSeg(i int) (zoom.Segment, bool) {
 }
 
 // zoomPill is the segment at i on the lane: accent on its tint, solid accent while selected, with its level when it is at least zoomLabelMin points wide.
-func (e *editState) zoomPill(i int, frac func(time.Duration) float32) core.Node {
+func (e *editState) zoomPill(tr locales.Messages, i int, frac func(time.Duration) float32) core.Node {
 	selected := func() bool { return e.z.sel.Get() == i }
 	return core.Func(func(cx *core.Scope) core.Node {
 		move := controlTransition(cx)
@@ -410,7 +398,7 @@ func (e *editState) zoomPill(i int, frac func(time.Duration) float32) core.Node 
 			TestID: fmt.Sprintf("zoom-%d", i), Role: core.RoleButton, Selected: selected,
 			LabelFunc: func() string {
 				s, _ := e.zoomSeg(i)
-				return fmt.Sprintf("Zoom %s, %s to %s", scaleText(s.Scale), clock(s.Start), clock(s.End))
+				return tr.EditorZoomSegment(scaleText(tr, s.Scale), clock(s.Start), clock(s.End))
 			},
 			StyleFunc: func() core.Style {
 				seg, _ := e.zoomSeg(i)
@@ -429,17 +417,17 @@ func (e *editState) zoomPill(i int, frac func(time.Duration) float32) core.Node 
 				if float64(frac(seg.End)-frac(seg.Start))/100*e.z.laneWidth.Get() < zoomLabelMin {
 					return ""
 				}
-				return scaleText(seg.Scale)
+				return scaleText(tr, seg.Scale)
 			}}},
 		}
 	})
 }
 
 // zoomEdge is a handle on the selected segment's start or end: dragged, or moved a frame at a time with the arrow keys (a second with Shift), it snaps to the recording's frames and shows its time in the preview, as the trim handles do.
-func (e *editState) zoomEdge(i int, start bool, frac func(time.Duration) float32) core.Node {
-	id, label := fmt.Sprintf("zoom-%d-end", i), editorZoomEnd
+func (e *editState) zoomEdge(tr locales.Messages, i int, start bool, frac func(time.Duration) float32) core.Node {
+	id, label := fmt.Sprintf("zoom-%d-end", i), tr.EditorZoomEnd()
 	if start {
-		id, label = fmt.Sprintf("zoom-%d-start", i), editorZoomStart
+		id, label = fmt.Sprintf("zoom-%d-start", i), tr.EditorZoomStart()
 	}
 	at := func() time.Duration {
 		segs := e.z.zooms.GetUntracked()
@@ -518,10 +506,10 @@ func (e *editState) zoomEdge(i int, start bool, frac func(time.Duration) float32
 // ---- Controls ----
 
 // zoomBar is the row under the lane: the auto-zoom switch where the recording has clicks to plan from, the selected segment's level and its removal, and adding a segment at the playhead.
-func (e *editState) zoomBar() core.Node {
+func (e *editState) zoomBar(tr locales.Messages) core.Node {
 	options := make([]Option[float64], len(zoomChoices))
 	for i, f := range zoomChoices {
-		options[i] = Option[float64]{Value: f, Label: scaleText(f), TestID: fmt.Sprintf("zoom-scale-%d", settings.ZoomScales[i])}
+		options[i] = Option[float64]{Value: f, Label: scaleText(tr, f), TestID: fmt.Sprintf("zoom-scale-%d", settings.ZoomScales[i])}
 	}
 	level := func() float64 {
 		s, _, _ := e.selected()
@@ -530,17 +518,17 @@ func (e *editState) zoomBar() core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Height: core.Pt(minHit), FlexShrink: core.NoShrink}, Children: []core.Node{
 		core.Show{When: e.z.clicky.Get, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
-				Switch("auto-zoom", editorAutoZoom, e.z.auto.Get, e.setAutoZoom),
-				core.Text{Content: editorAutoZoom, PointerEvents: core.PointerEventsNone, Style: core.Style{Color: text2, FontSize: 13, FontWeight: core.FontWeightMedium}},
+				Switch("auto-zoom", tr.SettingsAutoZoom(), e.z.auto.Get, e.setAutoZoom),
+				core.Text{Content: tr.SettingsAutoZoom(), PointerEvents: core.PointerEventsNone, Style: core.Style{Color: text2, FontSize: 13, FontWeight: core.FontWeightMedium}},
 			}}
 		}},
 		core.View{Style: core.Style{FlexGrow: 1}},
 		core.Show{When: func() bool { _, _, ok := e.selected(); return ok }, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}, Children: []core.Node{
-				Segmented("zoom-scale", editorZoomScale, options, level, e.setZoomScale),
-				IconBtn("zoom-delete", editorDeleteZoom, editorDeleteZoom, lucide.Trash(), 36, toneNeutral, e.deleteZoom),
+				Segmented("zoom-scale", tr.SettingsZoomScale(), options, level, e.setZoomScale),
+				IconBtn("zoom-delete", tr.EditorDeleteZoom(), tr.EditorDeleteZoom(), lucide.Trash(), 36, toneNeutral, e.deleteZoom),
 			}}
 		}},
-		IconBtn("add-zoom", editorAddZoom, editorAddZoom+" · Z", lucide.ZoomIn(), 36, toneNeutral, e.zoomAtPlayhead),
+		IconBtn("add-zoom", tr.EditorAddZoom(), tr.EditorAddZoomTooltip(ShortcutText(e.cx, "z")), lucide.ZoomIn(), 36, toneNeutral, e.zoomAtPlayhead),
 	}}
 }

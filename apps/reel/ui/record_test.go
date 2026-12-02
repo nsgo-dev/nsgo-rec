@@ -405,7 +405,7 @@ func TestWindowListErrorFailsWindowSelection(t *testing.T) {
 	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
 		t.Fatalf("%d panels after the failure", n)
 	}
-	if e := u.c.Error(); e != "listing failed" {
+	if e := u.c.Error(); e != en.ErrorRecord("listing failed") {
 		t.Fatalf("error = %q", e)
 	}
 }
@@ -472,7 +472,7 @@ func TestHintPillVisibleWithNothingChosen(t *testing.T) {
 	u := startRecUI(t, noCountdown())
 	u.selectKind(recorder.TargetRegion)
 	p := u.panel("1")
-	if !p.Exists("id:overlay-cancel") || !p.Exists("text:"+hintRegionNew) {
+	if !p.Exists("id:overlay-cancel") || !p.Exists("text:"+en.OverlayHintRegionNew()) {
 		t.Fatalf("no hint or Cancel on the main display with nothing chosen: %q", p.Texts())
 	}
 	if u.panel("2").Exists("id:overlay-cancel") {
@@ -486,7 +486,7 @@ func TestHintPillVisibleWithNothingChosen(t *testing.T) {
 		t.Fatalf("%d panels after Cancel", n)
 	}
 	u.selectKind(recorder.TargetWindow)
-	if p := u.panel("1"); !p.Exists("text:"+hintWindow) || !p.Exists("id:overlay-cancel") {
+	if p := u.panel("1"); !p.Exists("text:"+en.OverlayHintWindow()) || !p.Exists("id:overlay-cancel") {
 		t.Fatalf("window hint missing: %q", p.Texts())
 	}
 }

@@ -11,36 +11,17 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
+
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 )
 
-// The onboarding's copy, in one place for its translation.
-const (
-	onbTitle        = "Welcome to Reel"
-	onbStepOf       = "Step %d of %d"
-	onbWelcomeBody  = "Grant one permission and you're ready to record."
-	onbGetStarted   = "Get started"
-	onbIllustration = "Reel recording a region of a window"
-	onbPermTitle    = "Allow screen recording"
-	onbPermBody     = "Turn on Reel in System Settings › Privacy & Security › Screen Recording, then reopen Reel."
-	onbOpenSettings = "Open System Settings"
-	onbTurnedItOn   = "I've turned it on"
-	onbTurnedOn     = "Turned on"
-	onbRestart      = "Restart Reel"
-	onbWaiting      = "Waiting for you to turn it on in System Settings…"
-	onbGranted      = "Reel can record the screen"
-	onbNeedsRestart = "macOS applies it once Reel reopens."
-	onbMockTitle    = "Screen Recording"
-	onbShortcut     = "Remember this shortcut"
-	onbShortcutBody = "Press it in any app to start a region recording."
-	onbNoShortcut   = "No shortcut is set."
-	onbChange       = "Change shortcut"
-	onbBack         = "Back"
-	onbNext         = "Next"
-	onbFinish       = "Finish and record"
-)
+// onbStepCount is how many steps the onboarding has: welcome, Screen Recording and the shortcut.
+const onbStepCount = 3
 
-// onbSteps are the stepper's labels, one per step.
-var onbSteps = []string{"Welcome", "Screen Recording", "Shortcut"}
+// onbSteps are the stepper's labels in tr's language, one per step.
+func onbSteps(tr locales.Messages) []string {
+	return []string{tr.OnboardingStepWelcome(), tr.OnboardingStepPermission(), tr.OnboardingStepShortcut()}
+}
 
 // OnboardingKey is the onboarding window's desktop.WindowOptions.Key: opening it again brings the open one to the front.
 const OnboardingKey = "onboarding"
@@ -50,17 +31,20 @@ var onboardingSteps sync.Map // *Controller -> *core.Signal[int]
 
 // OpenOnboarding opens the first-run onboarding of c at step 0 (welcome), 1 (Screen Recording permission) or 2 (the shortcut), or brings it to the front at that step, and returns its window; it is what Views.OpenOnboarding does. Finishing it calls Controller.FinishOnboarding(true); closing it otherwise calls FinishOnboarding(false) once Reel has the permission, so that without it the onboarding comes back next launch.
 func OpenOnboarding(app *core.Scope, c *Controller, step int) *desktop.Window {
-	step = min(max(step, 0), len(onbSteps)-1)
+	step = min(max(step, 0), onbStepCount-1)
 	if s, ok := onboardingSteps.Load(c); ok {
 		s.(*core.Signal[int]).Set(step)
 	}
-	return desktop.OpenWindow(app, desktop.WindowOptions{Title: onbTitle, Key: OnboardingKey, Width: 720, Height: 680, ExcludeFromCapture: excludeFromCapture,
+	return desktop.OpenWindow(app, desktop.WindowOptions{Title: locales.OnboardingTitle(app), Key: OnboardingKey, Width: 720, Height: 680, ExcludeFromCapture: excludeFromCapture,
 		Constraints: desktop.WindowConstraints{NoResize: true, NoMinimize: true, NoMaximize: true}},
 		func(cx *core.Scope) core.Node {
 			cur := core.NewSignal(cx, step)
 			onboardingSteps.Store(c, cur)
 			cx.Cleanup(func() { onboardingSteps.CompareAndDelete(c, cur) })
-			return onboardingView(cx, c, cur)
+			return localized(func(cx *core.Scope) core.Node {
+				desktop.SetTitle(cx, locales.OnboardingTitle(cx))
+				return onboardingView(cx, c, cur)
+			})
 		})
 }
 
@@ -142,6 +126,7 @@ func (p *screenPermission) granted() bool { return p.status.Get().Allowed() }
 
 // onboardingView is the onboarding window's content: the header, the stepper, and the current step with its buttons. The Screen Recording step is left out where the system does not gate screen capture (core.PermissionNotGated, as on Windows and Linux).
 func onboardingView(cx *core.Scope, c *Controller, cur *core.Signal[int]) core.Node {
+	tr := locales.For(cx)
 	perm := newScreenPermission(cx)
 	notGated := func() bool { return perm.status.Get() == core.PermissionNotGated }
 	// to goes to step i, or past the Screen Recording step in the direction of travel where it is left out.
@@ -178,11 +163,11 @@ func onboardingView(cx *core.Scope, c *Controller, cur *core.Signal[int]) core.N
 	return core.View{TestID: "onboarding",
 		Style: core.Style{FlexGrow: 1, Padding: core.Edges{Top: 28, Left: 40, Right: 40, Bottom: 32}, Gap: 24, Background: card, Color: ink, FontFamily: sans},
 		Children: []core.Node{
-			onboardingHeader(cur, notGated),
-			onbStepper(cur, notGated),
-			step(0, func() core.Node { return welcomeStep(to(1)) }),
-			step(1, func() core.Node { return permissionStep(perm, to(0), to(2)) }),
-			step(2, func() core.Node { return shortcutStep(cx, c, to(1), finish) }),
+			onboardingHeader(tr, cur, notGated),
+			onbStepper(tr, cur, notGated),
+			step(0, func() core.Node { return welcomeStep(tr, to(1)) }),
+			step(1, func() core.Node { return permissionStep(tr, perm, to(0), to(2)) }),
+			step(2, func() core.Node { return shortcutStep(cx, tr, c, to(1), finish) }),
 		}}
 }
 
@@ -204,7 +189,7 @@ func onbStepIn(cx *core.Scope, content core.Node) core.Node {
 	}}
 }
 
-// onbShown returns the steps shown, as indexes into onbSteps: every one, or all but the Screen Recording step when notGated.
+// onbShown returns the steps shown, as indexes into the steps: every one, or all but the Screen Recording step when notGated.
 func onbShown(notGated bool) []int {
 	if notGated {
 		return []int{0, 2}
@@ -224,25 +209,26 @@ func onbPlace(step int, notGated bool) (int, int) {
 }
 
 // onboardingHeader is the mark and the app's name, and which step of how many shows.
-func onboardingHeader(cur *core.Signal[int], notGated func() bool) core.Node {
+func onboardingHeader(tr locales.Messages, cur *core.Signal[int], notGated func() bool) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: []core.Node{
 		BrandMark(24, ink, rec),
-		core.Text{Content: "Reel", Style: core.Style{FontSize: 16, FontWeight: core.FontWeight(800), Color: ink}},
+		core.Text{Content: tr.AppName(), Style: core.Style{FontSize: 16, FontWeight: core.FontWeight(800), Color: ink}},
 		core.View{Style: core.Style{FlexGrow: 1}},
 		core.Text{TestID: "onboarding-step", ContentFunc: func() string {
 			at, of := onbPlace(cur.Get(), notGated())
-			return fmt.Sprintf(onbStepOf, at+1, of)
+			return tr.OnboardingStepOf(at+1, of)
 		},
 			Style: core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, Color: muted}},
 	}}
 }
 
 // onbStepper shows the steps: the current one filled with the accent, those done checked and those to come grey, joined by short lines.
-func onbStepper(cur *core.Signal[int], notGated func() bool) core.Node {
+func onbStepper(tr locales.Messages, cur *core.Signal[int], notGated func() bool) core.Node {
+	labels := onbSteps(tr)
 	return core.Dynamic(func(*core.Scope) core.Node {
 		var items []core.Node
 		for n, i := range onbShown(notGated()) {
-			label := onbSteps[i]
+			label := labels[i]
 			if n > 0 {
 				items = append(items, core.View{StyleFunc: func() core.Style {
 					s := core.Style{Width: core.Pt(28), Height: core.Pt(2), CornerRadius: 1, Margin: core.Symmetric(0, 4), Background: border}
@@ -283,10 +269,10 @@ func onbStepper(cur *core.Signal[int], notGated func() bool) core.Node {
 }
 
 // onbStepBody lays a step out: its content centered in the room above a row of buttons, Back on the left when back is not nil and the main action on the right.
-func onbStepBody(content core.Node, back func(), action core.Node) core.Node {
+func onbStepBody(tr locales.Messages, content core.Node, back func(), action core.Node) core.Node {
 	var footer []core.Node
 	if back != nil {
-		footer = append(footer, Button(BtnSpec{TestID: "onboarding-back", Text: onbBack, Kind: btnSecondary, Height: 48, OnPress: back}))
+		footer = append(footer, Button(BtnSpec{TestID: "onboarding-back", Text: tr.OnboardingBack(), Kind: btnSecondary, Height: 48, OnPress: back}))
 	}
 	footer = append(footer, core.View{Style: core.Style{FlexGrow: 1}}, action)
 	return core.View{Style: core.Style{FlexGrow: 1, Gap: 24}, Children: []core.Node{
@@ -302,16 +288,16 @@ func onbHeading(text string, size core.Points) core.Node {
 
 // ---- Step 0: welcome ----
 
-func welcomeStep(next func()) core.Node {
-	return onbStepBody(core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 22}, Children: []core.Node{
-		welcomeIllustration(),
-		onbHeading(onbTitle, 32),
-		core.Text{Content: onbWelcomeBody, Style: core.Style{FontSize: 15, Color: muted, TextAlign: core.TextAlignCenter}},
-	}}, nil, Button(BtnSpec{TestID: "onboarding-start", Text: onbGetStarted, Kind: btnAccent, Height: 48, OnPress: next}))
+func welcomeStep(tr locales.Messages, next func()) core.Node {
+	return onbStepBody(tr, core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 22}, Children: []core.Node{
+		welcomeIllustration(tr),
+		onbHeading(tr.OnboardingTitle(), 32),
+		core.Text{Content: tr.OnboardingWelcomeBody(), Style: core.Style{FontSize: 15, Color: muted, TextAlign: core.TextAlignCenter}},
+	}}, nil, Button(BtnSpec{TestID: "onboarding-start", Text: tr.OnboardingGetStarted(), Kind: btnAccent, Height: 48, OnPress: next}))
 }
 
 // welcomeIllustration is a small app window with a region outlined in red and a recording bar over it, what Reel does, drawn with views.
-func welcomeIllustration() core.Node {
+func welcomeIllustration(tr locales.Messages) core.Node {
 	block := func(w, h core.Points, bg core.Color) core.Node {
 		s := core.Style{Height: core.Pt(h), CornerRadius: 3, Background: bg}
 		if w > 0 {
@@ -358,7 +344,7 @@ func welcomeIllustration() core.Node {
 			core.View{Style: core.Style{Width: core.Pt(24), Height: core.Pt(24), CornerRadius: 12, Background: rec}},
 			core.View{Style: core.Style{Width: core.Pt(24), Height: core.Pt(24), CornerRadius: 12, Background: accentSoft}},
 		}}
-	return core.View{TestID: "onboarding-illustration", Role: core.RoleImage, Label: onbIllustration,
+	return core.View{TestID: "onboarding-illustration", Role: core.RoleImage, Label: tr.OnboardingIllustration(),
 		Style: core.Style{Width: core.Pt(420), Height: core.Pt(240), CornerRadius: radiusL, Overflow: core.Hidden, Background: pane, Shadows: shadow(20, 50, shadowColor(0.14))},
 		Children: []core.Node{
 			titleBar,
@@ -370,38 +356,38 @@ func welcomeIllustration() core.Node {
 
 // ---- Step 1: Screen Recording ----
 
-func permissionStep(perm *screenPermission, back, next func()) core.Node {
+func permissionStep(tr locales.Messages, perm *screenPermission, back, next func()) core.Node {
 	tile := core.View{Style: core.Style{Width: core.Pt(48), Height: core.Pt(48), CornerRadius: 14, Background: accentSoft, Color: accent, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
 		Children: []core.Node{core.Icon{SVG: lucide.Monitor(), Style: core.Style{Width: core.Pt(24), Height: core.Pt(24)}}}}
 	left := core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), Gap: 14, AlignItems: core.AlignStart}, Children: []core.Node{
 		tile,
-		core.Text{Content: onbPermTitle, Style: core.Style{FontSize: 26, FontWeight: core.FontWeight(800), LetterSpacingEm: -0.02, Color: ink}},
-		core.Text{Content: onbPermBody, Style: core.Style{FontSize: 14, LineHeightMultiple: 1.7, Color: muted}},
-		core.View{Style: core.Style{Margin: core.Edges{Top: 6}}, Children: []core.Node{permissionAction(perm)}},
-		permissionStatus(perm),
+		core.Text{Content: tr.OnboardingPermTitle(), Style: core.Style{FontSize: 26, FontWeight: core.FontWeight(800), LetterSpacingEm: -0.02, Color: ink}},
+		core.Text{Content: tr.OnboardingPermBody(), Style: core.Style{FontSize: 14, LineHeightMultiple: 1.7, Color: muted}},
+		core.View{Style: core.Style{Margin: core.Edges{Top: 6}}, Children: []core.Node{permissionAction(tr, perm)}},
+		permissionStatus(tr, perm),
 	}}
-	content := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 28}, Children: []core.Node{left, onbSettingsMock(perm)}}
-	return onbStepBody(content, back, Button(BtnSpec{TestID: "onboarding-next", Text: onbNext, Kind: btnAccent, Height: 48, OnPress: next,
+	content := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 28}, Children: []core.Node{left, onbSettingsMock(tr, perm)}}
+	return onbStepBody(tr, content, back, Button(BtnSpec{TestID: "onboarding-next", Text: tr.OnboardingNext(), Kind: btnAccent, Height: 48, OnPress: next,
 		Disabled: func() bool { return !perm.granted() }}))
 }
 
 // permissionAction is the step's button: it opens System Settings, then checks again once the user says Reel is on, then offers a restart while macOS still refuses, and says so once Reel has the permission.
-func permissionAction(perm *screenPermission) core.Node {
+func permissionAction(tr locales.Messages, perm *screenPermission) core.Node {
 	btn := func(text string, onPress func()) func(*core.Scope) core.Node {
 		return func(*core.Scope) core.Node {
 			return Button(BtnSpec{TestID: "onboarding-permission", Text: text, Kind: btnAccent, Height: 44, OnPress: onPress})
 		}
 	}
 	in := func(p permPhase) func() bool { return func() bool { return perm.phase.Get() == p } }
-	return core.Show{When: perm.granted, Then: btn(onbTurnedOn, nil), Else: func(*core.Scope) core.Node {
-		return core.Show{When: in(permAsk), Then: btn(onbOpenSettings, perm.guide), Else: func(*core.Scope) core.Node {
-			return core.Show{When: in(permWaiting), Then: btn(onbTurnedItOn, perm.recheck), Else: btn(onbRestart, perm.restart)}
+	return core.Show{When: perm.granted, Then: btn(tr.OnboardingTurnedOn(), nil), Else: func(*core.Scope) core.Node {
+		return core.Show{When: in(permAsk), Then: btn(tr.OnboardingOpenSettings(), perm.guide), Else: func(*core.Scope) core.Node {
+			return core.Show{When: in(permWaiting), Then: btn(tr.OnboardingTurnedItOn(), perm.recheck), Else: btn(tr.OnboardingRestart(), perm.restart)}
 		}}
 	}}
 }
 
 // permissionStatus is the line under the button: a onbSpinner while Reel waits for the user, a green check once it has the permission, and why a restart helps; it keeps its height while it says nothing.
-func permissionStatus(perm *screenPermission) core.Node {
+func permissionStatus(tr locales.Messages, perm *screenPermission) core.Node {
 	line := func(text string, color core.Color, mark func() core.Node) func(*core.Scope) core.Node {
 		return func(*core.Scope) core.Node {
 			return core.View{TestID: "onboarding-status", Role: core.RoleStatus, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
@@ -415,9 +401,9 @@ func permissionStatus(perm *screenPermission) core.Node {
 	nothing := func() core.Node { return core.View{} }
 	in := func(p permPhase) func() bool { return func() bool { return perm.phase.Get() == p } }
 	return core.View{Style: core.Style{Height: core.Pt(22), JustifyContent: core.JustifyCenter}, Children: []core.Node{
-		core.Show{When: perm.granted, Then: line(onbGranted, ok, dot), Else: func(*core.Scope) core.Node {
-			return core.Show{When: in(permWaiting), Then: line(onbWaiting, muted, onbSpinner), Else: func(*core.Scope) core.Node {
-				return core.Show{When: in(permRestart), Then: line(onbNeedsRestart, muted, nothing)}
+		core.Show{When: perm.granted, Then: line(tr.OnboardingGranted(), ok, dot), Else: func(*core.Scope) core.Node {
+			return core.Show{When: in(permWaiting), Then: line(tr.OnboardingWaiting(), muted, onbSpinner), Else: func(*core.Scope) core.Node {
+				return core.Show{When: in(permRestart), Then: line(tr.OnboardingNeedsRestart(), muted, nothing)}
 			}}
 		}},
 	}}
@@ -435,7 +421,7 @@ func onbSpinner() core.Node {
 }
 
 // onbSettingsMock pictures System Settings' Screen Recording list with Reel in it: highlighted while Reel waits for the user, switched on once it has the permission. It is decoration, hidden from assistive technology.
-func onbSettingsMock(perm *screenPermission) core.Node {
+func onbSettingsMock(tr locales.Messages, perm *screenPermission) core.Node {
 	light := func(c core.Color) core.Node {
 		return core.View{Style: core.Style{Width: core.Pt(9), Height: core.Pt(9), CornerRadius: 4.5, Background: c}}
 	}
@@ -475,36 +461,36 @@ func onbSettingsMock(perm *screenPermission) core.Node {
 			core.View{Style: core.Style{Height: core.Pt(34), Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Symmetric(0, 12), Background: card,
 				Borders: core.Edges{Bottom: 1}, BorderColor: edge},
 				Children: []core.Node{light(core.RGB(0xFF5F57)), light(core.RGB(0xFEBC2E)), light(core.RGB(0x28C840)),
-					core.Text{Content: onbMockTitle, Style: core.Style{FlexGrow: 1, TextAlign: core.TextAlignCenter, Margin: core.Edges{Right: 39}, FontSize: 11, FontWeight: core.FontWeightBold, Color: ink}}}},
+					core.Text{Content: tr.OnboardingStepPermission(), Style: core.Style{FlexGrow: 1, TextAlign: core.TextAlignCenter, Margin: core.Edges{Right: 39}, FontSize: 11, FontWeight: core.FontWeightBold, Color: ink}}}},
 			core.View{Style: core.Style{Margin: core.All(10), CornerRadius: 10, Overflow: core.Hidden, Background: card, BorderWidth: 1, BorderColor: core.RGB(0xEEF0F3)}, Children: []core.Node{
-				row(letter("M", core.RGB(0x6366F1)), "Meeting app", never, never),
+				row(letter("M", core.RGB(0x6366F1)), tr.OnboardingMockMeeting(), never, never),
 				rule(),
-				row(BrandMark(22, ink, rec), "Reel", waiting, perm.granted),
+				row(BrandMark(22, ink, rec), tr.AppName(), waiting, perm.granted),
 				rule(),
-				row(letter("B", core.RGB(0x0EA5E9)), "Browser", never, always),
+				row(letter("B", core.RGB(0x0EA5E9)), tr.OnboardingMockBrowser(), never, always),
 			}},
 		}}
 }
 
 // ---- Step 2: the shortcut ----
 
-func shortcutStep(cx *core.Scope, c *Controller, back, finish func()) core.Node {
-	keys := core.View{Role: core.RoleGroup, LabelFunc: func() string { return "Shortcut " + ShortcutText(cx, c.Settings().HotKey) },
+func shortcutStep(cx *core.Scope, tr locales.Messages, c *Controller, back, finish func()) core.Node {
+	keys := core.View{Role: core.RoleGroup, LabelFunc: func() string { return tr.SettingsShortcutLabel(ShortcutText(cx, c.Settings().HotKey)) },
 		Style: core.Style{Direction: core.Row, Gap: 12, MinHeight: core.Pt(90), AlignItems: core.AlignCenter},
 		Children: []core.Node{
 			core.Each(func() []string { return onbKeys(cx, c.Settings().HotKey) }, func(k string) string { return k },
 				func(_ *core.Scope, k func() string, _ func() int) core.Node { return onbKeycap(k) }),
 			core.Show{When: func() bool { return c.Settings().HotKey == "" }, Then: func(*core.Scope) core.Node {
-				return core.Text{Content: onbNoShortcut, Style: core.Style{FontSize: 15, Color: muted}}
+				return core.Text{Content: tr.OnboardingNoShortcut(), Style: core.Style{FontSize: 15, Color: muted}}
 			}},
 		}}
 	content := core.View{Style: core.Style{AlignItems: core.AlignCenter, Gap: 20}, Children: []core.Node{
-		onbHeading(onbShortcut, 26),
+		onbHeading(tr.OnboardingShortcut(), 26),
 		keys,
-		core.Text{Content: onbShortcutBody, Style: core.Style{FontSize: 14, Color: muted, TextAlign: core.TextAlignCenter}},
-		Button(BtnSpec{TestID: "onboarding-change-shortcut", Text: onbChange, Kind: btnSecondary, Height: 36, OnPress: c.OpenSettings}),
+		core.Text{Content: tr.OnboardingShortcutBody(), Style: core.Style{FontSize: 14, Color: muted, TextAlign: core.TextAlignCenter}},
+		Button(BtnSpec{TestID: "onboarding-change-shortcut", Text: tr.OnboardingChange(), Kind: btnSecondary, Height: 36, OnPress: c.OpenSettings}),
 	}}
-	return onbStepBody(content, back, Button(BtnSpec{TestID: "onboarding-finish", Text: onbFinish, Kind: btnAccent, Height: 48, OnPress: finish}))
+	return onbStepBody(tr, content, back, Button(BtnSpec{TestID: "onboarding-finish", Text: tr.OnboardingFinish(), Kind: btnAccent, Height: 48, OnPress: finish}))
 }
 
 // onbKeycap draws one key of the shortcut large: a modifier's symbol, or the key in monospace.

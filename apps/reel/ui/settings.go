@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/settings"
@@ -34,60 +35,24 @@ func NewSettingsWindow(cx *core.Scope, c *Controller, hotKey func() core.HotKeyS
 	return &SettingsWindow{cx: cx, c: c, hotKey: shortcut{state: hotKey, pause: pause}}
 }
 
-// The settings window's copy, in one place for its translation.
-const (
-	setTitle          = "Reel Settings"
-	setVideo          = "Video"
-	setFrameRate      = "Frame rate"
-	setCountdown      = "Countdown"
-	setCodec          = "Video codec"
-	setWhileRecording = "While recording"
-	setPointer        = "Show pointer"
-	setPointerSub     = "Include the pointer in recordings"
-	setClicks         = "Highlight clicks"
-	setClicksSub      = "A ring appears where you click"
-	setShortcut       = "Shortcut"
-	setStartStop      = "Start / stop recording"
-	setTypeShortcut   = "Type a shortcut"
-	setNoShortcut     = "None"
-	setRemoveShortcut = "Remove shortcut"
-	setShortcutTaken  = "Another app uses this shortcut"
-	setSaving         = "Saving"
-	setSaveTo         = "Save to"
-	setDefault        = "Default"
-	setChoose         = "Choose…"
-	setPickTitle      = "Save Recordings To"
-	setPickButton     = "Choose"
-	setFormat         = "Default format"
-	setGIFFPS         = "GIF frame rate"
-	setGIFSize        = "GIF size"
-	setCountdownOff   = "Off"
-	setZoom           = "Zoom"
-	setAutoZoom       = "Auto-zoom on clicks"
-	setAutoZoomSub    = "Zoom in where you click in new recordings"
-	setZoomScale      = "Zoom level"
-	setZoomMark       = "Mark a zoom"
-	setZoomMarkSub    = "While recording, zoom in on the pointer"
-	setClicksNone     = "Not available on this system"
-	setAbout          = "About"
-	setNotices        = "Acknowledgements"
-	setNoticesSub     = "Open source software Reel uses"
-	setNoticesShow    = "Show"
-)
-
-// clicksSub is the Highlight clicks row's second line: what it does, or that the recorder cannot do it.
-func clicksSub(caps recorder.Caps) string {
+// clicksSub is the Highlight clicks row's second line in tr's language: what it does, or that the recorder cannot do it.
+func clicksSub(tr locales.Messages, caps recorder.Caps) string {
 	if caps.ShowClicks {
-		return setClicksSub
+		return tr.SettingsClicksSub()
 	}
-	return setClicksNone
+	return tr.SettingsClicksNone()
 }
 
 // Open shows the settings window, bringing it to the front when it is open already.
 func (w *SettingsWindow) Open() {
-	desktop.OpenWindow(w.cx, desktop.WindowOptions{Title: setTitle, Key: "settings", Width: 560, Height: 640, ExcludeFromCapture: excludeFromCapture,
+	desktop.OpenWindow(w.cx, desktop.WindowOptions{Title: locales.SettingsTitle(w.cx), Key: "settings", Width: 560, Height: 640, ExcludeFromCapture: excludeFromCapture,
 		Constraints: core.WindowConstraints{MinWidth: 480, MinHeight: 360}},
-		func(cx *core.Scope) core.Node { return settingsView(cx, w.c, w.hotKey) })
+		func(cx *core.Scope) core.Node {
+			return localized(func(cx *core.Scope) core.Node {
+				desktop.SetTitle(cx, locales.SettingsTitle(cx))
+				return settingsView(cx, w.c, w.hotKey)
+			})
+		})
 }
 
 // prefsEditor changes the Controller's settings one field at a time.
@@ -106,54 +71,68 @@ func (p prefsEditor) update(change func(s *settings.Settings)) error {
 
 // settingsView is every setting, in groups of rows on cards; a change applies at once.
 func settingsView(cx *core.Scope, c *Controller, hotKey shortcut) core.Node {
+	tr := locales.For(cx)
 	p := prefsEditor{c}
 	get := func() settings.Settings { return c.Settings() }
 	return core.Scroll{TestID: "settings", Style: core.Style{FlexGrow: 1, Background: card}, Children: []core.Node{
 		core.View{Style: core.Style{Padding: core.Symmetric(22, 24), Gap: 20, Color: ink, FontFamily: sans}, Children: []core.Node{
-			settingsGroup(setVideo, radiusS,
-				settingsRow(setFrameRate, nil, choiceSegments(p, "fps", setFrameRate, settings.FPSChoices, fpsLabel,
-					func() int { return get().FPS }, func(s *settings.Settings, v int) { s.FPS = v })),
-				settingsRow(setCountdown, nil, choiceSegments(p, "countdown", setCountdown, settings.Countdowns, countdownLabel,
-					func() int { return get().Countdown }, func(s *settings.Settings, v int) { s.Countdown = v })),
-				settingsRow(setCodec, nil, codecField(cx, c, p)),
+			settingsGroup(tr.SettingsGeneral(), radiusS,
+				settingsRow(tr.SettingsLanguage(), nil, languageField(tr, c, p)),
 			),
-			settingsGroup(setWhileRecording, radiusS,
-				settingsRow(setPointer, setSub(setPointerSub), Switch("cursor", setPointer, func() bool { return get().ShowCursor },
+			settingsGroup(tr.SettingsVideo(), radiusS,
+				settingsRow(tr.SettingsFrameRate(), nil, choiceSegments(p, "fps", tr.SettingsFrameRate(), settings.FPSChoices, tr.SettingsFPS,
+					func() int { return get().FPS }, func(s *settings.Settings, v int) { s.FPS = v })),
+				settingsRow(tr.SettingsCountdown(), nil, choiceSegments(p, "countdown", tr.SettingsCountdown(), settings.Countdowns, func(v int) string { return countdownLabel(tr, v) },
+					func() int { return get().Countdown }, func(s *settings.Settings, v int) { s.Countdown = v })),
+				settingsRow(tr.SettingsCodec(), nil, codecField(cx, tr, c, p)),
+			),
+			settingsGroup(tr.SettingsWhileRecording(), radiusS,
+				settingsRow(tr.SettingsPointer(), setSub(tr.SettingsPointerSub()), Switch("cursor", tr.SettingsPointer(), func() bool { return get().ShowCursor },
 					func(on bool) { p.update(func(s *settings.Settings) { s.ShowCursor = on }) })),
 				// Where the recorder cannot ring clicks (Caps.ShowClicks false) the switch is greyed out; the setting is kept for a recorder that can.
-				settingsRow(setClicks, setSub(clicksSub(c.Caps())), SwitchWhen("clicks", setClicks, func() bool { return get().ShowClicks },
+				settingsRow(tr.SettingsClicks(), setSub(clicksSub(tr, c.Caps())), SwitchWhen("clicks", tr.SettingsClicks(), func() bool { return get().ShowClicks },
 					func(on bool) { p.update(func(s *settings.Settings) { s.ShowClicks = on }) }, func() bool { return !c.Caps().ShowClicks })),
 			),
-			settingsGroup(setShortcut, radiusL,
-				settingsRow(setStartStop, core.Show{When: func() bool { return hotKey.state != nil && get().HotKey != "" && hotKey.state() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
-					return core.Text{TestID: "hotkey-taken", Content: setShortcutTaken, Style: core.Style{FontSize: 12, Color: rec}}
-				}}, hotKeyField(cx, p, hotKey.pause, "hotkey", func(s settings.Settings) string { return s.HotKey }, func(s *settings.Settings, k string) { s.HotKey = k })),
-				settingsRow(setZoomMark, setSub(setZoomMarkSub), hotKeyField(cx, p, hotKey.pause, "zoom-mark-key",
+			settingsGroup(tr.SettingsShortcut(), radiusL,
+				settingsRow(tr.SettingsStartStop(), core.Show{When: func() bool { return hotKey.state != nil && get().HotKey != "" && hotKey.state() == core.HotKeyTaken }, Then: func(*core.Scope) core.Node {
+					return core.Text{TestID: "hotkey-taken", Content: tr.SettingsShortcutTaken(), Style: core.Style{FontSize: 12, Color: rec}}
+				}}, hotKeyField(cx, tr, p, hotKey.pause, "hotkey", func(s settings.Settings) string { return s.HotKey }, func(s *settings.Settings, k string) { s.HotKey = k })),
+				settingsRow(tr.SettingsZoomMark(), setSub(tr.SettingsZoomMarkSub()), hotKeyField(cx, tr, p, hotKey.pause, "zoom-mark-key",
 					func(s settings.Settings) string { return s.ZoomMarkKey }, func(s *settings.Settings, k string) { s.ZoomMarkKey = k })),
 			),
-			settingsGroup(setZoom, radiusS,
-				settingsRow(setAutoZoom, setSub(setAutoZoomSub), Switch("auto-zoom-default", setAutoZoom, func() bool { return get().AutoZoom },
+			settingsGroup(tr.SettingsZoom(), radiusS,
+				settingsRow(tr.SettingsAutoZoom(), setSub(tr.SettingsAutoZoomSub()), Switch("auto-zoom-default", tr.SettingsAutoZoom(), func() bool { return get().AutoZoom },
 					func(on bool) { p.update(func(s *settings.Settings) { s.AutoZoom = on }) })),
-				settingsRow(setZoomScale, nil, choiceSegments(p, "zoom-scale-default", setZoomScale, settings.ZoomScales, zoomScaleLabel,
+				settingsRow(tr.SettingsZoomScale(), nil, choiceSegments(p, "zoom-scale-default", tr.SettingsZoomScale(), settings.ZoomScales, func(v int) string { return zoomScaleLabel(tr, v) },
 					func() int { return get().ZoomScale }, func(s *settings.Settings, v int) { s.ZoomScale = v })),
 			),
-			settingsGroup(setSaving, radiusS,
-				settingsRow(setSaveTo, core.Text{ContentFunc: func() string { return saveDirText(cx, get()) }, Style: setSubStyle()}, saveDirField(cx, c, p)),
-				settingsRow(setFormat, nil, Segmented("default-format", setFormat, []Option[settings.Format]{
+			settingsGroup(tr.SettingsSaving(), radiusS,
+				settingsRow(tr.SettingsSaveTo(), core.Text{ContentFunc: func() string { return saveDirText(cx, get()) }, Style: setSubStyle()}, saveDirField(cx, tr, c, p)),
+				settingsRow(tr.SettingsFormat(), nil, Segmented("default-format", tr.SettingsFormat(), []Option[settings.Format]{
 					{Value: settings.FormatMP4, Label: "MP4", TestID: "default-format-mp4"},
 					{Value: settings.FormatGIF, Label: "GIF", TestID: "default-format-gif"},
 				}, func() settings.Format { return get().Format }, func(f settings.Format) { p.update(func(s *settings.Settings) { s.Format = f }) })),
-				settingsRow(setGIFFPS, nil, choiceSelect(p, "settings-gif-fps", setGIFFPS, settings.GIFFPSs, fpsLabel,
+				settingsRow(tr.SettingsGIFFPS(), nil, choiceSelect(p, "settings-gif-fps", tr.SettingsGIFFPS(), settings.GIFFPSs, tr.SettingsFPS,
 					func() int { return get().GIFFPS }, func(s *settings.Settings, v int) { s.GIFFPS = v })),
-				settingsRow(setGIFSize, nil, choiceSelect(p, "settings-gif-scale", setGIFSize, settings.GIFScales, func(v int) string { return fmt.Sprintf("%d%%", v) },
+				settingsRow(tr.SettingsGIFSize(), nil, choiceSelect(p, "settings-gif-scale", tr.SettingsGIFSize(), settings.GIFScales, func(v int) string { return tr.GifScale(float64(v) / 100) },
 					func() int { return get().GIFScale }, func(s *settings.Settings, v int) { s.GIFScale = v })),
 			),
-			settingsGroup(setAbout, radiusS,
-				settingsRow(setNotices, setSub(setNoticesSub), Button(BtnSpec{TestID: "notices", Text: setNoticesShow, Kind: btnSecondary, Height: 36,
+			settingsGroup(tr.SettingsAbout(), radiusS,
+				settingsRow(tr.SettingsNotices(), setSub(tr.SettingsNoticesSub()), Button(BtnSpec{TestID: "notices", Text: tr.SettingsNoticesShow(), Kind: btnSecondary, Height: 36,
 					OnPress: func() { OpenNotices(c.cx) }})),
 			),
 		}},
 	}}
+}
+
+// languageField chooses the language Reel shows: the system's, or one of settings.Languages, each named in itself. The choice applies at once (Controller.SetSettings).
+func languageField(tr locales.Messages, c *Controller, p prefsEditor) core.Node {
+	options := []ui.Option[string]{{Value: "", Label: tr.SettingsLanguageSystem()}}
+	for _, l := range settings.Languages {
+		options = append(options, ui.Option[string]{Value: l.Tag, Label: l.Name})
+	}
+	return ui.Select[string]{TestID: "language", Label: tr.SettingsLanguage(), Options: options, Value: func() string { return c.Settings().Language }, Style: setSelectStyle(),
+		OnChange: func(lang string) { p.update(func(s *settings.Settings) { s.Language = lang }) }}
 }
 
 // settingsGroup is a titled card of rows, rounded by radius, with a line between rows.
@@ -214,20 +193,19 @@ func choiceSelect(p prefsEditor, id, name string, values []int, label func(int) 
 		OnChange: func(v int) { p.update(func(s *settings.Settings) { set(s, v) }) }}
 }
 
-func countdownLabel(v int) string {
+// countdownLabel is a countdown choice in tr's language: "Off" or its seconds.
+func countdownLabel(tr locales.Messages, v int) string {
 	if v == 0 {
-		return setCountdownOff
+		return tr.SettingsCountdownOff()
 	}
-	return fmt.Sprintf("%d s", v)
+	return tr.SettingsSeconds(v)
 }
 
-func fpsLabel(v int) string { return fmt.Sprintf("%d fps", v) }
-
-// zoomScaleLabel is a zoom factor in percent as the editor shows it: 150 is "1.5×".
-func zoomScaleLabel(v int) string { return scaleText(float64(v) / 100) }
+// zoomScaleLabel is a zoom factor in percent as the editor shows it, in tr's language: 150 is "1.5×".
+func zoomScaleLabel(tr locales.Messages, v int) string { return scaleText(tr, float64(v)/100) }
 
 // codecField chooses the video codec among those the recorder reports this system can encode.
-func codecField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
+func codecField(cx *core.Scope, tr locales.Messages, c *Controller, p prefsEditor) core.Node {
 	available := core.NewSignalFunc(cx, []recorder.Codec{recorder.CodecH264, recorder.CodecHEVC}, slices.Equal[[]recorder.Codec])
 	if rec := c.Recorder(); rec != nil {
 		ctx := cx.Context()
@@ -241,7 +219,7 @@ func codecField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 	option := func(codec recorder.Codec, label string) ui.Option[recorder.Codec] {
 		return ui.Option[recorder.Codec]{Value: codec, Label: label, Disabled: func() bool { return !slices.Contains(available.Get(), codec) }}
 	}
-	return ui.Select[recorder.Codec]{TestID: "codec", Label: setCodec, Style: setSelectStyle(),
+	return ui.Select[recorder.Codec]{TestID: "codec", Label: tr.SettingsCodec(), Style: setSelectStyle(),
 		Options:  []ui.Option[recorder.Codec]{option(recorder.CodecH264, "H.264"), option(recorder.CodecHEVC, "HEVC")},
 		Value:    func() recorder.Codec { return c.Settings().Codec },
 		OnChange: func(codec recorder.Codec) { p.update(func(s *settings.Settings) { s.Codec = codec }) }}
@@ -255,7 +233,7 @@ func saveDirText(cx *core.Scope, s settings.Settings) string {
 }
 
 // saveDirField chooses the save folder with the system's folder picker, keeping a persisted grant to it, and goes back to the default folder.
-func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
+func saveDirField(cx *core.Scope, tr locales.Messages, c *Controller, p prefsEditor) core.Node {
 	release := func(token string) {
 		if token != "" {
 			cx.ReleaseDirectory(token, func(error) {})
@@ -267,9 +245,9 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 		if start == "" {
 			start, _ = output.DefaultDir(cx)
 		}
-		cx.PickDirectories(core.PickDirectoriesOptions{Title: setPickTitle, Button: setPickButton, Start: start, Persist: true}, func(dirs []core.Directory, err error) {
+		cx.PickDirectories(core.PickDirectoriesOptions{Title: tr.SettingsPickTitle(), Button: tr.SettingsPickButton(), Start: start, Persist: true}, func(dirs []core.Directory, err error) {
 			if err != nil {
-				c.ShowError(err)
+				c.ShowError(c.failed(locales.ErrorFolder, err))
 				return
 			}
 			if len(dirs) == 0 || dirs[0].Path == "" {
@@ -297,16 +275,16 @@ func saveDirField(cx *core.Scope, c *Controller, p prefsEditor) core.Node {
 	}
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
 		core.Show{When: func() bool { return c.Settings().SaveDir != "" }, Then: func(*core.Scope) core.Node {
-			return Button(BtnSpec{TestID: "save-dir-default", Text: setDefault, Kind: btnGhost, Height: 36, OnPress: reset})
+			return Button(BtnSpec{TestID: "save-dir-default", Text: tr.SettingsDefault(), Kind: btnGhost, Height: 36, OnPress: reset})
 		}},
-		Button(BtnSpec{TestID: "save-dir", Text: setChoose, Kind: btnSecondary, Height: 36, OnPress: choose}),
+		Button(BtnSpec{TestID: "save-dir", Text: tr.SettingsChoose(), Kind: btnSecondary, Height: 36, OnPress: choose}),
 	}}
 }
 
 // ---- Shortcut ----
 
 // hotKeyField records the shortcut get reads from the settings and set stores: pressed, it takes the next key combination with a modifier; Escape gives up, Delete removes the shortcut. pause, unless nil, unregisters the shortcuts while it records, so that typing one of them again reaches the field. It shows the shortcut on a key chip, outlined in the accent while it records; id is its test ID, and its clear button's with "-clear".
-func hotKeyField(cx *core.Scope, p prefsEditor, pause func(on bool), id string, get func(settings.Settings) string, set func(s *settings.Settings, key string)) core.Node {
+func hotKeyField(cx *core.Scope, tr locales.Messages, p prefsEditor, pause func(on bool), id string, get func(settings.Settings) string, set func(s *settings.Settings, key string)) core.Node {
 	recording := core.NewSignal(cx, false)
 	if pause != nil {
 		cx.Effect(func() { pause(recording.Get()) })
@@ -319,12 +297,12 @@ func hotKeyField(cx *core.Scope, p prefsEditor, pause func(on bool), id string, 
 			TestID: id, Ref: ref, Role: core.RoleButton, HitSlop: hitSlop(0, 30),
 			LabelFunc: func() string {
 				if recording.Get() {
-					return setTypeShortcut
+					return tr.SettingsTypeShortcut()
 				}
 				if k := current(); k != "" {
-					return "Shortcut " + ShortcutText(cx, k)
+					return tr.SettingsShortcutLabel(ShortcutText(cx, k))
 				}
-				return "No shortcut"
+				return tr.SettingsNoShortcutLabel()
 			},
 			StyleFunc: func() core.Style {
 				s := core.Style{MinWidth: core.Pt(56), Height: core.Pt(30), Padding: core.Symmetric(0, 10), CornerRadius: radiusXS, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
@@ -360,16 +338,16 @@ func hotKeyField(cx *core.Scope, p prefsEditor, pause func(on bool), id string, 
 			},
 			Children: []core.Node{core.Text{ContentFunc: func() string {
 				if recording.Get() {
-					return setTypeShortcut
+					return tr.SettingsTypeShortcut()
 				}
 				if k := current(); k != "" {
 					return ShortcutText(cx, k)
 				}
-				return setNoShortcut
+				return tr.SettingsNoShortcut()
 			}}},
 		},
 		core.Show{When: func() bool { return current() != "" && !recording.Get() }, Then: func(*core.Scope) core.Node {
-			return IconBtn(id+"-clear", setRemoveShortcut, "", lucide.X(), 36, toneNeutral, func() { p.update(func(s *settings.Settings) { set(s, "") }) })
+			return IconBtn(id+"-clear", tr.SettingsRemoveShortcut(), "", lucide.X(), 36, toneNeutral, func() { p.update(func(s *settings.Settings) { set(s, "") }) })
 		}},
 	}}
 }
