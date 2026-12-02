@@ -536,7 +536,7 @@ func TestEditorShot(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		c := NewController(cx, Deps{Recorder: &recorderfake.Recorder{}, Media: mediafake.New(1440, 810, 126*time.Second, 60), Output: outputfake.New(dir)})
 		return editor(cx, c, path)
-	}, desktopMac, nsgotest.Size(880, 688))
+	}, desktopMac, nsgotest.Size(880, 688), nsgotest.Storage(shotStorage(t)))
 	app.WaitFor("text:00:00 – 02:06", wait)
 	// Paused, as the design's default shows the preview with its play button.
 	app.Press("id:preview")

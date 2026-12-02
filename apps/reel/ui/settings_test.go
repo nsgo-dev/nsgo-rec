@@ -171,7 +171,7 @@ func TestSettingsShot(t *testing.T) {
 		c := NewController(app, Deps{})
 		c.Views.OpenSettings = NewSettingsWindow(app, c, nil, nil).Open
 		c.OpenSettings()
-	}, desktopMac)
+	}, desktopMac, nsgotest.Storage(shotStorage(t)))
 	app.Surface("id:settings").Screenshot("settings/default")
 }
 
