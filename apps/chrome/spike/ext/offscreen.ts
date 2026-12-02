@@ -14,6 +14,7 @@ type Session = {
   bytes: number;
   started: number;
   pending: Promise<void>;
+  error?: unknown;
 };
 
 let session: Session | null = null;
@@ -97,13 +98,20 @@ async function start(name: string, stream: MediaStream, writer: Writer, playback
   const s: Session = { name, stream, recorder, sink, ctx, chunks: 0, bytes: 0, started: performance.now(), pending: Promise.resolve() };
   recorder.ondataavailable = (e) => {
     if (e.data.size === 0) return;
-    s.pending = s.pending.then(async () => {
-      await sink.write(e.data);
-      s.chunks++;
-      s.bytes += e.data.size;
-      const tick: Tick = { name, chunks: s.chunks, bytes: s.bytes, elapsedMs: Math.round(performance.now() - s.started) };
-      await chrome.runtime.sendMessage({ target: "background-tick", tick });
-    });
+    // No link of the chain may reject: a rejected chain would skip every later chunk while the recording appears to go on. The first write error is kept for stop(), and a tick the worker misses (being torn down) is not a recording failure.
+    s.pending = s.pending
+      .then(() => sink.write(e.data))
+      .then(
+        () => {
+          s.chunks++;
+          s.bytes += e.data.size;
+          const tick: Tick = { name, chunks: s.chunks, bytes: s.bytes, elapsedMs: Math.round(performance.now() - s.started) };
+          chrome.runtime.sendMessage({ target: "background-tick", tick }).catch(() => undefined);
+        },
+        (err) => {
+          s.error ??= err;
+        },
+      );
   };
   recorder.start(1000);
   session = s;
@@ -126,14 +134,21 @@ async function stop(): Promise<ProbeResult> {
   const s = session;
   if (!s) return { ok: false, error: "not recording" };
   session = null;
-  await new Promise<void>((resolve) => {
-    s.recorder.onstop = () => resolve();
-    s.recorder.stop();
-  });
-  await s.pending;
-  await s.sink.close();
-  for (const t of s.stream.getTracks()) t.stop();
-  await s.ctx.close();
+  // Whatever fails, the tracks, the file handle and the AudioContext are released, so the tab is no longer captured and Chrome's sharing indicator goes away.
+  try {
+    await new Promise<void>((resolve) => {
+      s.recorder.onstop = () => resolve();
+      s.recorder.stop();
+    });
+    await s.pending;
+  } finally {
+    for (const t of s.stream.getTracks()) t.stop();
+    await s.sink.close().catch((err) => {
+      s.error ??= err;
+    });
+    await s.ctx.close().catch(() => undefined);
+  }
+  if (s.error) return { ok: false, name: s.name, chunks: s.chunks, bytes: s.bytes, error: describe(s.error) };
   return { ok: true, name: s.name, chunks: s.chunks, bytes: s.bytes };
 }
 

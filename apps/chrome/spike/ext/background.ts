@@ -12,14 +12,22 @@ function describe(e: unknown): string {
   return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
 }
 
-async function ensureOffscreen(): Promise<void> {
-  const open = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
-  if (open.length > 0) return;
-  await chrome.offscreen.createDocument({
-    url: OFFSCREEN_URL,
-    reasons: [chrome.offscreen.Reason.USER_MEDIA, chrome.offscreen.Reason.DISPLAY_MEDIA],
-    justification: "Record the tab, window or screen the user chose",
+// Overlapping calls (a click and the shortcut, a double press) share one creation: two that both saw no document would both create one, and the second throws "Only a single offscreen document may be created".
+let creating: Promise<void> | null = null;
+
+function ensureOffscreen(): Promise<void> {
+  creating ??= (async () => {
+    const open = await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] });
+    if (open.length > 0) return;
+    await chrome.offscreen.createDocument({
+      url: OFFSCREEN_URL,
+      reasons: [chrome.offscreen.Reason.USER_MEDIA, chrome.offscreen.Reason.DISPLAY_MEDIA],
+      justification: "Record the tab, window or screen the user chose",
+    });
+  })().finally(() => {
+    creating = null;
   });
+  return creating;
 }
 
 function toOffscreen(msg: OffscreenRequest): Promise<ProbeResult> {

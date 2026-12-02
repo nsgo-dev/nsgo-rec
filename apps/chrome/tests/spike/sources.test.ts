@@ -32,12 +32,12 @@ test("desktopCapture: chooseDesktopMedia in the worker, the ID consumed in the o
     delete m.optional_permissions;
   });
   l = await launch({ ext, fakeUi: true, args: ["--auto-select-desktop-capture-source=Entire screen"] });
+  // Without a target tab the chooser fails at once; with one it is covered by headed.test.ts, since the auto-accepted chooser behaves differently per platform (AbortError on macOS and Windows, still pending on Linux).
   const withoutTab = await l.probe.evaluate(() => window.spike.send({ type: "desktop", withTab: false }));
   if (withoutTab.ok) await stop(l);
-  const withTab = await l.probe.evaluate(() => window.spike.send({ type: "desktop", withTab: true }));
-  if (withTab.ok) await stop(l);
-  await save("desktop-capture", { withoutTab, withTab });
-  expect(typeof withoutTab.ok).toBe("boolean");
+  await save("desktop-capture", { withoutTab });
+  expect(withoutTab.ok).toBe(false);
+  expect(withoutTab.error).toContain("chooser cancelled");
 });
 
 test("microphone: denied in the offscreen document until the extension's origin holds the permission", async () => {

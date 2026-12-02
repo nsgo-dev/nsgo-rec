@@ -21,6 +21,11 @@ export function delta(index: Uint8Array, prev: Uint8Array): Uint8Array {
   return out;
 }
 
+// GIF delays are whole centiseconds, so 1000 / fps rounded per frame drifts (70 ms a frame at 15 fps plays 15 s as 15.75 s); rounding the cumulative timestamps instead spreads the error so the frames always add up to the clip's length.
+export function frameDelay(i: number, fps: number): number {
+  return (Math.round(((i + 1) * 100) / fps) - Math.round((i * 100) / fps)) * 10;
+}
+
 export async function encodeGif(file: Blob, o: GifOptions, onFrame?: (n: number) => void): Promise<{ gif: Uint8Array; stats: GifStats }> {
   const t0 = performance.now();
   const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
@@ -48,12 +53,12 @@ export async function encodeGif(file: Blob, o: GifOptions, onFrame?: (n: number)
   const paletteMs = performance.now() - t0;
 
   const enc = GIFEncoder({ initialCapacity: 1 << 20 });
-  const delay = Math.round(1000 / o.fps);
   let prev: Uint8Array | null = null;
   let frames = 0;
   for await (const wrapped of sink.canvasesAtTimestamps(times)) {
     if (!wrapped) continue;
     const index = applyPalette(pixels(wrapped.canvas), palette);
+    const delay = frameDelay(frames, o.fps);
     if (prev === null) {
       enc.writeFrame(index, width, height, { palette: full, delay, repeat: 0 });
     } else {

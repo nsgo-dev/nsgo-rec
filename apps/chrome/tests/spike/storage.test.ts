@@ -56,8 +56,10 @@ for (const writer of ["writable", "sync"] as const) {
       await save(`crash-${writer}`, { tick, afterRestart: { files, readable } });
       expect(tick?.chunks).toBeGreaterThanOrEqual(4);
       if (writer === "sync") {
-        expect(bytes).toBe(tick!.bytes);
+        // Every chunk recorded before the crash survives; another may have landed after the tick was read.
+        expect(bytes).toBeGreaterThanOrEqual(tick!.bytes);
         expect(readable?.ok).toBe(true);
+        expect((readable as { duration?: number } | null)?.duration ?? 0).toBeGreaterThanOrEqual(tick!.chunks - 1);
       } else {
         // The writable stream's swap file never became the file.
         expect(bytes ?? 0).toBe(0);
