@@ -1,0 +1,410 @@
+name: Release
+
+# Builds Reel's installers from apps/reel with nsgo build (go tool nsgo, the version apps/reel/go.mod pins) and publishes them on the GitHub release of the tag: the macOS disk image on a macOS runner, signed with the organization's Developer ID and notarized so Gatekeeper opens it without a warning; the Linux packages (.deb, .pkg.tar.gz and the AppImage) on Ubuntu with nsgo build's install scripts; and the Windows installer on Ubuntu too, with NSIS, as Reel's Windows build needs no cgo. The Windows and Linux builds carry NSGo Media's FFmpeg libraries, which nsgo build downloads and puts beside the executable, so every release also attaches the source files of the nsgo-media FFmpeg release they come from, as the LGPL asks (ARCHITECTURE.md, Releasing Windows and Linux builds).
+#
+# Push a tag v<version>, matching version in apps/reel/nsgo.yaml, to release. The release's notes are CHANGELOG.md's section for the version (tools/release-notes.sh), which also goes into the appcasts; a tag without that section fails before anything builds. A pull request that changes this file, or a run by hand (Actions › Release › Run workflow), builds and signs the same packages without publishing them, keeping them as the run's artifacts.
+#
+# macOS signing takes the organization's secrets: MACOS_CERTIFICATE, the Developer ID Application certificate and its key as a base64 PKCS#12, MACOS_CERTIFICATE_PASSWORD, and the App Store Connect API key that notarizes, APPSTORE_API_KEY_P8 (base64), APPSTORE_API_KEY_ID and APPSTORE_API_ISSUER_ID, which nsgo build reads as NSGO_NOTARY_KEY, NSGO_NOTARY_KEY_ID and NSGO_NOTARY_ISSUER. The identity is the organization's MACOS_SIGNING_IDENTITY variable.
+#
+# Windows signing: nsgo build runs ssign (github.com/Le-Syl21/ssign, built from a pinned commit) through -sign-command for the executable, the FFmpeg libraries and other programs beside it, the uninstaller and the installer, which signs each with the organization's Certum SimplySign code signing certificate in Certum's cloud, logging in with CERTUM_EMAIL and the authenticator's TOTP URI in CERTUM_OTP, and timestamps it with Certum's server. Certum takes each one-time code once, so the files are signed one at a time under a lock.
+#
+# Updates: NSGO_UPDATES_KEY, the organization's secret key of apps/reel/nsgo.yaml's updates.key, signs the installers and their appcasts; nsgo build refuses a key of another public key. Installed copies read the appcasts of the latest release, so every release carries one for each target.
+#
+# A tag requires every secret. A pull request from a fork gets none, so its macOS package is signed ad hoc, its Windows files are unsigned and it makes no macOS or Windows appcast.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [.github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The ssign commit the Windows files are signed with; it talks only to Certum's cloudsign.webnotarius.pl and time.certum.pl.
+  SSIGN_REV: 367bf7d3da14d5041d5e47f855ae2397b8028e33
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    # Notarizing the disk image can take Apple's service a while.
+    timeout-minutes: ${{ matrix.name == 'macOS' && 60 || 30 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # installers: what each target must make, after reel-<version>-<target>, so that a package nsgo build leaves out fails the row rather than going missing from the release. scripts: install.sh and install.ps1, kept from one row.
+          - { name: macOS, os: macos-latest, targets: "macos_arm64", installers: ".dmg" }
+          - { name: Linux, os: ubuntu-latest, targets: "linux_x64", installers: ".deb .pkg.tar.gz .AppImage .AppImage.zsync", scripts: true }
+          - { name: Windows, os: ubuntu-latest, targets: "windows_x64", installers: "-setup.exe" }
+    defaults:
+      run:
+        working-directory: apps/reel
+    env:
+      MACOS_SIGNING_IDENTITY: ${{ vars.MACOS_SIGNING_IDENTITY }}
+      TAGGED: ${{ startsWith(github.ref, 'refs/tags/') }}
+      CERTUM_SET: ${{ secrets.CERTUM_EMAIL != '' && secrets.CERTUM_OTP != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A tag that does not match the version in nsgo.yaml would publish packages named for another version, one without notes a release that says nothing, and one without the updates key installers no copy updates to.
+      - name: Check the version
+        if: env.TAGGED == 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+          HAS_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY != '' }}
+        run: |
+          version=$(sed -nE 's/^version: *"?([0-9.]+)"? *$/\1/p' nsgo.yaml)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag $TAG does not match version $version in apps/reel/nsgo.yaml."
+            exit 1
+          fi
+          if ! ../../tools/release-notes.sh "$version" >/dev/null; then
+            echo "::error::CHANGELOG.md has no section for $version."
+            exit 1
+          fi
+          if [ "$HAS_UPDATES_KEY" != true ]; then
+            echo "::error::NSGO_UPDATES_KEY is not set, so the installers cannot be signed for updates."
+            exit 1
+          fi
+      # The version's CHANGELOG section goes into each appcast, which Sparkle, WinSparkle and the Linux prompt show; a run without one, before the version has its section, builds appcasts without notes.
+      - name: Write the release notes
+        id: notes
+        run: |
+          version=$(sed -nE 's/^version: *"?([0-9.]+)"? *$/\1/p' nsgo.yaml)
+          if ../../tools/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"; then
+            echo "file=$RUNNER_TEMP/notes.md" >> "$GITHUB_OUTPUT"
+          fi
+      # Without NSIS nsgo build leaves the Windows installer out, which Collect the packages then fails on; osslsigncode checks the signatures.
+      - name: Install NSIS and osslsigncode
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nsis osslsigncode
+      - name: Cache ssign
+        id: ssign-cache
+        if: matrix.name == 'Windows'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/ssign
+          key: ssign-${{ runner.os }}-${{ env.SSIGN_REV }}
+      - name: Build ssign
+        if: matrix.name == 'Windows' && steps.ssign-cache.outputs.cache-hit != 'true'
+        run: cargo install --locked --root ~/.local/ssign --git https://github.com/Le-Syl21/ssign --rev "$SSIGN_REV" ssign
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/reel/go.mod
+          cache-dependency-path: apps/reel/go.sum
+      # The certificate goes into a keychain of the job's own, which codesign finds on the user's keychain list; the notary key is written to a file nsgo build reads, deleted with the keychain at the end of the job, and the certificate's file is deleted at once. A tag requires the secrets; elsewhere a run without them, such as a fork's pull request, builds ad hoc.
+      - name: Import the signing certificate and the notary key
+        id: signing
+        if: matrix.name == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPSTORE_API_KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+          APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          for name in MACOS_SIGNING_IDENTITY MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPSTORE_API_KEY_P8 APPSTORE_API_KEY_ID APPSTORE_API_ISSUER_ID; do
+            if [ -z "${!name}" ]; then
+              if [ "$TAGGED" = true ]; then
+                echo "::error::$name is not set, so the macOS package cannot be signed and notarized."
+                exit 1
+              fi
+              echo "::warning::$name is not set; the macOS package is signed ad hoc."
+              exit 0
+            fi
+          done
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(openssl rand -base64 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          # shellcheck disable=SC2046 # one argument per keychain path
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | xargs)
+          if ! security find-identity -v -p codesigning "$keychain" | grep -qF "\"$MACOS_SIGNING_IDENTITY\""; then
+            echo "::error::MACOS_CERTIFICATE does not hold $MACOS_SIGNING_IDENTITY."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/notary-key.p8"
+          printf '%s' "$APPSTORE_API_KEY_P8" | base64 --decode > "$key"
+          chmod 600 "$key"
+          echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
+          echo "notary-key=$key" >> "$GITHUB_OUTPUT"
+      # A signed macOS build passes the Developer ID to -sign and the notary key in NSGO_NOTARY_KEY*, so nsgo build signs with the hardened runtime, notarizes the disk image and staples its ticket. The Windows build passes ssign to -sign-command where the Certum secrets are set.
+      - name: Build
+        env:
+          NAME: ${{ matrix.name }}
+          KEYCHAIN: ${{ steps.signing.outputs.keychain }}
+          NOTARY_KEY: ${{ steps.signing.outputs.notary-key }}
+          NOTARY_KEY_ID: ${{ steps.signing.outputs.notary-key != '' && secrets.APPSTORE_API_KEY_ID || '' }}
+          NOTARY_ISSUER: ${{ steps.signing.outputs.notary-key != '' && secrets.APPSTORE_API_ISSUER_ID || '' }}
+          CERTUM_EMAIL: ${{ matrix.name == 'Windows' && secrets.CERTUM_EMAIL || '' }}
+          CERTUM_OTP: ${{ matrix.name == 'Windows' && secrets.CERTUM_OTP || '' }}
+          TARGETS: ${{ matrix.targets }}
+          NOTES: ${{ steps.notes.outputs.file }}
+          NSGO_UPDATES_KEY: ${{ secrets.NSGO_UPDATES_KEY }}
+        run: |
+          args=()
+          if [ -n "$NOTES" ]; then
+            args+=(-release-notes "$NOTES")
+          fi
+          case $NAME in
+            macOS)
+              if [ -n "$KEYCHAIN" ]; then
+                args+=(-sign "$MACOS_SIGNING_IDENTITY")
+                export NSGO_NOTARY_KEY=$NOTARY_KEY NSGO_NOTARY_KEY_ID=$NOTARY_KEY_ID NSGO_NOTARY_ISSUER=$NOTARY_ISSUER
+              fi
+              ;;
+            Windows)
+              if [ -z "$CERTUM_EMAIL" ] || [ -z "$CERTUM_OTP" ]; then
+                if [ "$TAGGED" = true ]; then
+                  echo "::error::CERTUM_EMAIL or CERTUM_OTP is not set, so the Windows files cannot be signed."
+                  exit 1
+                fi
+                echo "::warning::CERTUM_EMAIL or CERTUM_OTP is not set; the Windows files are unsigned."
+              else
+                export CERTUM_EMAIL CERTUM_OTP
+                args+=(-sign-command "flock '$RUNNER_TEMP/ssign.lock' '$HOME/.local/ssign/bin/ssign' -n Reel -u https://reel.nsgo.dev %1")
+              fi
+              ;;
+          esac
+          go tool nsgo build -open=false -target "$TARGETS" -output "$RUNNER_TEMP/packages" "${args[@]}" .
+      # Gatekeeper's own check of what users download: the app is signed with the Developer ID and the hardened runtime, and the disk image carries its notarization ticket.
+      - name: Check the macOS signatures
+        if: steps.signing.outputs.keychain != ''
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          shopt -s nullglob
+          for target in ${TARGETS//,/ }; do
+            apps=("$RUNNER_TEMP"/packages/*-"$target"/*.app)
+            if [ "${#apps[@]}" -ne 1 ]; then
+              echo "::error::nsgo build made ${#apps[@]} apps for $target, not one"
+              exit 1
+            fi
+            codesign --verify --deep --strict --verbose=2 "${apps[0]}"
+            codesign -dvv "${apps[0]}" 2>&1 | grep -F "Authority=$MACOS_SIGNING_IDENTITY"
+            dmgs=("$RUNNER_TEMP"/packages/releases/*-"${target/_/-}".dmg)
+            if [ "${#dmgs[@]}" -ne 1 ]; then
+              echo "::error::nsgo build made ${#dmgs[@]} disk images for $target, not one"
+              exit 1
+            fi
+            xcrun stapler validate "${dmgs[0]}"
+            spctl --assess --type open --context context:primary-signature --verbose=2 "${dmgs[0]}"
+          done
+      # What Windows checks: the executable, every program and library beside it (the FFmpeg libraries and WinSparkle among them) and the installer carry a valid, timestamped Authenticode signature.
+      - name: Check the Windows signatures
+        if: matrix.name == 'Windows' && env.CERTUM_SET == 'true'
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          shopt -s nullglob globstar
+          for target in ${TARGETS//,/ }; do
+            dirs=("$RUNNER_TEMP"/packages/*-"$target")
+            installers=("$RUNNER_TEMP"/packages/releases/*-"${target/_/-}"-setup.exe)
+            if [ "${#dirs[@]}" -ne 1 ] || [ "${#installers[@]}" -ne 1 ]; then
+              echo "::error::nsgo build made ${#dirs[@]} app folders and ${#installers[@]} installers for $target, not one each"
+              exit 1
+            fi
+            for file in "${dirs[0]}"/**/*.exe "${dirs[0]}"/**/*.dll "${installers[0]}"; do
+              out=$(osslsigncode verify -in "$file" -CAfile /etc/ssl/certs/ca-certificates.crt -TSA-CAfile /etc/ssl/certs/ca-certificates.crt 2>&1) || {
+                printf '%s\n' "$out"
+                echo "::error::${file#"$RUNNER_TEMP"/packages/} carries no valid signature"
+                exit 1
+              }
+              if ! grep -q "Timestamp time:" <<<"$out"; then
+                echo "::error::${file#"$RUNNER_TEMP"/packages/} carries no timestamp"
+                exit 1
+              fi
+              subject=$(sed -nE '/^Signer.s certificate:/,/^$/{s/^[[:space:]]*Subject: *//p}' <<<"$out" | head -1)
+              echo "signed: ${file#"$RUNNER_TEMP"/packages/} by $subject"
+            done
+          done
+      # The files of nsgo build's releases folder: each target's installers and appcast with their .sha256, and from the Linux row the install scripts. Every installer the row's targets should make must be there, once, and on a tag every appcast, signed.
+      - name: Collect the packages
+        env:
+          TARGETS: ${{ matrix.targets }}
+          INSTALLERS: ${{ matrix.installers }}
+          SCRIPTS: ${{ matrix.scripts && 'true' || '' }}
+        run: |
+          cd "$RUNNER_TEMP/packages/releases"
+          shopt -s nullglob
+          read -ra suffixes <<<"$INSTALLERS"
+          for target in ${TARGETS//,/ }; do
+            for suffix in "${suffixes[@]}"; do
+              found=(*-"${target/_/-}$suffix")
+              if [ "${#found[@]}" -ne 1 ] || [ ! -f "${found[0]}.sha256" ]; then
+                echo "::error::nsgo build made ${#found[@]} files matching *-${target/_/-}$suffix, not one with its .sha256"
+                exit 1
+              fi
+            done
+            appcast=appcast-$target.xml
+            if [ "$TAGGED" = true ] && { [ ! -f "$appcast" ] || [ ! -f "$appcast.sha256" ] || ! grep -q 'sparkle:edSignature=' "$appcast"; }; then
+              echo "::error::nsgo build made no signed $appcast with its .sha256"
+              exit 1
+            fi
+          done
+          if [ -n "$SCRIPTS" ] && { [ ! -f install.sh ] || [ ! -f install.ps1 ]; }; then
+            echo "::error::nsgo build made no install.sh or install.ps1"
+            exit 1
+          fi
+          out=$RUNNER_TEMP/out
+          mkdir "$out"
+          for file in *; do
+            [ -f "$file" ] || continue
+            case $file in
+              install.sh | install.ps1) [ -n "$SCRIPTS" ] || continue ;;
+            esac
+            cp -- "$file" "$out/"
+          done
+          ls -l "$out"
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reel-${{ matrix.name }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Remove the signing keychain and the notary key
+        if: always() && steps.signing.outputs.keychain != ''
+        env:
+          KEYCHAIN: ${{ steps.signing.outputs.keychain }}
+          NOTARY_KEY: ${{ steps.signing.outputs.notary-key }}
+        run: |
+          rm -f "$NOTARY_KEY"
+          security delete-keychain "$KEYCHAIN"
+
+  # The source files of the nsgo-media FFmpeg release whose libraries the Windows and Linux packages carry: the release that nsgo-natives.yaml of the nsgo-media version apps/reel/go.mod pins downloads them from, so they follow a bump of nsgo-media without an edit here.
+  sources:
+    name: FFmpeg sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/reel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/reel/go.mod
+          cache-dependency-path: apps/reel/go.sum
+      - name: Download the sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir=$(go mod download -json github.com/nsgo-dev/nsgo-media | jq -r .Dir)
+          natives="$dir/internal/ffmpeg/library/nsgo-natives.yaml"
+          mapfile -t releases < <(grep -oE 'nsgo-dev/nsgo-media/releases/download/[^/]+/' "$natives" | sort -u | cut -d/ -f6)
+          if [ "${#releases[@]}" -ne 1 ]; then
+            echo "::error::$natives names ${#releases[@]} releases, not one: ${releases[*]}"
+            exit 1
+          fi
+          echo "FFmpeg libraries from nsgo-media's release ${releases[0]}"
+          out=$RUNNER_TEMP/out
+          gh release download "${releases[0]}" -R nsgo-dev/nsgo-media -p 'ffmpeg-*.tar.xz' -p '*.tar.gz' -p '*.patch' -D "$out"
+          shopt -s nullglob
+          ffmpeg=("$out"/ffmpeg-*.tar.xz)
+          if [ "${#ffmpeg[@]}" -ne 1 ]; then
+            echo "::error::nsgo-media's release ${releases[0]} has ${#ffmpeg[@]} FFmpeg source archives, not one"
+            exit 1
+          fi
+          ls -l "$out"
+      - name: Keep the sources
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reel-sources
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+          if-no-files-found: error
+
+  # A job of its own holds the token that writes the release, so nsgo build and the tools it runs never see it.
+  publish:
+    name: Publish
+    needs: [build, sources]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: reel-*
+          path: ${{ runner.temp }}/packages
+          merge-multiple: true
+      - name: Check the checksums
+        working-directory: ${{ runner.temp }}/packages
+        run: |
+          for sum in *.sha256; do
+            expected=$(cut -d' ' -f1 "$sum")
+            actual=$(sha256sum "${sum%.sha256}" | cut -d' ' -f1)
+            if [ "$expected" != "$actual" ]; then
+              echo "::error::${sum%.sha256} does not match its .sha256"
+              exit 1
+            fi
+          done
+      # A table of the downloads, then CHANGELOG.md's notes and GitHub's list of the pull requests since the last release.
+      - name: Write the release's notes
+        working-directory: ${{ runner.temp }}/packages
+        run: |
+          version=${TAG#v}
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          latest="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
+          link() {
+            local files
+            mapfile -t files < <(compgen -G "*-$1")
+            if [ "${#files[@]}" -ne 1 ]; then
+              echo "::error::The release has ${#files[@]} files matching *-$1, not one" >&2
+              exit 1
+            fi
+            printf '[%s](%s/%s)' "$2" "$base" "${files[0]}"
+          }
+          mac=$(link macos-arm64.dmg 'Disk image')
+          windows=$(link windows-x64-setup.exe 'Installer')
+          deb=$(link linux-x64.deb '.deb')
+          arch=$(link linux-x64.pkg.tar.gz 'Arch')
+          appimage=$(link linux-x64.AppImage 'AppImage')
+          {
+            echo "## Download"
+            echo
+            echo "| System | Download |"
+            echo "| --- | --- |"
+            echo "| macOS 15 or later, Apple silicon | $mac |"
+            echo "| Windows 10 (2004) or later, x64 | $windows |"
+            echo "| Linux x64 | $deb · $arch · $appimage |"
+            echo
+            echo "Or install with one line: \`curl -fsSL $latest/install.sh | sh\` on macOS and Linux, \`irm $latest/install.ps1 | iex\` in Windows PowerShell. Each file has its SHA-256 beside it. The Windows and Linux packages carry FFmpeg's libraries under the LGPL 2.1; their source files are attached as well."
+            echo
+            echo "## Changes"
+            echo
+            "$GITHUB_WORKSPACE/tools/release-notes.sh" "$version"
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+      # The release stays a draft until every file is there, so installed copies never read a latest release without its appcasts; then it is marked latest.
+      - name: Publish the release
+        working-directory: ${{ runner.temp }}/packages
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Reel ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+          for file in *; do
+            gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY"
+          done
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
