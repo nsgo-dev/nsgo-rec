@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reel for Chrome, the spike (#41): before building the extension, `apps/chrome` checks in Chrome for Testing on macOS, Windows and Linux (`chrome.yml`) how a tab is captured from the toolbar, the popup and the shortcut through an offscreen document with its sound played back, that a window or screen comes from `getDisplayMedia` there without `desktopCapture`, that a microphone allowed once on an extension page works in the offscreen document, that recordings are written to OPFS through a sync access handle so a crash keeps every second recorded, that `unlimitedStorage` lifts the OPFS quota to the free disk and out of eviction, which encoders each platform offers (H.264 everywhere, AAC except on Linux) and what a 15-second GIF costs, that Alt+Shift+E is free, and the two install warnings. ARCHITECTURE.md records each answer and how it was verified; nothing ships yet.
+
 ## 0.1.1
 
 - Recording works on Linux (#29): 0.1.0's Linux packages linked no video encoder, so every recording failed after the selection and countdown. The Linux recorder now writes its MP4 through the same FFmpeg encoder as Windows (VA-API where it opens, OpenH264 for H.264 otherwise), including PipeWire's RGBx frames. On any platform where no video encoder is available, the tray, its menu and the shortcut say so at once instead of starting a selection. CI records a second of an X11 screen through the real encoder and probes the file, and the README no longer calls the Windows and Linux builds unreleased.
