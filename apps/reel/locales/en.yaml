@@ -1,0 +1,653 @@
+# Reel's words, in ICU MessageFormat; nsgo writes a Go function per message into catalog_gen.go. Reel is a brand name and stays as it is in every language, as do MP4, GIF, H.264 and HEVC. Keep the tone friendly, concise and plain, and the terms the website's translations use (apps/website/src/i18n).
+
+appName:
+  message: Reel
+  description: The app's name, shown under its icon and in the system's menus. A brand name; keep it as it is.
+
+# ---- Shared ----
+
+cancel:
+  message: Cancel
+  description: A button that stops what is in progress (selecting, the countdown, an export) without saving. Keep it short.
+record:
+  message: Record
+  description: The button that starts recording the chosen region, window or screen. Short; it sits on a toolbar beside a key symbol.
+keyEsc:
+  message: Esc
+  description: The Escape key's name as keyboards print it, shown beside a button as its shortcut. Keep the usual abbreviation; most languages keep "Esc".
+keySpace:
+  message: Space
+  description: The space bar's name, shown beside a button as its shortcut, as in "Start now  Space".
+aspectRatio:
+  message: Aspect ratio
+  description: The accessibility label of the control choosing a region's shape (Free, 16:9, 9:16, 1:1, 4:3).
+aspectFree:
+  message: Free
+  description: The aspect ratio choice that leaves a region's shape free, beside 16:9, 9:16, 1:1 and 4:3. One short word.
+
+# ---- Notices (toasts) ----
+
+noticeCopied:
+  message: Copied
+  description: A toast after a recording was put on the clipboard.
+noticeSaved:
+  message: Saved to {folder}
+  description: A toast after a recording was saved; {folder} is the name of the folder it went to, such as "Reel".
+noticeDiscarded:
+  message: Discarded {duration} recording
+  description: A toast after the recording bar's Discard; {duration} is the recording's length as "01:05" (minutes:seconds). An Undo button follows it.
+noticeUndo:
+  message: Undo
+  description: The toast's button that brings back a recording just discarded, or the editor's button that brings back a recording just discarded. One short word.
+
+# ---- Errors ----
+
+errorRecord:
+  message: "Reel couldn't record: {detail}"
+  description: An alert when a recording could not start or failed while running; {detail} is the system's own reason, in English.
+errorExport:
+  message: "Reel couldn't export the recording: {detail}"
+  description: An alert when making the MP4 or GIF failed; {detail} is the system's own reason, in English.
+errorSave:
+  message: "Reel couldn't save the recording: {detail}"
+  description: An alert when moving the exported file to its folder failed; {detail} is the system's own reason, in English.
+errorCopy:
+  message: "Reel couldn't copy the recording: {detail}"
+  description: An alert when putting the recording on the clipboard failed; {detail} is the system's own reason, in English.
+errorDelete:
+  message: "Reel couldn't delete a recording: {detail}"
+  description: An alert when removing a discarded recording's file failed; {detail} is the system's own reason, in English.
+errorSettings:
+  message: "Reel couldn't save its settings: {detail}"
+  description: An alert when storing the settings failed; {detail} is the system's own reason, in English.
+errorStorage:
+  message: "Reel can't keep recordings: {detail}"
+  description: An alert at launch when Reel has no folder to keep recordings in while they are edited; {detail} is the system's own reason, in English.
+errorFolder:
+  message: "Reel couldn't choose the folder: {detail}"
+  description: An alert when the system's folder picker failed; {detail} is the system's own reason, in English.
+errorOpen:
+  message: "Reel couldn't open the recording: {detail}"
+  description: An alert when the processing panel could not read a recording; {detail} is the system's own reason, in English.
+errorCaptureRefused:
+  message: The system didn't allow Reel to record the screen.
+  description: An alert on desktops without a Screen Recording setting (such as Linux under Wayland) when the system refused to share the screen.
+errorNoDisplay:
+  message: There is no display to record.
+  description: An alert when no screen is connected.
+errorOK:
+  message: OK
+  description: The button that closes an error alert.
+
+# ---- Selection overlay and its toolbar ----
+
+overlayLabel:
+  message: Choose what to record
+  description: The accessibility label of the dimmed screen on which the user picks a region, a window or a screen.
+overlayHintRegionNew:
+  message: Drag anywhere for a new selection
+  description: A hint at the top of the screen while choosing a region. The pill holds three hints and a Cancel button on one line, so keep it short.
+overlayHintRegionEdit:
+  message: Drag inside to move · drag corners to resize
+  description: A hint at the top of the screen once a region is chosen. Keep it short.
+overlayHintRegionRatio:
+  message: Ratio locks the shape
+  description: A hint at the top of the screen saying that choosing an aspect ratio keeps the region's shape. Keep it short.
+overlayHintWindow:
+  message: Move the pointer to highlight a window, click to record
+  description: The hint at the top of the screen while choosing a window.
+overlayHintDisplay:
+  message: Click a screen to choose it, or press Space
+  description: The hint at the top of the screen while choosing a whole screen; Space is the space bar.
+overlayWindowCard:
+  message: "Click to record this window · {width, number, ::group-off}×{height, number, ::group-off}"
+  description: The card over the window under the pointer, under the app's name; {width}×{height} is its size in pixels.
+overlaySize:
+  message: "{width, number, ::group-off} × {height, number, ::group-off}"
+  description: The tag over a chosen region with its size in pixels, as "1440 × 900".
+countdownCaptionRegion:
+  message: Recording · Region
+  description: The caption under the countdown before a region is recorded.
+countdownCaptionScreen:
+  message: Recording · Screen
+  description: The caption under the countdown before a whole screen is recorded.
+countdownCaptionWindow:
+  message: Recording · Window “{app}”
+  description: The caption under the countdown before a window is recorded; {app} is the name of the app the window belongs to.
+countdownStartNow:
+  message: Start now
+  description: The countdown's button that skips the rest of it and starts recording. Short.
+toolbarLabel:
+  message: Recording options
+  description: The accessibility label of the toolbar under a chosen region.
+toolbarCancelTooltip:
+  message: "Cancel  {key}"
+  description: The tooltip of the toolbar's close button; {key} is the Escape key's name (keyEsc).
+toolbarCountdown:
+  message: Countdown
+  description: The accessibility label of the toolbar's countdown toggle.
+toolbarCountdownOn:
+  message: "Countdown: {seconds, plural, one {# second} other {# seconds}}"
+  description: The tooltip of the toolbar's countdown toggle while the countdown is on.
+toolbarCountdownOff:
+  message: "Countdown: off"
+  description: The tooltip of the toolbar's countdown toggle while the countdown is off.
+toolbarCountdownBadge:
+  message: "{seconds, number}s"
+  description: The tiny badge on the countdown toggle with its seconds, as "3s". Use the shortest unit symbol; it has room for about three characters.
+toolbarShowPointer:
+  message: Show Pointer
+  description: The accessibility label of the toolbar's toggle that includes the mouse pointer in the recording.
+toolbarPointerShown:
+  message: "Pointer: shown"
+  description: The tooltip of the pointer toggle while the pointer will be recorded.
+toolbarPointerHidden:
+  message: "Pointer: hidden"
+  description: The tooltip of the pointer toggle while the pointer will not be recorded.
+regionPickerTitle:
+  message: Choose a Region
+  description: The title of the full-screen window that shows a still of the screen to drag a region on (Linux under Wayland).
+regionPickerHint:
+  message: Drag to choose a region
+  description: The hint over the still of the screen.
+regionPickerLabel:
+  message: Frozen screen to choose a region on
+  description: The accessibility label of the still of the screen.
+
+# ---- Menu bar icon ----
+
+trayTooltipCountdown:
+  message: "Reel · Recording in {seconds, number}"
+  description: The menu bar icon's tooltip during the countdown (Windows, Linux); {seconds} is the seconds left.
+trayTooltipStarting:
+  message: Reel · Starting
+  description: The menu bar icon's tooltip while a recording starts (Windows, Linux).
+trayTooltipRecording:
+  message: Reel · Recording {time}
+  description: The menu bar icon's tooltip while recording (Windows, Linux); {time} is the time recorded as "01:05".
+trayTooltipStopping:
+  message: Reel · Stopping
+  description: The menu bar icon's tooltip while a recording stops (Windows, Linux).
+trayTooltipExporting:
+  message: Reel · Exporting
+  description: The menu bar icon's tooltip while a recording is exported and its progress is unknown (Windows, Linux).
+trayTooltipExportingPercent:
+  message: Reel · Exporting {progress, number, percent}
+  description: The menu bar icon's tooltip while a recording is exported (Windows, Linux); {progress} is how far it got, as "42%".
+trayStopRecording:
+  message: Stop recording
+  description: The accessibility label of the menu bar icon while recording, when clicking it stops the recording.
+trayExporting:
+  message: Exporting
+  description: The accessibility label of the menu bar icon's progress ring while a recording is exported.
+menuSettings:
+  message: Settings…
+  description: The menu bar icon's menu item that opens the settings window.
+menuQuit:
+  message: Quit Reel
+  description: The menu bar icon's menu item that quits the app.
+menuStop:
+  message: Stop
+  description: The menu item that stops the recording and opens it in the processing panel.
+menuRestart:
+  message: Restart
+  description: The menu item that throws the recording away and starts again on the same target.
+menuDiscard:
+  message: Discard
+  description: The menu item that stops the recording and throws it away.
+menuRecordRegion:
+  message: Record Region
+  description: The menu item that starts choosing a region of the screen to record.
+menuRecordScreen:
+  message: Record Screen
+  description: The menu item that starts choosing a whole screen to record.
+menuRecordWindow:
+  message: Record Window
+  description: The menu item that starts choosing a window to record.
+menuOpenLast:
+  message: Open Last Recording
+  description: The menu item that reopens the last recording, whose processing panel was closed without saving.
+
+# ---- Quick panel (under the menu bar icon) ----
+
+panelLabel:
+  message: Reel quick panel
+  description: The accessibility label of the panel that opens under the menu bar icon.
+panelRecord:
+  message: Start Recording
+  description: The quick panel's large red button; a shortcut chip follows it, so keep it short.
+panelModeLabel:
+  message: What to record
+  description: The accessibility label of the quick panel's three choices (Screen, Window, Region).
+modeScreen:
+  message: Screen
+  description: The choice that records a whole screen (display), in the quick panel and onboarding. One short word; three of these share a 300-point row.
+modeWindow:
+  message: Window
+  description: The choice that records one window, in the quick panel and onboarding. One short word.
+modeRegion:
+  message: Region
+  description: The choice that records a rectangle the user drags, in the quick panel and onboarding. One short word.
+panelRecent:
+  message: Recent
+  description: The heading of the quick panel's list of the recordings saved last.
+panelNoRecent:
+  message: No recordings yet
+  description: What the recent list says before anything was saved.
+panelRecentMeta:
+  message: "{duration} · {when}"
+  description: The second line of a recent recording, as "00:42 · 5 min ago"; {duration} is its length, {when} how long ago it was saved (panelJustNow, panelMinutesAgo...).
+panelCopyLabel:
+  message: Copy “{title}”
+  description: The accessibility label of a recent recording's copy button; {title} is the recording's name.
+panelCopyTooltip:
+  message: Copy file
+  description: The tooltip of a recent recording's copy button.
+panelSettings:
+  message: Settings
+  description: The quick panel's gear button that opens the settings (tooltip and accessibility label).
+panelQuit:
+  message: Quit
+  description: The quick panel's small button that quits Reel.
+panelJustNow:
+  message: Just now
+  description: A recording saved less than a minute ago, in the recent list. Short.
+panelMinutesAgo:
+  message: "{minutes, plural, one {# min ago} other {# min ago}}"
+  description: A recording saved minutes ago, in the recent list. Use the short form of "minute".
+panelHoursAgo:
+  message: "{hours, plural, one {# hr ago} other {# hr ago}}"
+  description: A recording saved hours ago today, in the recent list. Use the short form of "hour".
+panelYesterday:
+  message: Yesterday
+  description: A recording saved yesterday, in the recent list.
+panelDaysAgo:
+  message: "{days, plural, one {# day ago} other {# days ago}}"
+  description: A recording saved 2 to 6 days ago, in the recent list.
+panelDate:
+  message: "{date, date, ::MMMd}"
+  description: A recording saved a week or more ago this year, as "Oct 3". Usually kept as it is; the date follows the language.
+panelDateYear:
+  message: "{date, date, ::yMMMd}"
+  description: A recording saved in an earlier year, as "Oct 3, 2025". Usually kept as it is; the date follows the language.
+errorReveal:
+  message: "Reel couldn't show the recording: {detail}"
+  description: An alert when showing a recording in the file manager (Finder, Explorer) failed; {detail} is the system's own reason, in English.
+
+# ---- Settings ----
+
+settingsTitle:
+  message: Reel Settings
+  description: The settings window's title.
+settingsGeneral:
+  message: General
+  description: The heading of the settings group that holds the language.
+settingsLanguage:
+  message: Language
+  description: The settings row that chooses the language Reel shows; its select lists "System" and every language in its own name.
+settingsLanguageSystem:
+  message: System
+  description: The language choice that follows the system's language. Short; it shares a 140-point select with the languages' own names.
+settingsVideo:
+  message: Video
+  description: The heading of the settings group about the recording's video.
+settingsFrameRate:
+  message: Frame rate
+  description: The settings row choosing the recording's frames per second (30 fps, 60 fps).
+settingsFPS:
+  message: "{fps, number} fps"
+  description: A frame rate choice, as "60 fps". Keep "fps" unless your language has its own short unit.
+settingsCountdown:
+  message: Countdown
+  description: The settings row choosing the seconds counted down before recording starts.
+settingsCountdownOff:
+  message: "Off"
+  description: The countdown choice with no countdown, beside "3 s" and "5 s". One short word.
+settingsSeconds:
+  message: "{seconds, number} s"
+  description: A countdown choice in seconds, as "3 s". Use the shortest unit symbol.
+settingsCodec:
+  message: Video codec
+  description: The settings row choosing the codec, H.264 or HEVC (names that stay as they are).
+settingsWhileRecording:
+  message: While recording
+  description: The heading of the settings group about what a recording shows.
+settingsPointer:
+  message: Show pointer
+  description: The settings switch that includes the mouse pointer in recordings.
+settingsPointerSub:
+  message: Include the pointer in recordings
+  description: The second line under "Show pointer".
+settingsClicks:
+  message: Highlight clicks
+  description: The settings switch that draws a ring where the user clicks.
+settingsClicksSub:
+  message: A ring appears where you click
+  description: The second line under "Highlight clicks".
+settingsClicksNone:
+  message: Not available on this system
+  description: The second line under "Highlight clicks" where the system cannot draw clicks; the switch is greyed out.
+settingsShortcut:
+  message: Shortcut
+  description: The heading of the settings group with the keyboard shortcuts.
+settingsStartStop:
+  message: Start / stop recording
+  description: The settings row with the global shortcut that starts and stops a recording.
+settingsZoomMark:
+  message: Mark a zoom
+  description: The settings row with the shortcut that marks a zoom while recording.
+settingsZoomMarkSub:
+  message: While recording, zoom in on the pointer
+  description: The second line under "Mark a zoom".
+settingsTypeShortcut:
+  message: Type a shortcut
+  description: What the shortcut field says while it waits for the user to press a key combination. Short; it sits on a small key chip.
+settingsNoShortcut:
+  message: None
+  description: What the shortcut field shows when no shortcut is set. One short word.
+settingsShortcutLabel:
+  message: Shortcut {keys}
+  description: The accessibility label of a shortcut field; {keys} is the shortcut as the platform writes it, as "⌥⇧R".
+settingsNoShortcutLabel:
+  message: No shortcut
+  description: The accessibility label of a shortcut field with no shortcut.
+settingsRemoveShortcut:
+  message: Remove shortcut
+  description: The accessibility label of the small × button beside a shortcut.
+settingsShortcutTaken:
+  message: Another app uses this shortcut
+  description: A red line under "Start / stop recording" when another app already registered the shortcut.
+settingsZoom:
+  message: Zoom
+  description: The heading of the settings group about auto-zoom.
+settingsAutoZoom:
+  message: Auto-zoom on clicks
+  description: The settings switch that zooms in where the user clicked in new recordings.
+settingsAutoZoomSub:
+  message: Zoom in where you click in new recordings
+  description: The second line under "Auto-zoom on clicks".
+settingsZoomScale:
+  message: Zoom level
+  description: The settings row choosing how far a zoom magnifies (1.25×, 1.5×, 2×).
+settingsSaving:
+  message: Saving
+  description: The heading of the settings group about where and how recordings are saved.
+settingsSaveTo:
+  message: Save to
+  description: The settings row with the folder recordings are saved to; the folder's path shows under it.
+settingsDefault:
+  message: Default
+  description: The button that goes back to the default save folder. Short.
+settingsChoose:
+  message: Choose…
+  description: The button that opens the folder picker to choose the save folder. Short.
+settingsPickTitle:
+  message: Save Recordings To
+  description: The title of the system's folder picker for the save folder.
+settingsPickButton:
+  message: Choose
+  description: The folder picker's confirm button.
+settingsFormat:
+  message: Default format
+  description: The settings row choosing MP4 or GIF (names that stay as they are) as the format the processing panel starts with.
+settingsGIFFPS:
+  message: GIF frame rate
+  description: The settings row, and the processing panel's select, choosing a GIF's frames per second.
+settingsGIFSize:
+  message: GIF size
+  description: The settings row, and the processing panel's select, choosing a GIF's size as a percentage of the recording's.
+gifScale:
+  message: "{scale, number, percent}"
+  description: A GIF size choice, as "50%". Usually kept as it is; the percent sign follows the language.
+settingsAbout:
+  message: About
+  description: The heading of the settings group with the acknowledgements.
+settingsNotices:
+  message: Acknowledgements
+  description: The settings row that opens the licenses of the open source software Reel uses.
+settingsNoticesSub:
+  message: Open source software Reel uses
+  description: The second line under "Acknowledgements".
+settingsNoticesShow:
+  message: Show
+  description: The button that opens the acknowledgements window. Short.
+zoomScale:
+  message: "{scale, number}×"
+  description: A zoom factor, as "1.5×" or "2×", in the settings and the processing panel. Usually kept as it is; the decimal separator follows the language.
+  placeholders:
+    scale: {type: double}
+
+# ---- Processing panel (the editor) ----
+
+titleRegion:
+  message: Region Recording {time}
+  description: A recording's default title and file name, as "Region Recording 17:32"; {time} is when it was made (hours:minutes).
+titleScreen:
+  message: Screen Recording {time}
+  description: A recording's default title and file name for a whole screen, as "Screen Recording 17:32".
+titleWindow:
+  message: Window Recording {time}
+  description: A recording's default title and file name for a window whose app is unknown, as "Window Recording 17:32".
+titleApp:
+  message: "{app} Recording {time}"
+  description: A recording's default title and file name for a window, as "Safari Recording 17:32"; {app} is the app the window belongs to.
+editorTitleLabel:
+  message: Recording title
+  description: The accessibility label of the field with the recording's title, which names the saved file.
+editorMeta:
+  message: "{width, number, ::group-off}×{height, number, ::group-off} · {fps, number}fps"
+  description: The recording's size in pixels and frame rate beside its title, as "1440×810 · 60fps".
+editorPreview:
+  message: Preview
+  description: The accessibility label of the video preview; pressing it plays and pauses.
+editorTimeline:
+  message: Timeline
+  description: The accessibility label of the track with the trim handles.
+editorTrimStart:
+  message: Trim start
+  description: The accessibility label of the handle that sets where the kept part starts.
+editorTrimEnd:
+  message: Trim end
+  description: The accessibility label of the handle that sets where the kept part ends.
+editorTrimHint:
+  message: Drag the handles to trim · click the track to seek
+  description: The hint under the timeline; the kept range and its length follow it on the same line.
+editorKeep:
+  message: Keep {duration}
+  description: The length of the part that will be saved, after the kept range under the timeline, as "Keep 00:42".
+editorFormat:
+  message: Format
+  description: The accessibility label of the MP4 / GIF choice.
+editorDiscard:
+  message: Discard
+  description: The button that throws the recording away (Undo can bring it back for a few seconds).
+editorSaveAs:
+  message: Save As…
+  description: The button that saves the recording where the user picks.
+editorCopy:
+  message: Copy
+  description: The button that puts the recording's file on the clipboard; a shortcut chip follows it. Short.
+editorSave:
+  message: Save
+  description: The main button that saves the recording to the save folder; a shortcut chip follows it. Short.
+editorExporting:
+  message: Exporting
+  description: The accessibility label of the export's progress bar.
+editorDiscarded:
+  message: Recording discarded
+  description: What the processing panel's footer says after Discard, beside an Undo button.
+editorCopied:
+  message: Copied — paste anywhere
+  description: The processing panel's toast after Copy put the file on the clipboard.
+sizeGB:
+  message: "{size, number, ::.0} GB"
+  description: A file size in gigabytes, as "1.2 GB". Use your language's unit symbol.
+  placeholders:
+    size: {type: double}
+sizeMB:
+  message: "{size, number, ::.0} MB"
+  description: A file size in megabytes, as "4.8 MB". Use your language's unit symbol.
+  placeholders:
+    size: {type: double}
+sizeKB:
+  message: "{size, number, integer} KB"
+  description: A file size in kilobytes, as "640 KB". Use your language's unit symbol.
+sizeBytes:
+  message: "{size, plural, one {# byte} other {# bytes}}"
+  description: A file size under a kilobyte.
+sizeApprox:
+  message: ≈ {size}
+  description: An estimated file size, as "≈ 4.8 MB"; {size} is sizeGB, sizeMB, sizeKB or sizeBytes.
+errorPreview:
+  message: "Reel couldn't play the preview: {detail}"
+  description: An alert when the processing panel's video preview failed; {detail} is the system's own reason, in English.
+errorPreviewGStreamer:
+  message: "The preview needs GStreamer's H.264 decoder: install gst-libav (gstreamer1.0-libav on Debian and Ubuntu). Saving and exporting still work."
+  description: Added to errorPreview on Linux. Keep GStreamer, H.264, gst-libav, gstreamer1.0-libav, Debian and Ubuntu as they are.
+editorZoomLane:
+  message: Zoom track
+  description: The accessibility label of the lane under the timeline with the zoom segments.
+editorZoomSegment:
+  message: Zoom {scale}, {start} to {end}
+  description: The accessibility label of a zoom segment, as "Zoom 1.5×, 0:01.4 to 0:04.3"; {scale} is zoomScale, {start} and {end} are times in the recording.
+editorZoomStart:
+  message: Zoom start
+  description: The accessibility label of the handle that moves a zoom segment's start.
+editorZoomEnd:
+  message: Zoom end
+  description: The accessibility label of the handle that moves a zoom segment's end.
+editorDeleteZoom:
+  message: Remove zoom
+  description: The button that removes the selected zoom segment (tooltip and accessibility label).
+editorZoomRemoved:
+  message: Zoom removed
+  description: The processing panel's toast after a zoom segment was removed, beside an Undo button.
+editorAddZoom:
+  message: Add zoom at playhead
+  description: The accessibility label of the button that adds a zoom segment where the preview is.
+editorAddZoomTooltip:
+  message: Add zoom at playhead · {key}
+  description: The tooltip of the button that adds a zoom segment; {key} is its shortcut, "Z".
+
+# ---- Recording bar ----
+
+hudLabel:
+  message: Recording controls
+  description: The accessibility label of the floating bar shown while recording.
+hudStop:
+  message: Stop and save
+  description: The recording bar's red stop button (tooltip and accessibility label); it opens the recording in the processing panel.
+hudCollapse:
+  message: Collapse
+  description: The recording bar's button that shrinks it to a small capsule with the time.
+hudExpand:
+  message: Show recording controls
+  description: The accessibility label of the small capsule that expands back to the recording bar.
+hudMove:
+  message: Move recording controls
+  description: The accessibility label of the grip that drags the recording bar to the top or bottom of the screen.
+hudStarting:
+  message: Starting recording
+  description: What a screen reader says of the recording bar's time while the recording starts.
+hudStopping:
+  message: Stopping recording
+  description: What a screen reader says of the recording bar's time while the recording stops.
+hudRecording:
+  message: Recording
+  description: What a screen reader says of the recording bar's time during the first minute.
+hudRecordingMinutes:
+  message: "{minutes, plural, one {Recording, # minute} other {Recording, # minutes}}"
+  description: What a screen reader says of the recording bar's time once a minute, as "Recording, 5 minutes".
+hudZoomMarked:
+  message: Zoom marked
+  description: What a screen reader says when the zoom shortcut marked a zoom during the recording.
+
+# ---- Onboarding (first run) ----
+
+onboardingTitle:
+  message: Welcome to Reel
+  description: The first-run window's title and the welcome step's large heading.
+onboardingStepOf:
+  message: "Step {step, number} of {count, number}"
+  description: Which step of the first-run window shows, top right, as "Step 1 of 3".
+onboardingStepWelcome:
+  message: Welcome
+  description: The first step's name in the first-run window's stepper. Short; three step names share one centered row.
+onboardingStepPermission:
+  message: Screen Recording
+  description: The second step's name in the stepper, and the title of the pictured System Settings pane. Use the name macOS gives the Screen Recording privacy setting in your language.
+onboardingStepShortcut:
+  message: Shortcut
+  description: The third step's name in the stepper. Short.
+onboardingWelcomeBody:
+  message: Grant one permission and you're ready to record.
+  description: The line under the welcome step's heading.
+onboardingGetStarted:
+  message: Get started
+  description: The welcome step's main button.
+onboardingIllustration:
+  message: Reel recording a region of a window
+  description: The accessibility label of the welcome step's picture.
+onboardingPermTitle:
+  message: Allow screen recording
+  description: The heading of the Screen Recording permission step (macOS).
+onboardingPermBody:
+  message: Turn on Reel in System Settings › Privacy & Security › Screen Recording, then reopen Reel.
+  description: What the user does on macOS. Use the names macOS gives System Settings, Privacy & Security and Screen Recording in your language, joined by ›.
+onboardingOpenSettings:
+  message: Open System Settings
+  description: The button that opens macOS System Settings at Screen Recording. Use the name macOS gives System Settings in your language.
+onboardingTurnedItOn:
+  message: I've turned it on
+  description: The button the user presses after turning Reel on in System Settings.
+onboardingTurnedOn:
+  message: Turned on
+  description: The disabled button once Reel has the permission.
+onboardingRestart:
+  message: Restart Reel
+  description: The button that quits and reopens Reel, which macOS needs before the permission applies.
+onboardingWaiting:
+  message: Waiting for you to turn it on in System Settings…
+  description: The line beside a spinner while Reel waits for the permission.
+onboardingGranted:
+  message: Reel can record the screen
+  description: The line beside a green check once Reel has the permission.
+onboardingNeedsRestart:
+  message: macOS applies it once Reel reopens.
+  description: The line that explains why Reel must restart after the permission was turned on.
+onboardingMockMeeting:
+  message: Meeting app
+  description: An example app's name in the pictured System Settings list, beside Reel. Decoration; keep it short.
+onboardingMockBrowser:
+  message: Browser
+  description: An example app's name in the pictured System Settings list, beside Reel. Decoration; keep it short.
+onboardingShortcut:
+  message: Remember this shortcut
+  description: The heading of the shortcut step; the shortcut shows under it as large keys.
+onboardingShortcutBody:
+  message: Press it in any app to start a region recording.
+  description: The line under the shortcut's keys.
+onboardingNoShortcut:
+  message: No shortcut is set.
+  description: What the shortcut step shows in place of the keys when the shortcut was removed.
+onboardingChange:
+  message: Change shortcut
+  description: The button that opens the settings to change the shortcut.
+onboardingBack:
+  message: Back
+  description: The button that goes to the previous step.
+onboardingNext:
+  message: Next
+  description: The button that goes to the next step.
+onboardingFinish:
+  message: Finish and record
+  description: The last step's main button; it closes the window and starts choosing what to record.
+
+# ---- Acknowledgements ----
+
+noticesFFmpeg:
+  message: "Reel uses libraries of the FFmpeg project (ffmpeg.org) under the GNU Lesser General Public License 2.1, with LAME linked into them under the same license, and libvpx, Opus, libxml2, Intel's libvpl (Windows) and Cisco's OpenH264 (Linux) under the BSD and MIT licenses below. The libraries ship beside Reel as shared libraries, which you may replace with versions of your own, and you may reverse engineer Reel to debug such changes. Their complete source, FFmpeg's and LAME's release archives with the patch applied to FFmpeg, is attached to every Reel release for Windows and Linux at https://github.com/nsgo-dev/nsgo-reel/releases."
+  description: The license statement the LGPL 2.1 asks for, at the top of the acknowledgements window on Windows and Linux. Translate it faithfully; keep the project, library and license names, "GNU Lesser General Public License 2.1" and the URL exactly as they are.
+noticesNone:
+  message: This build of Reel lists no third-party notices.
+  description: What the acknowledgements window says when the build carries no license notices.

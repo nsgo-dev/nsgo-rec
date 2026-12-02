@@ -3,7 +3,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/base"
@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/gif/export"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
@@ -61,7 +62,7 @@ func start(app *core.Scope, deps ui.Deps) *ui.Controller {
 	}
 	ui.NewTray(app, c)
 	if outErr != nil {
-		c.ShowError(fmt.Errorf("Reel cannot keep recordings: %w", outErr))
+		c.ShowError(errors.New(locales.ErrorStorage(app, outErr.Error())))
 	}
 	c.Start()
 	return c
@@ -75,7 +76,7 @@ func writeGIF(ctx context.Context, m media.Media, master string, r media.Range, 
 // showError tells the user msg in an alert owned by the app's scope, so it outlives the view that failed, and clears the Controller's error once dismissed unless a newer one replaced it.
 func showError(app *core.Scope, c *ui.Controller, msg string) {
 	app.Run(func() {
-		base.ShowAlertDialog(app, base.AlertDialog{Title: "Reel", Description: msg, Actions: []core.AlertAction{{Label: "OK"}}}, func(string) {
+		base.ShowAlertDialog(app, base.AlertDialog{Title: locales.AppName(app), Description: msg, Actions: []core.AlertAction{{Label: locales.ErrorOK(app)}}}, func(string) {
 			if c.Error() == msg {
 				c.DismissError()
 			}

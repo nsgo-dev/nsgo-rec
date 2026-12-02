@@ -100,7 +100,7 @@ func (h *editorHarness) made() time.Time { return h.modTime }
 
 // defaultName is the name the editor gives the files of a region's recording while its title is untouched.
 func (h *editorHarness) defaultName() string {
-	return fileTitle(defaultTitle(recorder.TargetRegion, "", h.made()))
+	return fileTitle(defaultTitle(en, recorder.TargetRegion, "", h.made()))
 }
 
 func (h *editorHarness) waitState(want State) {
@@ -328,12 +328,12 @@ func TestEditorCopyAndSaveAsKeys(t *testing.T) {
 	}
 	h.waitState(StateEditing)
 	// The editor shows the copy in its window in place of the Controller's notice.
-	s.WaitFor("text:"+editorCopied, wait)
+	s.WaitFor("text:"+en.EditorCopied(), wait)
 	if n, ok := h.c.Notice(); ok {
 		t.Errorf("notice %q stayed while the editor showed its own", n.Text)
 	}
 	h.app.Advance(noticeTime)
-	s.WaitForGone("text:"+editorCopied, wait)
+	s.WaitForGone("text:"+en.EditorCopied(), wait)
 
 	h.out.SaveAsPath = filepath.Join(t.TempDir(), "Mine.mp4")
 	s.Key("mod+shift+s")
@@ -432,7 +432,7 @@ func TestSaveAsButton(t *testing.T) {
 func TestTitleRenamesSavedFile(t *testing.T) {
 	h := newEditorHarness(t, defaults())
 	s := h.open()
-	if got, want := s.Find("id:title").Text, defaultTitle(recorder.TargetRegion, "", h.made()); got != want {
+	if got, want := s.Find("id:title").Text, defaultTitle(en, recorder.TargetRegion, "", h.made()); got != want {
 		t.Fatalf("title = %q, want %q", got, want)
 	}
 	link := s.Find("id:preview").Props.DragFileList()
@@ -497,7 +497,7 @@ func TestTitleDefaultsFromKind(t *testing.T) {
 		{recorder.TargetWindow, "Safari", "Safari Recording 17:32"},
 		{recorder.TargetWindow, "", "Window Recording 17:32"},
 	} {
-		if got := defaultTitle(c.kind, c.app, at); got != c.want {
+		if got := defaultTitle(en, c.kind, c.app, at); got != c.want {
 			t.Errorf("defaultTitle(%v, %q) = %q, want %q", c.kind, c.app, got, c.want)
 		}
 	}
@@ -513,7 +513,7 @@ func TestTitleDefaultsFromKind(t *testing.T) {
 	})
 	h.app.Settle()
 	s := h.open()
-	if got, want := s.Find("id:title").Text, defaultTitle(recorder.TargetWindow, "Safari", h.made()); got != want {
+	if got, want := s.Find("id:title").Text, defaultTitle(en, recorder.TargetWindow, "Safari", h.made()); got != want {
 		t.Errorf("title = %q, want %q", got, want)
 	}
 	if got := s.Find("id:meta").Text; got != "640×480 · 30fps" {

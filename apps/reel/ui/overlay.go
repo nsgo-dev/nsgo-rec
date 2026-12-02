@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/settings"
 )
@@ -30,30 +31,6 @@ var (
 	pillFill = core.RGBA(0xFFFFFF, 0.96)
 	// captionShadow lifts the countdown's caption off any screen.
 	captionShadow = core.RGBA(0x0A2832, 0.5)
-)
-
-// The overlay's copy.
-const (
-	hintRegionNew     = "Drag anywhere for a new selection"
-	hintRegionEdit    = "Drag inside to move · drag corners to resize"
-	hintRegionRatio   = "Ratio locks the shape"
-	hintWindow        = "Move the pointer to highlight a window, click to record"
-	hintDisplay       = "Click a screen to choose it, or press Space"
-	windowCardSub     = "Click to record this window · %d×%d"
-	captionRegion     = "Recording · Region"
-	captionDisplay    = "Recording · Screen"
-	captionWindow     = "Recording · Window “%s”"
-	freeAspectLabel   = "Free"
-	countdownTooltip  = "Countdown: %d seconds"
-	countdownOff      = "Countdown: off"
-	pointerShownTip   = "Pointer: shown"
-	pointerHiddenTip  = "Pointer: hidden"
-	cancelText        = "Cancel"
-	cancelTooltip     = "Cancel  Esc"
-	startNowText      = "Start now"
-	recordText        = "Record"
-	aspectGroupLabel  = "Aspect ratio"
-	overlayPanelLabel = "Choose what to record"
 )
 
 const (
@@ -156,7 +133,7 @@ func (o *Overlay) Open(kind recorder.TargetKind) {
 	displays := core.Untracked(o.app, func() []core.DisplayInfo { return desktop.Monitors(o.app) })
 	if len(displays) == 0 {
 		o.c.Cancel()
-		o.c.ShowError(errors.New("There is no display to record."))
+		o.c.ShowError(errors.New(locales.ErrorNoDisplay(o.app)))
 		return
 	}
 	// The session belongs to the app, whoever runs Open, so that Close alone ends it and what it runs.
@@ -493,6 +470,7 @@ func aspectRatio(name string) float64 {
 
 // panel is the content of display d's panel.
 func (o *Overlay) panel(cx *core.Scope, d core.DisplayInfo) core.Node {
+	tr := locales.For(cx)
 	dr := geom.FromBounds(d.Frame)
 	// local is the spot's part on this display, in the panel's points.
 	local := func() (geom.Rect, pick, bool) {
@@ -677,7 +655,7 @@ func (o *Overlay) panel(cx *core.Scope, d core.DisplayInfo) core.Node {
 		cx.OnKeyWith("shift+"+key, repeat, func() { o.nudge(10*step.X, 10*step.Y) })
 	}
 
-	return core.View{TestID: "overlay-" + d.ID, Label: overlayPanelLabel, NoFocus: true,
+	return core.View{TestID: "overlay-" + d.ID, Label: tr.OverlayLabel(), NoFocus: true,
 		Style:       core.Style{FlexGrow: 1, Cursor: core.CursorCrosshair, FontFamily: sans},
 		OnMouseMove: func(e core.MouseEvent) { o.moved(d, e.Position) },
 		OnPress:     func(e core.PressEvent) { o.clicked(d, e.Position) },
@@ -691,13 +669,13 @@ func (o *Overlay) panel(cx *core.Scope, d core.DisplayInfo) core.Node {
 				core.Text{Style: core.Style{Color: card, FontFamily: mono, FontSize: 12, FontWeight: core.FontWeightSemibold}, ContentFunc: func() string {
 					p, _ := here()
 					px := p.rect.Intersect(dr).Pixels(o.scaleOf(d.ID))
-					return fmt.Sprintf("%d × %d", px.W, px.H)
+					return tr.OverlaySize(px.W, px.H)
 				}},
 			}},
-			core.View{StyleFunc: windowCard, PointerEvents: core.PointerEventsNone, Children: []core.Node{o.windowLabel(d)}},
-			core.View{StyleFunc: countdown, PointerEvents: core.PointerEventsBoxNone, Children: o.countdownView(cx)},
-			core.View{StyleFunc: bar, PointerEvents: core.PointerEventsBoxNone, Children: []core.Node{o.toolbar()}},
-			core.View{StyleFunc: hint, PointerEvents: core.PointerEventsBoxNone, Children: []core.Node{o.hintPill()}},
+			core.View{StyleFunc: windowCard, PointerEvents: core.PointerEventsNone, Children: []core.Node{o.windowLabel(d, tr)}},
+			core.View{StyleFunc: countdown, PointerEvents: core.PointerEventsBoxNone, Children: o.countdownView(cx, tr)},
+			core.View{StyleFunc: bar, PointerEvents: core.PointerEventsBoxNone, Children: []core.Node{o.toolbar(tr)}},
+			core.View{StyleFunc: hint, PointerEvents: core.PointerEventsBoxNone, Children: []core.Node{o.hintPill(tr)}},
 		}}
 }
 
@@ -713,15 +691,15 @@ func barPlace(r geom.Rect, bw, w, h float64) geom.Point {
 }
 
 // hintPill is the pill at the top of the display under the pointer while choosing: what the mouse does, then a button that cancels. Only its button takes the pointer.
-func (o *Overlay) hintPill() core.Node {
+func (o *Overlay) hintPill(tr locales.Messages) core.Node {
 	var parts []string
 	switch o.kind {
 	case recorder.TargetRegion:
-		parts = []string{hintRegionNew, hintRegionEdit, hintRegionRatio}
+		parts = []string{tr.OverlayHintRegionNew(), tr.OverlayHintRegionEdit(), tr.OverlayHintRegionRatio()}
 	case recorder.TargetWindow:
-		parts = []string{hintWindow}
+		parts = []string{tr.OverlayHintWindow()}
 	default:
-		parts = []string{hintDisplay}
+		parts = []string{tr.OverlayHintDisplay()}
 	}
 	none := core.PointerEventsNone
 	var children []core.Node
@@ -732,14 +710,14 @@ func (o *Overlay) hintPill() core.Node {
 		children = append(children, core.Text{Content: p, PointerEvents: none})
 	}
 	children = append(children, core.Func(func(cx *core.Scope) core.Node {
-		return core.View{TestID: "overlay-cancel", Role: core.RoleButton, Label: cancelText, HitSlop: hitSlop(0, 28),
+		return core.View{TestID: "overlay-cancel", Role: core.RoleButton, Label: tr.Cancel(), HitSlop: hitSlop(0, 28),
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, Height: core.Pt(28), Padding: core.Symmetric(0, 12), CornerRadius: pill(28),
 				Background: line, Color: ink, FontSize: 12, FontWeight: core.FontWeightMedium,
 				Transition: controlTransition(cx), Hover: &core.Style{Shadows: []core.BoxShadow{hoverShade()}}, Active: pressScale(), FocusVisible: focusRing()},
 			OnPress: func(core.PressEvent) { o.c.Cancel() },
 			Children: []core.Node{
-				core.Text{Content: cancelText},
-				core.Text{Content: "Esc", Style: core.Style{Color: muted, FontFamily: mono, FontSize: 11}},
+				core.Text{Content: tr.Cancel()},
+				core.Text{Content: tr.KeyEsc(), Style: core.Style{Color: muted, FontFamily: mono, FontSize: 11}},
 			}}
 	}))
 	return core.View{PointerEvents: core.PointerEventsBoxNone,
@@ -750,7 +728,7 @@ func (o *Overlay) hintPill() core.Node {
 }
 
 // windowLabel is the card in the middle of the window the pointer is over, on display d: its application and its size in pixels.
-func (o *Overlay) windowLabel(d core.DisplayInfo) core.Node {
+func (o *Overlay) windowLabel(d core.DisplayInfo, tr locales.Messages) core.Node {
 	return core.View{Style: core.Style{Padding: core.Symmetric(14, 20), CornerRadius: 26, Background: pillFill, BorderWidth: 1, BorderColor: border,
 		AlignItems: core.AlignCenter, Gap: 4, Shadows: shadowToast()},
 		Children: []core.Node{
@@ -758,13 +736,13 @@ func (o *Overlay) windowLabel(d core.DisplayInfo) core.Node {
 			core.Text{Style: core.Style{Color: text2, FontSize: 13}, ContentFunc: func() string {
 				p := o.hover.Get()
 				px := p.rect.Pixels(o.scaleOf(p.display))
-				return fmt.Sprintf(windowCardSub, px.W, px.H)
+				return tr.OverlayWindowCard(px.W, px.H)
 			}},
 		}}
 }
 
 // countdownView is the countdown in the chosen target: a ring that empties around the seconds left, what is about to be recorded, and buttons to start at once or cancel.
-func (o *Overlay) countdownView(cx *core.Scope) []core.Node {
+func (o *Overlay) countdownView(cx *core.Scope, tr locales.Messages) []core.Node {
 	reduce := cx.Env().ReduceMotion()
 	// frac is the part of the ring still red, which slides down over each second.
 	frac := core.NewSignal(cx, 0.0)
@@ -823,50 +801,50 @@ func (o *Overlay) countdownView(cx *core.Scope) []core.Node {
 			p := o.chosen.Get()
 			switch p.kind {
 			case recorder.TargetDisplay:
-				return captionDisplay
+				return tr.CountdownCaptionScreen()
 			case recorder.TargetWindow:
-				return fmt.Sprintf(captionWindow, p.app)
+				return tr.CountdownCaptionWindow(p.app)
 			}
-			return captionRegion
+			return tr.CountdownCaptionRegion()
 		}}
 	return []core.Node{
 		core.View{PointerEvents: core.PointerEventsNone, Style: core.Style{Width: core.Pt(ringSize), Height: core.Pt(ringSize)}, Children: []core.Node{ring, digit}},
 		caption,
 		core.View{Style: core.Style{Direction: core.Row, Gap: 12}, Children: []core.Node{
-			Button(BtnSpec{TestID: "overlay-start-now", Text: startNowText, Kind: btnInk, Height: 44, Hint: "Space", OnPress: o.c.SkipCountdown}),
-			Button(BtnSpec{TestID: "overlay-countdown-cancel", Text: cancelText, Kind: btnSecondary, Height: 44, Hint: "Esc", OnPress: o.c.Cancel}),
+			Button(BtnSpec{TestID: "overlay-start-now", Text: tr.CountdownStartNow(), Kind: btnInk, Height: 44, Hint: tr.KeySpace(), OnPress: o.c.SkipCountdown}),
+			Button(BtnSpec{TestID: "overlay-countdown-cancel", Text: tr.Cancel(), Kind: btnSecondary, Height: 44, Hint: tr.KeyEsc(), OnPress: o.c.Cancel}),
 		}},
 	}
 }
 
 // toolbar is the floating bar under the selection: cancel, the aspect ratio for a region, the countdown and pointer toggles, and record. It keeps presses and drags on it from reaching the panel.
-func (o *Overlay) toolbar() core.Node {
+func (o *Overlay) toolbar(tr locales.Messages) core.Node {
 	countdownOn := func() bool { return o.c.Settings().Countdown > 0 }
 	cursorOn := func() bool { return o.c.Settings().ShowCursor }
 	options := make([]Option[string], len(settings.Aspects))
 	for i, a := range settings.Aspects {
 		label, id := a.Name, strings.ReplaceAll(a.Name, ":", "x")
 		if a.Name == "" {
-			label, id = freeAspectLabel, "free"
+			label, id = tr.AspectFree(), "free"
 		}
 		options[i] = Option[string]{Value: a.Name, Label: label, TestID: "overlay-ratio-" + id}
 	}
 	items := []core.Node{
-		IconBtn("overlay-cancel-bar", cancelText, cancelTooltip, lucide.X(), 40, toneNeutral, o.c.Cancel),
+		IconBtn("overlay-cancel-bar", tr.Cancel(), tr.ToolbarCancelTooltip(tr.KeyEsc()), lucide.X(), 40, toneNeutral, o.c.Cancel),
 		Divider(true, 24),
 	}
 	if o.kind == recorder.TargetRegion {
 		items = append(items,
-			ToolbarSegmented("overlay-ratio", aspectGroupLabel, options, func() string { return o.c.Settings().Aspect }, o.setAspect),
+			ToolbarSegmented("overlay-ratio", tr.AspectRatio(), options, func() string { return o.c.Settings().Aspect }, o.setAspect),
 			Divider(true, 24))
 	}
 	items = append(items,
 		core.View{Style: core.Style{Width: core.Pt(40), Height: core.Pt(40), FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.Dynamic(func(*core.Scope) core.Node {
 				if n := o.c.Settings().Countdown; n > 0 {
-					return IconBtn("overlay-countdown", "Countdown", fmt.Sprintf(countdownTooltip, n), lucide.Timer(), 40, toneOn, o.toggleCountdown)
+					return IconBtn("overlay-countdown", tr.ToolbarCountdown(), tr.ToolbarCountdownOn(n), lucide.Timer(), 40, toneOn, o.toggleCountdown)
 				}
-				return IconBtn("overlay-countdown", "Countdown", countdownOff, lucide.TimerOff(), 40, toneNeutral, o.toggleCountdown)
+				return IconBtn("overlay-countdown", tr.ToolbarCountdown(), tr.ToolbarCountdownOff(), lucide.TimerOff(), 40, toneNeutral, o.toggleCountdown)
 			}),
 			core.View{PointerEvents: core.PointerEventsNone,
 				StyleFunc: func() core.Style {
@@ -877,18 +855,18 @@ func (o *Overlay) toolbar() core.Node {
 						CornerRadius: 8, Background: accent, JustifyContent: core.JustifyCenter}
 				},
 				Children: []core.Node{core.Text{Style: core.Style{Color: card, FontFamily: mono, FontSize: 10, FontWeight: core.FontWeightBold},
-					ContentFunc: func() string { return fmt.Sprintf("%ds", o.c.Settings().Countdown) }}}},
+					ContentFunc: func() string { return tr.ToolbarCountdownBadge(o.c.Settings().Countdown) }}}},
 		}},
 		core.Dynamic(func(*core.Scope) core.Node {
 			if cursorOn() {
-				return IconBtn("overlay-cursor", "Show Pointer", pointerShownTip, lucide.MousePointer2(), 40, toneOn, o.toggleCursor)
+				return IconBtn("overlay-cursor", tr.ToolbarShowPointer(), tr.ToolbarPointerShown(), lucide.MousePointer2(), 40, toneOn, o.toggleCursor)
 			}
-			return IconBtn("overlay-cursor", "Show Pointer", pointerHiddenTip, lucide.MousePointer2Off(), 40, toneNeutral, o.toggleCursor)
+			return IconBtn("overlay-cursor", tr.ToolbarShowPointer(), tr.ToolbarPointerHidden(), lucide.MousePointer2Off(), 40, toneNeutral, o.toggleCursor)
 		}),
 		Divider(true, 24),
-		Button(BtnSpec{TestID: "overlay-record", Text: recordText, Kind: btnRec, Height: 40, Chip: "⏎", OnPress: o.commit}),
+		Button(BtnSpec{TestID: "overlay-record", Text: tr.Record(), Kind: btnRec, Height: 40, Chip: "⏎", OnPress: o.commit}),
 	)
-	return core.View{TestID: "overlay-bar", Role: core.RoleToolbar, Label: "Recording options",
+	return core.View{TestID: "overlay-bar", Role: core.RoleToolbar, Label: tr.ToolbarLabel(),
 		OnLayout: func(b core.Bounds) {
 			if w := float64(b.Size.Width); w > 0 && w != o.barWidth.GetUntracked() {
 				o.barWidth.Set(w)

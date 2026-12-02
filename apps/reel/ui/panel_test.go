@@ -161,7 +161,7 @@ func TestQuickPanelRecents(t *testing.T) {
 	}
 	panel.WaitFor("text:00:10 · Just now", wait)
 	// The second file is 90 minutes old, which reads "Yesterday" between midnight and 1:30 like the third, so the label comes from the same rule and is looked for in its own row.
-	panel.WaitFor("id:panel-recent-1 >> text:00:10 · "+relativeTime(time.Now(), time.Now().Add(-90*time.Minute)), wait)
+	panel.WaitFor("id:panel-recent-1 >> text:00:10 · "+relativeTime(en, time.Now(), time.Now().Add(-90*time.Minute)), wait)
 
 	panel.Press("id:panel-recent-copy-1")
 	h.app.WaitUntil(wait, func() bool { return len(h.out.Copied()) == 1 })
@@ -286,7 +286,7 @@ func TestRelativeTime(t *testing.T) {
 		{time.Date(2026, 10, 3, 9, 0, 0, 0, time.UTC), "Oct 3"},
 		{time.Date(2025, 10, 3, 9, 0, 0, 0, time.UTC), "Oct 3, 2025"},
 	} {
-		if got := relativeTime(now, c.t); got != c.want {
+		if got := relativeTime(en, now, c.t); got != c.want {
 			t.Errorf("relativeTime(%v) = %q, want %q", c.t, got, c.want)
 		}
 	}

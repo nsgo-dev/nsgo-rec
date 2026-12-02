@@ -16,14 +16,14 @@ func TestPermissionGuideThenRestart(t *testing.T) {
 	if s := u.state(); s != StateIdle {
 		t.Fatalf("state = %v without permission, want idle", s)
 	}
-	w := u.app.Surface("title:" + onbTitle)
-	w.Press("label:" + onbOpenSettings)
+	w := u.app.Surface("title:" + en.OnboardingTitle())
+	w.Press("label:" + en.OnboardingOpenSettings())
 	if u.app.Guide != core.PermissionScreenRecording {
 		t.Fatalf("guide = %q", u.app.Guide)
 	}
 	// The user says Reel is on while macOS still refuses it, as it does for a running app: a restart applies it.
-	w.Press("label:" + onbTurnedItOn)
-	w.Press("label:" + onbRestart)
+	w.Press("label:" + en.OnboardingTurnedItOn())
+	w.Press("label:" + en.OnboardingRestart())
 	if u.app.Restarts != 1 {
 		t.Fatalf("restarts = %d", u.app.Restarts)
 	}
@@ -33,7 +33,7 @@ func TestPermissionGuideThenRestart(t *testing.T) {
 	// Once macOS reports it, the step says so and lets the user go on.
 	u.app.GrantPermission(core.PermissionScreenRecording)
 	u.app.Advance(time.Second)
-	w.WaitFor("label:"+onbTurnedOn, wait)
+	w.WaitFor("label:"+en.OnboardingTurnedOn(), wait)
 	if !w.Enabled("id:onboarding-next") {
 		t.Fatal("Next stays disabled with the permission")
 	}
@@ -41,7 +41,7 @@ func TestPermissionGuideThenRestart(t *testing.T) {
 	u.do(func() { u.c.Views.OpenPermission() })
 	n := 0
 	for _, s := range u.surfaces(nsgotest.SurfaceWindow) {
-		if s.Config().Title == onbTitle {
+		if s.Config().Title == en.OnboardingTitle() {
 			n++
 		}
 	}

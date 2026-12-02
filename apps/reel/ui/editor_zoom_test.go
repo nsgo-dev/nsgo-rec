@@ -329,7 +329,7 @@ func TestSameRenderSeesZooms(t *testing.T) {
 
 func TestScaleText(t *testing.T) {
 	for f, want := range map[float64]string{1.25: "1.25×", 1.5: "1.5×", 2: "2×"} {
-		if got := scaleText(f); got != want {
+		if got := scaleText(en, f); got != want {
 			t.Errorf("scaleText(%v) = %q, want %q", f, got, want)
 		}
 	}

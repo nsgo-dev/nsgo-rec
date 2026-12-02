@@ -1,31 +1,17 @@
 package ui
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
+
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 )
 
 // The recording HUD: a floating control bar while a recording starts, runs and stops, which collapses to a capsule, and the toast panel that shows the Controller's notices outside the editor. Both are panels that never take the keyboard and stay out of the recording.
-
-// The HUD's words.
-const (
-	hudToolbarLabel  = "Recording controls"
-	hudStopLabel     = "Stop and save"
-	hudRestartLabel  = "Restart"
-	hudDiscardLabel  = "Discard"
-	hudCollapseLabel = "Collapse"
-	hudExpandLabel   = "Show recording controls"
-	hudMoveLabel     = "Move recording controls"
-	hudStarting      = "Starting recording"
-	hudStopping      = "Stopping recording"
-	hudRecording     = "Recording"
-	hudZoomMarked    = "Zoom marked"
-)
 
 // Where the HUD sits, in points: the bar and the capsule hudBottom above the bottom of the display's visible frame or hudTop below its top, the capsule capsuleRight in from its right edge; a toast toastBottom above the bottom of the main display's visible frame, or toastTop below its top while the bar holds the bottom.
 const (
@@ -278,13 +264,14 @@ func (h *HUD) controls(b *hudBar, dock hudDock) core.Node {
 	if key := c.Settings().HotKey; key != "" {
 		shortcut = ShortcutText(h.app, key)
 	}
-	stop := core.View{TestID: "hud-stop", Role: core.RoleButton, Label: hudStopLabel,
+	tr := locales.For(h.app)
+	stop := core.View{TestID: "hud-stop", Role: core.RoleButton, Label: tr.HudStop(),
 		Style: roundButton(44, 44, rec, card), OnPress: func(core.PressEvent) { c.Stop() },
 		Children: []core.Node{core.View{Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), CornerRadius: 3, Background: card}}}}
-	collapse := core.View{TestID: "hud-collapse", Role: core.RoleButton, Label: hudCollapseLabel,
+	collapse := core.View{TestID: "hud-collapse", Role: core.RoleButton, Label: tr.HudCollapse(),
 		Style: roundButton(40, 44, core.Transparent, faint), OnPress: func(core.PressEvent) { b.collapsed.Set(true) },
 		Children: []core.Node{core.Icon{SVG: lucide.Minimize2(), Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}}}}
-	row := core.View{TestID: "hud", Role: core.RoleToolbar, Label: hudToolbarLabel,
+	row := core.View{TestID: "hud", Role: core.RoleToolbar, Label: tr.HudLabel(),
 		StyleFunc: func() core.Style {
 			s := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4, Height: core.Pt(56), Padding: core.Edges{Left: 4, Right: 8}}
 			// While the file finishes the controls do nothing, and look it.
@@ -298,18 +285,18 @@ func (h *HUD) controls(b *hudBar, dock hudDock) core.Node {
 			h.grip(b),
 			h.status(b, 10, 16, true),
 			Divider(true, 26),
-			hudTip(hudStopLabel, shortcut, tips, stop),
-			hudTip(hudRestartLabel, "", tips, IconBtn("hud-restart", hudRestartLabel, "", lucide.RotateCcw(), 44, toneNeutral, c.Restart)),
-			hudTip(hudDiscardLabel, "", tips, IconBtn("hud-discard", hudDiscardLabel, "", lucide.Trash(), 44, toneNeutral, c.DiscardRecording)),
+			hudTip(tr.HudStop(), shortcut, tips, stop),
+			hudTip(tr.MenuRestart(), "", tips, IconBtn("hud-restart", tr.MenuRestart(), "", lucide.RotateCcw(), 44, toneNeutral, c.Restart)),
+			hudTip(tr.MenuDiscard(), "", tips, IconBtn("hud-discard", tr.MenuDiscard(), "", lucide.Trash(), 44, toneNeutral, c.DiscardRecording)),
 			Divider(true, 26),
-			hudTip(hudCollapseLabel, "", tips, collapse),
+			hudTip(tr.HudCollapse(), "", tips, collapse),
 		}}
 	return FloatingSurface(radiusXL, row)
 }
 
 // capsule is the collapsed bar: the dot and the time, which a press expands.
 func (h *HUD) capsule(b *hudBar) core.Node {
-	button := core.View{TestID: "hud-capsule", Role: core.RoleButton, Label: hudExpandLabel,
+	button := core.View{TestID: "hud-capsule", Role: core.RoleButton, Label: locales.HudExpand(h.app),
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Height: core.Pt(40), Padding: core.Symmetric(0, 14), CornerRadius: radiusL,
 			Hover: &core.Style{Shadows: []core.BoxShadow{hoverShade()}}, Active: pressScale(), FocusVisible: focusRing()},
 		OnPress:  func(core.PressEvent) { b.collapsed.Set(false) },
@@ -328,7 +315,8 @@ func (h *HUD) status(b *hudBar, dot, size core.Points, inBar bool) core.Node {
 		timer.Style.MinWidth = core.Pt(58)
 		s.Padding = core.Edges{Left: 6, Right: 12}
 		// The label stands in for the time, so the polite announcements come once a minute, not every second.
-		timer.LabelFunc = func() string { return hudSpoken(c.State(), b.elapsed.Get()) }
+		tr := locales.For(h.app)
+		timer.LabelFunc = func() string { return hudSpoken(tr, c.State(), b.elapsed.Get()) }
 		timer.LiveRegion = core.LiveRegionPolite
 	} else {
 		timer.TestID = "hud-capsule-timer"
@@ -351,7 +339,7 @@ func zoomMarkFlash(cx *core.Scope, size core.Points) core.Node {
 	shown := core.NewSignal(cx, false)
 	cx.AfterFunc(0, func() { shown.Set(true) })
 	pop := transition(cx, micro)
-	return core.View{TestID: "hud-zoom-mark", Role: core.RoleStatus, Label: hudZoomMarked, LiveRegion: core.LiveRegionPolite,
+	return core.View{TestID: "hud-zoom-mark", Role: core.RoleStatus, Label: locales.HudZoomMarked(cx), LiveRegion: core.LiveRegionPolite,
 		StyleFunc: func() core.Style {
 			s := core.Style{Width: core.Pt(size + 10), Height: core.Pt(size + 10), CornerRadius: pill(size + 10), Background: accentSoft, Color: accent,
 				AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, FlexShrink: core.NoShrink, Transition: pop}
@@ -364,22 +352,18 @@ func zoomMarkFlash(cx *core.Scope, size core.Points) core.Node {
 		Children: []core.Node{core.Icon{SVG: lucide.ZoomIn(), Style: core.Style{Width: core.Pt(size), Height: core.Pt(size)}}}}
 }
 
-// hudSpoken is what a screen reader says of the bar's time in state st after d: the state, and while recording the whole minutes recorded.
-func hudSpoken(st State, d time.Duration) string {
+// hudSpoken is what a screen reader says of the bar's time in state st after d, in tr's language: the state, and while recording the whole minutes recorded.
+func hudSpoken(tr locales.Messages, st State, d time.Duration) string {
 	switch st {
 	case StateStarting:
-		return hudStarting
+		return tr.HudStarting()
 	case StateStopping:
-		return hudStopping
+		return tr.HudStopping()
 	}
-	switch m := int(d / time.Minute); m {
-	case 0:
-		return hudRecording
-	case 1:
-		return hudRecording + ", 1 minute"
-	default:
-		return fmt.Sprintf("%s, %d minutes", hudRecording, m)
+	if m := int(d / time.Minute); m > 0 {
+		return tr.HudRecordingMinutes(m)
 	}
+	return tr.HudRecording()
 }
 
 // grip is the bar's handle: dragging it up or down moves the bar, which docks at the nearer edge when let go.
@@ -392,7 +376,7 @@ func (h *HUD) grip(b *hudBar) core.Node {
 		}
 		cols[i] = core.View{Style: core.Style{Direction: core.Column, Gap: 4}, Children: dots}
 	}
-	return core.View{TestID: "hud-grip", Label: hudMoveLabel,
+	return core.View{TestID: "hud-grip", Label: locales.HudMove(h.app),
 		Style: core.Style{Width: core.Pt(20), Height: core.Pt(40), Direction: core.Row, Gap: 4, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
 			FlexShrink: core.NoShrink, Cursor: core.CursorGrab},
 		OnPan:    func(e core.PanEvent) { h.panned(b, e) },

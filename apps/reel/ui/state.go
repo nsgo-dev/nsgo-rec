@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/settings"
@@ -244,6 +245,10 @@ func NewController(cx *core.Scope, deps Deps) *Controller {
 		notice:     core.NewSignalFunc(cx, Notice{}, func(a, b Notice) bool { return a.ID == b.ID }),
 	}
 	cx.Run(func() { c.ctx = cx.Context() })
+	// The language chosen in the settings, kept with them, applies from the start; "" follows the system's.
+	if lang := c.prefs.GetUntracked().Language; lang != "" {
+		cx.SetLocale(lang)
+	}
 	return c
 }
 
@@ -344,13 +349,17 @@ func (c *Controller) Media() media.Media { return c.deps.Media }
 
 // ---- Settings and errors ----
 
-// SetSettings normalizes s, stores it and makes it current.
+// SetSettings normalizes s, stores it and makes it current; a new language applies at once. The error it returns says so in the user's language.
 func (c *Controller) SetSettings(s settings.Settings) error {
 	s = s.Normalize()
 	if err := settings.Save(c.cx, s); err != nil {
-		return err
+		return c.failed(locales.ErrorSettings, err)
 	}
+	lang := c.prefs.GetUntracked().Language
 	c.prefs.Set(s)
+	if s.Language != lang {
+		c.cx.SetLocale(s.Language)
+	}
 	return nil
 }
 
@@ -364,6 +373,20 @@ func (c *Controller) ShowError(err error) {
 	if c.Views.ShowError != nil {
 		c.Views.ShowError(msg)
 	}
+}
+
+// userError is an error as the user reads it: what failed, in the language the app shows, with the error that made it fail, whose words the system or a library wrote, in it.
+type userError struct {
+	msg string
+	err error
+}
+
+func (e *userError) Error() string { return e.msg }
+func (e *userError) Unwrap() error { return e.err }
+
+// failed returns err as the user reads it: what says what failed in the language the app shows, with err's words as its detail.
+func (c *Controller) failed(what func(cx *core.Scope, detail string) string, err error) error {
+	return &userError{msg: what(c.cx, err.Error()), err: err}
 }
 
 // DismissError clears the current error.
@@ -698,7 +721,7 @@ func (c *Controller) DiscardRecording() {
 			}
 			c.toIdle()
 			c.finishDiscardRecording()
-			c.Notify(fmt.Sprintf("Discarded %s recording", Clock(dur)), "Undo", c.UndoDiscardRecording)
+			c.Notify(locales.NoticeDiscarded(c.cx, Clock(dur)), locales.NoticeUndo(c.cx), c.UndoDiscardRecording)
 			c.discarded = &discardedRecording{path: path, dur: dur, fps: fps, target: target, notice: c.noticeID}
 			c.stopRemove = c.after(UndoWindow, c.finishDiscardRecording)
 		})
@@ -783,13 +806,13 @@ func (c *Controller) dropSession() recorder.Session {
 func (c *Controller) cancelSession(sess recorder.Session) {
 	go func() {
 		if err := sess.Cancel(); err != nil {
-			c.cx.Post(func() { c.ShowError(err) })
+			c.cx.Post(func() { c.ShowError(c.failed(locales.ErrorDelete, err)) })
 		}
 	}()
 }
 
-// errCaptureRefused is what a refused capture shows where no app permission gates screen capture (core.PermissionNotGated), as when a Wayland desktop's portal refuses it: the permission window, which guides the user to a setting that is not there, does not open.
-var errCaptureRefused = errors.New("The system did not allow Reel to record the screen.")
+// captureRefused is what a refused capture shows where no app permission gates screen capture (core.PermissionNotGated), as when a Wayland desktop's portal refuses it: the permission window, which guides the user to a setting that is not there, does not open.
+func (c *Controller) captureRefused() error { return errors.New(locales.ErrorCaptureRefused(c.cx)) }
 
 // fail goes back to idle and reports err; a refused permission opens the permission window instead where the system gates screen capture by one, and a system picker the user dismissed says nothing.
 func (c *Controller) fail(err error) {
@@ -800,14 +823,14 @@ func (c *Controller) fail(err error) {
 	if errors.Is(err, recorder.ErrPermission) {
 		c.cx.PermissionStatus(core.PermissionScreenRecording, func(s core.PermissionStatus) {
 			if s == core.PermissionNotGated {
-				c.ShowError(errCaptureRefused)
+				c.ShowError(c.captureRefused())
 				return
 			}
 			call(c.Views.OpenPermission)
 		})
 		return
 	}
-	c.ShowError(err)
+	c.ShowError(c.failed(locales.ErrorRecord, err))
 }
 
 // toIdle goes back to idle and hides the overlay.
@@ -827,7 +850,7 @@ func (c *Controller) OpenEditor(path string) {
 	case StateStopping:
 		if old := c.master.GetUntracked(); old != "" && old != path && old != c.saving {
 			if err := c.deps.Output.Remove(old); err != nil {
-				c.ShowError(err)
+				c.ShowError(c.failed(locales.ErrorDelete, err))
 			}
 		}
 	default:
@@ -879,7 +902,7 @@ func (c *Controller) finishDiscard() {
 	c.discarding.Set(false)
 	if master := c.master.GetUntracked(); master != "" {
 		if err := c.deps.Output.Remove(master); err != nil {
-			c.ShowError(err)
+			c.ShowError(c.failed(locales.ErrorDelete, err))
 		}
 	}
 	c.master.Set("")
@@ -929,10 +952,10 @@ func (c *Controller) Copy(e Export) {
 			x.done()
 			x.remove()
 			if err != nil {
-				c.ShowError(err)
+				c.ShowError(c.failed(locales.ErrorCopy, err))
 				return
 			}
-			c.Notify("Copied", "", nil)
+			c.Notify(locales.NoticeCopied(c.cx), "", nil)
 		})
 	})
 }
@@ -950,14 +973,14 @@ func (c *Controller) saved(x exportRun, saved string, err error) {
 			c.remove(x.master)
 		}
 		if err != nil {
-			c.ShowError(err)
+			c.ShowError(c.failed(locales.ErrorSave, err))
 		}
 		return
 	}
 	if err := c.SetSettings(c.prefs.GetUntracked().AddRecent(saved)); err != nil {
 		c.ShowError(err)
 	}
-	c.Notify("Saved to "+filepath.Base(filepath.Dir(saved)), "", nil)
+	c.Notify(locales.NoticeSaved(c.cx, filepath.Base(filepath.Dir(saved))), "", nil)
 	if x.master != x.path {
 		c.remove(x.master)
 	}
@@ -998,7 +1021,7 @@ func (c *Controller) abandonExport() {
 // remove deletes the file at path, reporting a failure.
 func (c *Controller) remove(path string) {
 	if err := c.deps.Output.Remove(path); err != nil {
-		c.ShowError(err)
+		c.ShowError(c.failed(locales.ErrorDelete, err))
 	}
 }
 
@@ -1070,7 +1093,7 @@ func (c *Controller) export(e Export, then func(x exportRun)) {
 				c.state.Set(StateEditing)
 				c.progress.Set(0)
 				c.measured.Set(false)
-				c.ShowError(err)
+				c.ShowError(c.failed(locales.ErrorExport, err))
 				return
 			}
 			c.progress.Set(1)

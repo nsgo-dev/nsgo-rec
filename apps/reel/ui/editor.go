@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
@@ -20,15 +21,6 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
-)
-
-// The editor's words.
-const (
-	editorTrimHint  = "Drag the handles to trim · click the track to seek"
-	editorDiscarded = "Recording discarded"
-	editorCopied    = "Copied — paste anywhere"
-	// copiedNotice is the Controller's notice of a Copy that succeeded, which the editor shows as its own toast.
-	copiedNotice = "Copied"
 )
 
 // EditorWindow opens the editor, the window that shows a stopped recording to trim and save. app.go sets Views.OpenEditor to Open and Views.CloseEditor to Close.
@@ -55,7 +47,7 @@ func (e *EditorWindow) Open(path string) {
 	// Run makes the app's scope the owner of the window's closing hook: Window.OnClosing ties a hook to the owner running when it is added, and Open may be called from a view's handler, such as the tray's, whose owner goes as that view rebuilds.
 	e.cx.Run(func() {
 		w := desktop.OpenWindow(e.cx, desktop.WindowOptions{
-			Title: "Reel", Width: 880, Height: 688,
+			Title: locales.AppName(e.cx), Width: 880, Height: 688,
 			Constraints: core.WindowConstraints{MinWidth: 640, MinHeight: 520},
 			// The editor is not part of what a later recording of the screen should show; the capture filter leaves out the whole app, this also keeps it out of other apps' captures and screenshots.
 			ExcludeFromCapture: excludeFromCapture,
@@ -185,17 +177,24 @@ func editor(cx *core.Scope, c *Controller, path string) core.Node {
 		}
 		e.dropReady()
 	})
+	// The recording's state lives in the editor's scope; only its view builds again in a new language.
+	return localized(e.view)
+}
+
+// view is the editor's view in the language the app shows.
+func (e *editState) view(cx *core.Scope) core.Node {
+	tr := locales.For(cx)
 	return core.View{TestID: "editor",
 		Style: core.Style{FlexGrow: 1, Background: card, Color: ink, FontFamily: sans},
 		Children: []core.Node{
-			e.header(cx),
+			e.header(cx, tr),
 			core.View{Style: core.Style{FlexGrow: 1, Padding: core.Symmetric(20, 24), Gap: 16}, Children: []core.Node{
-				e.preview(),
-				e.timeline(cx),
-				e.zoomBar(),
-				e.options(),
+				e.preview(tr),
+				e.timeline(cx, tr),
+				e.zoomBar(tr),
+				e.options(tr),
 				core.View{Style: core.Style{FlexGrow: 1}},
-				e.footer(cx),
+				e.footer(cx, tr),
 			}},
 			e.toastView(),
 		}}
@@ -235,13 +234,13 @@ func (e *editState) load(cx *core.Scope) {
 		track, terr := input.Load(input.Path(path))
 		cx.Post(func() {
 			if err != nil {
-				e.c.ShowError(err)
+				e.c.ShowError(e.c.failed(locales.ErrorOpen, err))
 				return
 			}
 			e.loadZoom(track, terr == nil, info.Duration)
 			e.made = st.ModTime()
 			if !e.titled {
-				e.title.Set(defaultTitle(kind, app, e.made))
+				e.title.Set(defaultTitle(locales.For(cx), kind, app, e.made))
 			}
 			e.size.Set(st.Size())
 			e.rng.Set(media.Range{End: info.Duration})
@@ -264,19 +263,19 @@ func windowApp(ctx context.Context, rec recorder.Recorder, id uint32) string {
 	return ""
 }
 
-// defaultTitle is a recording's title until the user changes it: what it captured and the time it was made, "Region Recording 17:32".
-func defaultTitle(kind recorder.TargetKind, app string, made time.Time) string {
-	what := "Region"
+// defaultTitle is a recording's title until the user changes it, in tr's language: what it captured and the time it was made, "Region Recording 17:32". The time is written with 24 hours and a colon whatever the user's clock, as file names need no "PM" and fileTitle turns the colon into a dot.
+func defaultTitle(tr locales.Messages, kind recorder.TargetKind, app string, made time.Time) string {
+	at := made.Format("15:04")
 	switch kind {
 	case recorder.TargetDisplay:
-		what = "Screen"
+		return tr.TitleScreen(at)
 	case recorder.TargetWindow:
-		what = app
-		if what == "" {
-			what = "Window"
+		if app != "" {
+			return tr.TitleApp(app, at)
 		}
+		return tr.TitleWindow(at)
 	}
-	return what + " Recording " + made.Format("15:04")
+	return tr.TitleRegion(at)
 }
 
 // fileTitle is title as Export.Name. output.CleanName drops ":", which macOS reserves in file names, so a colon becomes a dot first, as the default file names write times ("10.39.27"), rather than running the time's digits together.
@@ -381,11 +380,11 @@ func (e *editState) watchCopy(cx *core.Scope) {
 func (e *editState) watchCopied(cx *core.Scope) {
 	cx.Effect(func() {
 		n, ok := e.c.Notice()
-		if !ok || n.Text != copiedNotice {
+		if !ok || n.Text != locales.NoticeCopied(e.c.cx) {
 			return
 		}
 		// The editor's scope owns the toast's timer: the dismissal below runs this effect again, which would stop a timer the run owned.
-		e.showToast(editorCopied, "", nil, noticeTime)
+		e.showToast(locales.EditorCopied(cx), "", nil, noticeTime)
 		e.c.DismissNotice()
 	})
 }
@@ -495,7 +494,7 @@ func (e *editState) dropReady() {
 // ---- Header ----
 
 // header is the title bar's row: the title, which names the files, and the recording's size and frame rate. It moves the window as a title bar does, leaving room for the window controls.
-func (e *editState) header(cx *core.Scope) core.Node {
+func (e *editState) header(cx *core.Scope, tr locales.Messages) core.Node {
 	return core.View{
 		Desktop: core.DesktopViewProps{WindowDrag: core.WindowDragOn},
 		StyleFunc: func() core.Style {
@@ -505,7 +504,7 @@ func (e *editState) header(cx *core.Scope) core.Node {
 		},
 		Children: []core.Node{
 			core.Input{
-				TestID: "title", Label: "Recording title", Value: e.title.Get,
+				TestID: "title", Label: tr.EditorTitleLabel(), Value: e.title.Get,
 				OnChange: func(s string) {
 					e.titled = true
 					e.title.Set(s)
@@ -516,13 +515,13 @@ func (e *editState) header(cx *core.Scope) core.Node {
 					BorderWidth: 1, BorderColor: line, Background: surface, Color: ink, FontFamily: sans, FontSize: 15, FontWeight: core.FontWeightSemibold,
 					SelectionColor: accent, FocusVisible: &core.Style{BorderColor: accent}},
 			},
-			core.Text{TestID: "meta", ContentFunc: e.metaText, Style: core.Style{FlexShrink: core.NoShrink, Color: muted, FontFamily: mono, FontSize: 12}},
+			core.Text{TestID: "meta", ContentFunc: func() string { return e.metaText(tr) }, Style: core.Style{FlexShrink: core.NoShrink, Color: muted, FontFamily: mono, FontSize: 12}},
 		},
 	}
 }
 
-// metaText is the recording's size in pixels and its frame rate, "1440×810 · 60fps", empty until loaded.
-func (e *editState) metaText() string {
+// metaText is the recording's size in pixels and its frame rate in tr's language, "1440×810 · 60fps", empty until loaded.
+func (e *editState) metaText(tr locales.Messages) string {
 	i := e.info.Get()
 	if i.Width <= 0 || i.Height <= 0 {
 		return ""
@@ -531,20 +530,18 @@ func (e *editState) metaText() string {
 	if fps <= 0 {
 		fps = e.fps
 	}
-	return fmt.Sprintf("%d×%d · %dfps", i.Width, i.Height, int(math.Round(fps)))
+	return tr.EditorMeta(i.Width, i.Height, int(math.Round(fps)))
 }
 
 // ---- Preview ----
 
-// previewGStreamer is what a failed preview adds on Linux, where core.Video plays through GStreamer, which decodes H.264 only with a plugin a distribution may leave out.
-const previewGStreamer = "The preview needs GStreamer's H.264 decoder: install gst-libav (gstreamer1.0-libav on Debian and Ubuntu). Saving and exporting still work."
-
-// previewError is err, the preview's failure on os, with what to install where that is the likely cause.
-func previewError(os core.OS, err error) error {
+// previewError is err, the preview's failure on os, in tr's language, with what to install on Linux, where core.Video plays through GStreamer, which decodes H.264 only with a plugin a distribution may leave out.
+func previewError(tr locales.Messages, os core.OS, err error) error {
+	msg := tr.ErrorPreview(err.Error())
 	if os == core.OSLinux {
-		return fmt.Errorf("%w\n\n%s", err, previewGStreamer)
+		msg += "\n\n" + tr.ErrorPreviewGStreamer()
 	}
-	return err
+	return &userError{msg: msg, err: err}
 }
 
 // videoShade is the dark glass behind the play button and the time badge.
@@ -553,9 +550,9 @@ var videoShade = core.RGBA(0x0A2832, 0.72)
 // preview plays the trimmed range over and over, zoomed as the export will be; a press pauses and plays it, and a drag carries the export's file out once there is one.
 //
 // The zoom is a transform of the video, set from the camera at each position the video reports, every ProgressInterval while it plays: NSGo has no animation driven by a video's clock that could move it between reports.
-func (e *editState) preview() core.Node {
+func (e *editState) preview(tr locales.Messages) core.Node {
 	return core.View{
-		TestID: "preview", Label: "Preview",
+		TestID: "preview", Label: tr.EditorPreview(),
 		Style: core.Style{Height: core.Pt(300), FlexShrink: core.Shrink(1), MinHeight: core.Pt(120), CornerRadius: radiusL, Overflow: core.Hidden,
 			Background: track, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
 		OnPress:  func(core.PressEvent) { e.paused.Set(!e.paused.GetUntracked()) },
@@ -572,7 +569,7 @@ func (e *editState) preview() core.Node {
 						ProgressInterval: 30 * time.Millisecond,
 						OnProgress:       e.progress,
 						OnEnd:            func() { e.ref.Seek(e.rng.GetUntracked().Start) },
-						OnError:          func(err error) { e.c.ShowError(previewError(core.Untracked(e.cx, e.cx.Env().OS), err)) },
+						OnError:          func(err error) { e.c.ShowError(previewError(tr, core.Untracked(e.cx, e.cx.Env().OS), err)) },
 					},
 				}},
 			}},
@@ -685,7 +682,7 @@ const timelineCells = 12
 var trimMask = core.RGBA(0xFFFFFF, 0.78)
 
 // timeline is the recording's length as a track, the trimmed range framed between two handles, with the playhead; a press on it seeks within the range. Under it, the zoom lane, then how to use them and the range's times.
-func (e *editState) timeline(cx *core.Scope) core.Node {
+func (e *editState) timeline(cx *core.Scope, tr locales.Messages) core.Node {
 	frac := func(d time.Duration) float32 {
 		total := e.info.Get().Duration
 		if total <= 0 {
@@ -707,7 +704,7 @@ func (e *editState) timeline(cx *core.Scope) core.Node {
 	}
 	return core.View{Style: core.Style{Gap: 8, FlexShrink: core.NoShrink}, Children: []core.Node{
 		core.View{
-			TestID: "timeline", Label: "Timeline",
+			TestID: "timeline", Label: tr.EditorTimeline(),
 			Style:    core.Style{Height: core.Pt(trackHeight)},
 			OnLayout: func(b core.Bounds) { e.width = float64(b.Size.Width) },
 			OnPress:  e.seek,
@@ -736,20 +733,20 @@ func (e *editState) timeline(cx *core.Scope) core.Node {
 					return core.Style{Position: core.Absolute, Top: core.Pt(-playheadOut), Bottom: core.Pt(-playheadOut), Width: core.Pt(2), Left: core.Pct(frac(e.pos.Get())),
 						Margin: core.Edges{Left: -1}, CornerRadius: 1, Background: card, Shadows: shadowKnob()}
 				}},
-				e.handle("trim-start", "Trim start", true, frac),
-				e.handle("trim-end", "Trim end", false, frac),
+				e.handle("trim-start", tr.EditorTrimStart(), true, frac),
+				e.handle("trim-end", tr.EditorTrimEnd(), false, frac),
 			},
 		},
-		e.zoomLane(cx, frac),
+		e.zoomLane(cx, tr, frac),
 		core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Color: muted, FontSize: 12}, Children: []core.Node{
-			core.Text{Content: editorTrimHint, Style: core.Style{FlexShrink: core.Shrink(1)}},
+			core.Text{Content: tr.EditorTrimHint(), Style: core.Style{FlexShrink: core.Shrink(1)}},
 			core.View{Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(12)}},
 			core.Text{TestID: "range", Style: core.Style{FontFamily: mono, FlexShrink: core.NoShrink}, ContentFunc: func() string {
 				r := e.rng.Get().Clamp(e.info.Get().Duration)
 				return Clock(r.Start) + " – " + Clock(r.End)
 			}},
 			core.Text{TestID: "kept", Style: core.Style{FontFamily: mono, FlexShrink: core.NoShrink}, ContentFunc: func() string {
-				return " · Keep " + Clock(e.rng.Get().Clamp(e.info.Get().Duration).Duration(e.info.Get().Duration))
+				return " · " + tr.EditorKeep(Clock(e.rng.Get().Clamp(e.info.Get().Duration).Duration(e.info.Get().Duration)))
 			}},
 		}},
 	}}
@@ -888,35 +885,35 @@ func clock(d time.Duration) string {
 // ---- Options ----
 
 // options is the export's size, then for a GIF its frame rate and size, and the format.
-func (e *editState) options() core.Node {
+func (e *editState) options(tr locales.Messages) core.Node {
 	gif := func() bool { return e.format.Get() == settings.FormatGIF }
 	pill := func(w core.Points) core.Style {
 		return core.Style{Width: core.Pt(w), Height: core.Pt(34), CornerRadius: 17, Background: track, BorderWidth: 0, Color: text2,
 			FontFamily: sans, FontSize: 13, FontWeight: core.FontWeightSemibold}
 	}
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Height: core.Pt(minHit), FlexShrink: core.NoShrink}, Children: []core.Node{
-		core.Text{TestID: "size", ContentFunc: e.sizeText, Style: core.Style{Color: muted, FontFamily: mono, FontSize: 12}},
+		core.Text{TestID: "size", ContentFunc: func() string { return e.sizeText(tr) }, Style: core.Style{Color: muted, FontFamily: mono, FontSize: 12}},
 		core.View{Style: core.Style{FlexGrow: 1}},
 		core.Show{When: gif, Then: func(*core.Scope) core.Node {
 			return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, Children: []core.Node{
-				ui.Select[int]{TestID: "gif-fps", Label: "GIF frame rate", Options: choices(settings.GIFFPSs, "%d fps"),
+				ui.Select[int]{TestID: "gif-fps", Label: tr.SettingsGIFFPS(), Options: choices(settings.GIFFPSs, tr.SettingsFPS),
 					Value: e.gifFPS.Get, OnChange: e.gifFPS.Set, Style: pill(92)},
-				ui.Select[int]{TestID: "gif-scale", Label: "GIF size", Options: choices(settings.GIFScales, "%d%%"),
+				ui.Select[int]{TestID: "gif-scale", Label: tr.SettingsGIFSize(), Options: choices(settings.GIFScales, func(v int) string { return tr.GifScale(float64(v) / 100) }),
 					Value: e.scale.Get, OnChange: e.scale.Set, Style: pill(84)},
 			}}
 		}},
-		Segmented("format", "Format", []Option[settings.Format]{
+		Segmented("format", tr.EditorFormat(), []Option[settings.Format]{
 			{Value: settings.FormatMP4, Label: "MP4", TestID: "format-mp4"},
 			{Value: settings.FormatGIF, Label: "GIF", TestID: "format-gif"},
 		}, e.format.Get, e.format.Set),
 	}}
 }
 
-// sizeText is the export's size: the file's once made ahead or copied, else for an MP4 without zoom an estimate from the recording's size in proportion to the range, and nothing for a GIF or a zoomed MP4, which is encoded anew.
-func (e *editState) sizeText() string {
+// sizeText is the export's size in tr's language: the file's once made ahead or copied, else for an MP4 without zoom an estimate from the recording's size in proportion to the range, and nothing for a GIF or a zoomed MP4, which is encoded anew.
+func (e *editState) sizeText(tr locales.Messages) string {
 	x := e.render()
 	if f, ok := e.madeFile(x, sameRender); ok {
-		return bytesText(f.size)
+		return bytesText(tr, f.size)
 	}
 	if x.Format == settings.FormatGIF || len(x.Zooms) > 0 {
 		return ""
@@ -926,29 +923,29 @@ func (e *editState) sizeText() string {
 		return ""
 	}
 	if x.Range.Whole(total) {
-		return bytesText(size)
+		return bytesText(tr, size)
 	}
-	return "≈ " + bytesText(int64(float64(size)*float64(x.Range.Duration(total))/float64(total)))
+	return tr.SizeApprox(bytesText(tr, int64(float64(size)*float64(x.Range.Duration(total))/float64(total))))
 }
 
-// bytesText formats n bytes in decimal units, as Finder shows sizes.
-func bytesText(n int64) string {
+// bytesText formats n bytes in decimal units, as Finder shows sizes, in tr's language.
+func bytesText(tr locales.Messages, n int64) string {
 	switch {
 	case n >= 1e9:
-		return fmt.Sprintf("%.1f GB", float64(n)/1e9)
+		return tr.SizeGB(float64(n) / 1e9)
 	case n >= 1e6:
-		return fmt.Sprintf("%.1f MB", float64(n)/1e6)
+		return tr.SizeMB(float64(n) / 1e6)
 	case n >= 1e3:
-		return fmt.Sprintf("%.0f KB", float64(n)/1e3)
+		return tr.SizeKB(int(math.Round(float64(n) / 1e3)))
 	}
-	return fmt.Sprintf("%d bytes", n)
+	return tr.SizeBytes(int(n))
 }
 
-// choices are values as options labelled by format.
-func choices(values []int, format string) []ui.Option[int] {
+// choices are values as options labelled by label.
+func choices(values []int, label func(int) string) []ui.Option[int] {
 	out := make([]ui.Option[int], len(values))
 	for i, v := range values {
-		out[i] = ui.Option[int]{Value: v, Label: fmt.Sprintf(format, v)}
+		out[i] = ui.Option[int]{Value: v, Label: label(v)}
 	}
 	return out
 }
@@ -963,7 +960,7 @@ const (
 )
 
 // footer is the row of actions under a line, which an export turns into its progress and a discard into its undo.
-func (e *editState) footer(cx *core.Scope) core.Node {
+func (e *editState) footer(cx *core.Scope, tr locales.Messages) core.Node {
 	mode := core.NewMemo(cx, func() int {
 		switch {
 		case e.c.Discarding():
@@ -977,11 +974,11 @@ func (e *editState) footer(cx *core.Scope) core.Node {
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			switch mode.Get() {
 			case modeDiscarded:
-				return e.discarded()
+				return e.discarded(tr)
 			case modeExporting:
-				return e.exporting()
+				return e.exporting(tr)
 			}
-			return e.actions()
+			return e.actions(tr)
 		}),
 	}}
 }
@@ -992,35 +989,35 @@ func row(children ...core.Node) core.Node {
 }
 
 // actions are Discard, then Save As, Copy and Save.
-func (e *editState) actions() core.Node {
+func (e *editState) actions(tr locales.Messages) core.Node {
 	return row(
-		Button(BtnSpec{TestID: "discard", Text: "Discard", Icon: lucide.Trash(), Kind: btnSecondary, OnPress: e.c.Discard}),
+		Button(BtnSpec{TestID: "discard", Text: tr.EditorDiscard(), Icon: lucide.Trash(), Kind: btnSecondary, OnPress: e.c.Discard}),
 		core.View{Style: core.Style{FlexGrow: 1}},
-		Button(BtnSpec{TestID: "save-as", Text: "Save As…", Kind: btnSecondary, OnPress: e.saveAs}),
-		Button(BtnSpec{TestID: "copy", Text: "Copy", Kind: btnSecondary, Chip: ShortcutText(e.cx, "mod+c"), OnPress: e.copy}),
+		Button(BtnSpec{TestID: "save-as", Text: tr.EditorSaveAs(), Kind: btnSecondary, OnPress: e.saveAs}),
+		Button(BtnSpec{TestID: "copy", Text: tr.EditorCopy(), Kind: btnSecondary, Chip: ShortcutText(e.cx, "mod+c"), OnPress: e.copy}),
 		// The wrapper stretches Save to the design's 120 points at least.
 		core.View{Style: core.Style{MinWidth: core.Pt(120)}, Children: []core.Node{
-			Button(BtnSpec{TestID: "save", Text: "Save", Kind: btnInk, Chip: ShortcutText(e.cx, "enter"), OnPress: e.save}),
+			Button(BtnSpec{TestID: "save", Text: tr.EditorSave(), Kind: btnInk, Chip: ShortcutText(e.cx, "enter"), OnPress: e.save}),
 		}},
 	)
 }
 
 // exporting is an export's progress and its Cancel; a GIF or a zoomed MP4 reports how far it is, a trim does not.
-func (e *editState) exporting() core.Node {
+func (e *editState) exporting(tr locales.Messages) core.Node {
 	return row(
-		ui.Progress{TestID: "progress", Label: "Exporting", Style: core.Style{FlexGrow: 1},
+		ui.Progress{TestID: "progress", Label: tr.EditorExporting(), Style: core.Style{FlexGrow: 1},
 			Value:         func() float32 { return float32(e.c.Progress() * 100) },
 			Indeterminate: func() bool { return !e.c.ProgressMeasured() }},
-		Button(BtnSpec{TestID: "cancel-export", Text: "Cancel", Kind: btnSecondary, OnPress: e.c.CancelExport}),
+		Button(BtnSpec{TestID: "cancel-export", Text: tr.Cancel(), Kind: btnSecondary, OnPress: e.c.CancelExport}),
 	)
 }
 
 // discarded tells the recording is going and offers Undo until UndoWindow passes.
-func (e *editState) discarded() core.Node {
+func (e *editState) discarded(tr locales.Messages) core.Node {
 	return row(
-		core.Text{Content: editorDiscarded, Style: core.Style{Color: text2, FontSize: 14, FontWeight: core.FontWeightMedium}},
+		core.Text{Content: tr.EditorDiscarded(), Style: core.Style{Color: text2, FontSize: 14, FontWeight: core.FontWeightMedium}},
 		core.View{Style: core.Style{FlexGrow: 1}},
-		Button(BtnSpec{TestID: "undo", Text: "Undo", Kind: btnSecondary, OnPress: e.c.Undo}),
+		Button(BtnSpec{TestID: "undo", Text: tr.NoticeUndo(), Kind: btnSecondary, OnPress: e.c.Undo}),
 	)
 }
 
