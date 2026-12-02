@@ -82,14 +82,14 @@ func (h *onbHarness) do(fn func()) {
 // window returns the onboarding window, failing the test when it is not open.
 func (h *onbHarness) window() *nsgotest.Surface {
 	h.t.Helper()
-	return h.app.Surface("title:" + onbTitle)
+	return h.app.Surface("title:" + en.OnboardingTitle())
 }
 
 // windows counts the open onboarding windows.
 func (h *onbHarness) windows() int {
 	n := 0
 	for _, s := range h.app.Surfaces() {
-		if s.Config().Kind == nsgotest.SurfaceWindow && s.Config().Title == onbTitle {
+		if s.Config().Kind == nsgotest.SurfaceWindow && s.Config().Title == en.OnboardingTitle() {
 			n++
 		}
 	}
@@ -132,18 +132,18 @@ func TestOnboardingSteps(t *testing.T) {
 	if w.Enabled("id:onboarding-next") {
 		t.Fatal("Next is enabled without the permission")
 	}
-	w.Press("label:" + onbOpenSettings)
+	w.Press("label:" + en.OnboardingOpenSettings())
 	if h.app.Guide != core.PermissionScreenRecording {
 		t.Fatalf("guide = %q", h.app.Guide)
 	}
-	if !w.Exists("text:" + onbWaiting) {
+	if !w.Exists("text:" + en.OnboardingWaiting()) {
 		t.Fatal("the step does not say it waits")
 	}
 	// The step asks every second, so it notices the permission without the user saying so.
 	h.app.Permissions[core.PermissionScreenRecording] = core.PermissionGranted
 	h.app.Advance(time.Second)
-	w.WaitFor("text:"+onbGranted, wait)
-	if !w.Exists("label:"+onbTurnedOn) || !w.Enabled("id:onboarding-next") {
+	w.WaitFor("text:"+en.OnboardingGranted(), wait)
+	if !w.Exists("label:"+en.OnboardingTurnedOn()) || !w.Enabled("id:onboarding-next") {
 		t.Fatal("the granted step does not let the user go on")
 	}
 	w.Press("id:onboarding-next")
@@ -195,7 +195,7 @@ func TestOnboardingFinishWithoutBackendsDoesNotRecord(t *testing.T) {
 		c.Start()
 	}, desktopMac, permissionIs(core.PermissionGranted))
 	app.Post(func() { c.Views.OpenOnboarding(2) })
-	w := app.Surface("title:" + onbTitle)
+	w := app.Surface("title:" + en.OnboardingTitle())
 	w.WaitFor("id:onboarding-finish", wait)
 	w.Press("id:onboarding-finish")
 	app.Settle()
@@ -212,7 +212,7 @@ func TestOnboardingFinishStartsSelection(t *testing.T) {
 	w := h.window()
 	w.Press("id:onboarding-start")
 	h.atStep(w, 2)
-	if !w.Exists("text:" + onbGranted) {
+	if !w.Exists("text:" + en.OnboardingGranted()) {
 		t.Fatal("the step does not see the permission Reel has")
 	}
 	w.Press("id:onboarding-next")
@@ -325,7 +325,7 @@ func TestOnboardingShots(t *testing.T) {
 		c.Views = Views{OpenOnboarding: func(step int) { OpenOnboarding(app, c, step) }}
 		OpenOnboarding(app, c, 0)
 	}, desktopMac, permissionIs(core.PermissionDenied))
-	w := app.Surface("title:" + onbTitle)
+	w := app.Surface("title:" + en.OnboardingTitle())
 	w.Screenshot("onboarding/step1")
 	w.Press("id:onboarding-start")
 	w.WaitFor("id:onboarding-permission", wait)

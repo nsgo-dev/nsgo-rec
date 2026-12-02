@@ -2,12 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 	nsui "github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 )
 
@@ -26,7 +28,7 @@ func NewTray(app *core.Scope, c *Controller) (tr *desktop.Tray) {
 		width = trayIconWidthWindows
 	}
 	opts := desktop.TrayOptions{
-		Tooltip: trayName,
+		Tooltip: locales.AppName(app),
 		Width:   width,
 		View:    func(cx *core.Scope) core.Node { return trayIcon(cx, c) },
 		// The quick panel is not TrayOptions.Panel, which would take every primary click: one must still stop a recording.
@@ -40,7 +42,7 @@ func NewTray(app *core.Scope, c *Controller) (tr *desktop.Tray) {
 	app.Run(func() {
 		app.Effect(func() { tr.SetTitle(trayTitle(c)) })
 		if os != core.OSMacOS {
-			app.Effect(func() { tr.SetTooltip(trayTooltip(c)) })
+			app.Effect(func() { tr.SetTooltip(trayTooltip(locales.For(app), c)) })
 		}
 		if os == core.OSLinux {
 			app.Effect(func() { tr.SetIcon(trayPNG(trayLookOf(c.State()), app.Dark()), false) })
@@ -75,27 +77,25 @@ func pressed(c *Controller) {
 	c.Toggle()
 }
 
-// trayName is the icon's tooltip while nothing is in progress.
-const trayName = "Reel"
-
-// trayTooltip is the icon's tooltip where no title shows beside it: the app's name, and what is in progress with the countdown's seconds, the recording's time or the export's progress.
-func trayTooltip(c *Controller) string {
+// trayTooltip is the icon's tooltip where no title shows beside it, in tr's language: the app's name, and what is in progress with the countdown's seconds, the recording's time or the export's progress.
+func trayTooltip(tr locales.Messages, c *Controller) string {
 	switch c.State() {
 	case StateCountdown:
-		return fmt.Sprintf("%s · Recording in %d", trayName, c.CountdownLeft())
+		return tr.TrayTooltipCountdown(c.CountdownLeft())
 	case StateStarting:
-		return trayName + " · Starting"
+		return tr.TrayTooltipStarting()
 	case StateRecording:
-		return trayName + " · Recording " + Clock(c.Stats().Duration)
+		return tr.TrayTooltipRecording(Clock(c.Stats().Duration))
 	case StateStopping:
-		return trayName + " · Stopping"
+		return tr.TrayTooltipStopping()
 	case StateExporting:
 		if c.ProgressMeasured() {
-			return fmt.Sprintf("%s · Exporting %d%%", trayName, int(c.Progress()*100))
+			// Whole percents, rounded down, so 100% shows only once the export is done.
+			return tr.TrayTooltipExportingPercent(math.Floor(c.Progress()*100) / 100)
 		}
-		return trayName + " · Exporting"
+		return tr.TrayTooltipExporting()
 	}
-	return trayName
+	return tr.AppName()
 }
 
 // trayTitle is the text beside the icon: the countdown's seconds or the recording's elapsed time, nothing otherwise.
@@ -123,6 +123,12 @@ func Clock(d time.Duration) string {
 
 // trayIcon draws the icon for c's state: the brand mark in the menu bar's text color, its dot red while a recording starts, runs or stops, and a progress ring while exporting.
 func trayIcon(cx *core.Scope, c *Controller) core.Node {
+	return localized(func(cx *core.Scope) core.Node { return trayIconView(cx, c) })
+}
+
+// trayIconView is trayIcon in the language the app shows.
+func trayIconView(cx *core.Scope, c *Controller) core.Node {
+	tr := locales.For(cx)
 	ink := func() core.Color {
 		if cx.Dark() {
 			return card
@@ -134,7 +140,7 @@ func trayIcon(cx *core.Scope, c *Controller) core.Node {
 		core.Show{
 			When: busy,
 			Then: func(cx *core.Scope) core.Node {
-				return core.View{TestID: "tray-recording", Label: "Stop recording", Children: []core.Node{
+				return core.View{TestID: "tray-recording", Label: tr.TrayStopRecording(), Children: []core.Node{
 					core.Dynamic(func(cx *core.Scope) core.Node {
 						dot := rec
 						if cx.Dark() {
@@ -148,11 +154,11 @@ func trayIcon(cx *core.Scope, c *Controller) core.Node {
 				return core.Show{
 					When: func() bool { return c.State() == StateExporting },
 					Then: func(cx *core.Scope) core.Node {
-						return nsui.ProgressRing{TestID: "tray-exporting", Label: "Exporting", Size: 16, LineWidth: 2, Tint: ink,
+						return nsui.ProgressRing{TestID: "tray-exporting", Label: tr.TrayExporting(), Size: 16, LineWidth: 2, Tint: ink,
 							Value: func() float32 { return float32(c.Progress() * 100) }}
 					},
 					Else: func(cx *core.Scope) core.Node {
-						return core.View{TestID: "tray-idle", Label: "Reel", Children: []core.Node{
+						return core.View{TestID: "tray-idle", Label: tr.AppName(), Children: []core.Node{
 							core.Dynamic(func(cx *core.Scope) core.Node { return BrandMark(16, ink(), ink()) }),
 						}}
 					},
@@ -164,22 +170,23 @@ func trayIcon(cx *core.Scope, c *Controller) core.Node {
 
 // TrayMenu is the icon's menu for c's state: Stop, Restart, Discard and Cancel while recording; Cancel while selecting, counting down or starting; else the record actions and the recording whose editor was closed unsaved. The settings and Quit end every menu but the recording's. The format and the recent recordings are in the settings and the quick panel.
 func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
+	tr := locales.For(app)
 	tail := []desktop.MenuItem{
 		{Separator: true},
-		{Label: "Settings…", OnSelect: c.OpenSettings},
-		{Label: "Quit Reel", Role: desktop.MenuQuit},
+		{Label: tr.MenuSettings(), OnSelect: c.OpenSettings},
+		{Label: tr.MenuQuit(), Role: desktop.MenuQuit},
 	}
 	state := c.state.GetUntracked()
 	switch state {
 	case StateRecording:
 		return []desktop.MenuItem{
-			{Label: "Stop", OnSelect: c.Stop},
-			{Label: "Restart", OnSelect: c.Restart},
-			{Label: "Discard", OnSelect: c.DiscardRecording},
-			{Label: "Cancel", OnSelect: c.Cancel},
+			{Label: tr.MenuStop(), OnSelect: c.Stop},
+			{Label: tr.MenuRestart(), OnSelect: c.Restart},
+			{Label: tr.MenuDiscard(), OnSelect: c.DiscardRecording},
+			{Label: tr.Cancel(), OnSelect: c.Cancel},
 		}
 	case StateSelecting, StateCountdown, StateStarting:
-		return append([]desktop.MenuItem{{Label: "Cancel", OnSelect: c.Cancel}}, tail...)
+		return append([]desktop.MenuItem{{Label: tr.Cancel(), OnSelect: c.Cancel}}, tail...)
 	}
 	idle := state == StateIdle && c.canRecord()
 	var items []desktop.MenuItem
@@ -187,13 +194,13 @@ func TrayMenu(app *core.Scope, c *Controller) []desktop.MenuItem {
 	for _, k := range []struct {
 		label string
 		kind  recorder.TargetKind
-	}{{"Record Region", recorder.TargetRegion}, {"Record Screen", recorder.TargetDisplay}, {"Record Window", recorder.TargetWindow}} {
+	}{{tr.MenuRecordRegion(), recorder.TargetRegion}, {tr.MenuRecordScreen(), recorder.TargetDisplay}, {tr.MenuRecordWindow(), recorder.TargetWindow}} {
 		if c.CanChoose(k.kind) {
 			items = append(items, desktop.MenuItem{Label: k.label, Disabled: !idle, OnSelect: func() { c.StartSelect(k.kind) }})
 		}
 	}
 	if master := c.master.GetUntracked(); state == StateIdle && master != "" {
-		items = append(items, desktop.MenuItem{Label: "Open Last Recording", OnSelect: func() { c.OpenEditor(master) }})
+		items = append(items, desktop.MenuItem{Label: tr.MenuOpenLast(), OnSelect: func() { c.OpenEditor(master) }})
 	}
 	return append(items, tail...)
 }

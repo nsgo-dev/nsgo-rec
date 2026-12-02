@@ -239,7 +239,7 @@ func TestRefusedCaptureWithoutGateShowsError(t *testing.T) {
 	if permission {
 		t.Fatal("the permission window opened where no app permission gates screen capture")
 	}
-	if got, want := u.c.Error(), errCaptureRefused.Error(); got != want {
+	if got, want := u.c.Error(), en.ErrorCaptureRefused(); got != want {
 		t.Fatalf("error = %q, want %q", got, want)
 	}
 }
@@ -336,8 +336,8 @@ func TestClicksGreyedOutWithoutRings(t *testing.T) {
 			if got := s.Enabled("id:clicks"); got != c.enabled {
 				t.Fatalf("Highlight clicks enabled: %v, want %v", got, c.enabled)
 			}
-			if !s.Exists("text:" + clicksSub(caps)) {
-				t.Fatalf("the row does not say %q", clicksSub(caps))
+			if !s.Exists("text:" + clicksSub(en, caps)) {
+				t.Fatalf("the row does not say %q", clicksSub(en, caps))
 			}
 		})
 	}
@@ -349,7 +349,7 @@ func TestOnboardingSkipsAnUngatedPermission(t *testing.T) {
 	w.WaitFor("text:Step 1 of 2", wait)
 	w.Press("id:onboarding-start")
 	w.WaitFor("id:onboarding-finish", wait)
-	if !w.Exists("text:Step 2 of 2") || w.Exists("text:"+onbSteps[1]) {
+	if !w.Exists("text:Step 2 of 2") || w.Exists("text:"+en.OnboardingStepPermission()) {
 		t.Fatalf("the Screen Recording step shows where the system does not gate it: %q", w.Texts())
 	}
 	w.Press("id:onboarding-back")
@@ -374,7 +374,7 @@ func TestOnbPlace(t *testing.T) {
 func TestTrayTooltip(t *testing.T) {
 	h := newHarness(t, 3)
 	tip := func() (s string) {
-		h.app.Post(func() { s = core.Untracked(h.c.cx, func() string { return trayTooltip(h.c) }) })
+		h.app.Post(func() { s = core.Untracked(h.c.cx, func() string { return trayTooltip(en, h.c) }) })
 		h.app.Settle()
 		return s
 	}
@@ -432,29 +432,29 @@ func TestTrayPNG(t *testing.T) {
 
 func TestNoticesText(t *testing.T) {
 	bundled := "github.com/nsgo-dev/nsgo\n\nApache License 2.0"
-	mac := noticesText(core.OSMacOS, bundled)
+	mac := noticesText(en, core.OSMacOS, bundled)
 	if strings.Contains(mac, "FFmpeg") || mac != bundled {
 		t.Errorf("macOS notices = %q", mac)
 	}
 	for _, os := range []core.OS{core.OSWindows, core.OSLinux} {
-		got := noticesText(os, bundled)
+		got := noticesText(en, os, bundled)
 		for _, want := range []string{"FFmpeg", "Lesser General Public License 2.1", "LAME", "https://github.com/nsgo-dev/nsgo-reel/releases", bundled} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%v notices miss %q", os, want)
 			}
 		}
 	}
-	if got := noticesText(core.OSMacOS, " \n"); got != noticesNone {
+	if got := noticesText(en, core.OSMacOS, " \n"); got != en.NoticesNone() {
 		t.Errorf("empty notices = %q", got)
 	}
 }
 
 func TestPreviewError(t *testing.T) {
 	err := errors.New("no decoder")
-	if got := previewError(core.OSMacOS, err); got != err {
+	if got := previewError(en, core.OSMacOS, err); !errors.Is(got, err) || got.Error() != en.ErrorPreview("no decoder") {
 		t.Errorf("macOS preview error = %v", got)
 	}
-	got := previewError(core.OSLinux, err)
+	got := previewError(en, core.OSLinux, err)
 	if !errors.Is(got, err) || !strings.Contains(got.Error(), "gst-libav") {
 		t.Errorf("Linux preview error = %v", got)
 	}

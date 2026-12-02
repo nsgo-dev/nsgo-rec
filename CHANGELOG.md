@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reel in 16 languages (#25): English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, Brazilian Portuguese, French, German, Russian, Italian, Turkish, Indonesian, Vietnamese, Thai and Polish, the website's. Its words come from a message catalog (`apps/reel/locales/en.yaml` and one translation per language beside it, ICU MessageFormat with plurals, numbers and dates), and the translations also cover NSGo's own words (menus, dialogs, the updater) where NSGo has none for a language. Settings has a Language picker in a new General group: System, which follows the system's language, or one of the 16 languages by its own name; the choice applies at once to the open windows and is kept for the next launch.
 - The website's quick panel screenshot shows Reel and `~/Movies/Reel` instead of the old name Rec, captured again from the panel's `nsgo test -target macos` screenshot.
 
 ## 0.1.0

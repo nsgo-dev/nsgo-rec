@@ -236,7 +236,7 @@ func TestStartErrorShowsError(t *testing.T) {
 	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
 	h.do(func() { h.c.Select(region) })
 	h.waitState(StateIdle)
-	h.expectViews("overlay region", "close overlay", "error no display")
+	h.expectViews("overlay region", "close overlay", "error "+en.ErrorRecord("no display"))
 }
 
 func TestSystemEndGoesIdleWithError(t *testing.T) {
@@ -244,11 +244,11 @@ func TestSystemEndGoesIdleWithError(t *testing.T) {
 	sess := h.record()
 	sess.Fail(errors.New("display unplugged"))
 	h.waitState(StateIdle)
-	if msg := h.c.errMsg.GetUntracked(); msg != "display unplugged" {
+	if msg := h.c.errMsg.GetUntracked(); msg != en.ErrorRecord("display unplugged") {
 		t.Fatalf("error = %q", msg)
 	}
 	h.app.WaitUntil(wait, func() bool { return sess.State() == recorderfake.Canceled })
-	h.expectViews("close overlay", "error display unplugged")
+	h.expectViews("close overlay", "error "+en.ErrorRecord("display unplugged"))
 	h.do(func() { h.c.StartSelect(recorder.TargetRegion) })
 	if msg := h.c.errMsg.GetUntracked(); msg != "" {
 		t.Fatalf("a new selection kept the error %q", msg)
@@ -458,7 +458,7 @@ func TestExportErrorReturnsToEditor(t *testing.T) {
 	}
 	h.do(func() { h.c.Save(Export{Format: settings.FormatGIF, GIFFPS: 15, GIFScale: 50}) })
 	h.waitState(StateEditing)
-	if msg := h.c.errMsg.GetUntracked(); msg != "encoder failed" {
+	if msg := h.c.errMsg.GetUntracked(); msg != en.ErrorExport("encoder failed") {
 		t.Fatalf("error = %q", msg)
 	}
 }

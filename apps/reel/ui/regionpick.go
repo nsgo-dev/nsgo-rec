@@ -3,24 +3,17 @@ package ui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"image"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 )
 
-// The region picker's copy.
-const (
-	stillTitle = "Choose a Region"
-	stillHint  = "Drag to choose a region"
-	stillLabel = "Frozen screen to choose a region on"
-)
-
-// errNoStill is what a recorder claiming Caps.Still without implementing recorder.StillGrabber fails the selection with.
+// errNoStill is what a recorder claiming Caps.Still without implementing recorder.StillGrabber fails the selection with: a fault of the build, so its words are a developer's.
 var errNoStill = errors.New("Reel cannot take a picture of the screen to choose a region on.")
 
 // The region picker is how a region is chosen where Reel cannot put its overlay's panels over the screen, as under Wayland: Recorder.Still takes one frame of a display, which may go through the system's picker as Start does, a window filling that display shows it frozen, and a drag on it chooses the region, which Return or Record hands to Controller.Select. The recording itself then shows nothing over the screen.
@@ -61,7 +54,7 @@ func (o *Overlay) showStill(d core.DisplayInfo, img *image.RGBA) {
 	sel := core.NewSignal(o.s, geom.Rect{})
 	var w *desktop.Window
 	o.s.Run(func() {
-		w = desktop.OpenWindow(o.s, desktop.WindowOptions{Title: stillTitle, Width: d.Frame.Size.Width, Height: d.Frame.Size.Height, ExcludeFromCapture: excludeFromCapture},
+		w = desktop.OpenWindow(o.s, desktop.WindowOptions{Title: locales.RegionPickerTitle(o.s), Width: d.Frame.Size.Width, Height: d.Frame.Size.Height, ExcludeFromCapture: excludeFromCapture},
 			func(cx *core.Scope) core.Node {
 				desktop.SetFullScreen(cx, true, d.ID)
 				return o.stillView(cx, d, img, sel)
@@ -106,6 +99,7 @@ func stillDrag(start, cur geom.Point, ratio float64, bounds geom.Rect) geom.Rect
 
 // stillView is the picker's content: the frozen frame, dimmed but for the region dragged on it, with the region's size above it and a pill of what to do with Cancel and Record at the top.
 func (o *Overlay) stillView(cx *core.Scope, d core.DisplayInfo, img *image.RGBA, sel *core.Signal[geom.Rect]) core.Node {
+	tr := locales.For(cx)
 	bounds := geom.Rect{W: float64(d.Frame.Size.Width), H: float64(d.Frame.Size.Height)}
 	var start geom.Point
 	always := core.KeyOptions{When: core.KeyAlways}
@@ -162,13 +156,13 @@ func (o *Overlay) stillView(cx *core.Scope, d core.DisplayInfo, img *image.RGBA,
 		s.Height, s.Padding, s.CornerRadius, s.Background, s.JustifyContent = core.Pt(24), core.Symmetric(0, 8), radiusXS, accent, core.JustifyCenter
 		return s
 	}
-	record := Button(BtnSpec{TestID: "still-record", Text: recordText, Kind: btnRec, Height: 36, Chip: "⏎",
+	record := Button(BtnSpec{TestID: "still-record", Text: tr.Record(), Kind: btnRec, Height: 36, Chip: "⏎",
 		Disabled: func() bool { _, ok := chosen(); return !ok }, OnPress: func() { o.commitStill(d, sel.GetUntracked()) }})
-	cancel := Button(BtnSpec{TestID: "still-cancel", Text: cancelText, Kind: btnSecondary, Height: 36, Hint: "Esc", OnPress: o.c.Cancel})
+	cancel := Button(BtnSpec{TestID: "still-cancel", Text: tr.Cancel(), Kind: btnSecondary, Height: 36, Hint: tr.KeyEsc(), OnPress: o.c.Cancel})
 	hintBar := core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Height: core.Pt(48), Padding: core.Edges{Left: 18, Right: 6},
 		CornerRadius: pill(48), Background: pillFill, BorderWidth: 1, BorderColor: border, Shadows: shadowToast(), Color: text2, FontFamily: sans, FontSize: 13},
-		Children: []core.Node{core.Text{Content: stillHint}, cancel, record}}
-	return core.View{TestID: "still", Label: stillLabel, Style: core.Style{FlexGrow: 1, Cursor: core.CursorCrosshair, Background: core.RGB(0x000000), FontFamily: sans},
+		Children: []core.Node{core.Text{Content: tr.RegionPickerHint()}, cancel, record}}
+	return core.View{TestID: "still", Label: tr.RegionPickerLabel(), Style: core.Style{FlexGrow: 1, Cursor: core.CursorCrosshair, Background: core.RGB(0x000000), FontFamily: sans},
 		OnPan: func(e core.PanEvent) {
 			cur := geom.Point{X: float64(e.Position.X), Y: float64(e.Position.Y)}
 			switch e.Phase {
@@ -181,14 +175,14 @@ func (o *Overlay) stillView(cx *core.Scope, d core.DisplayInfo, img *image.RGBA,
 			sel.Set(stillDrag(start, cur, aspectRatio(o.c.prefs.GetUntracked().Aspect), bounds))
 		},
 		Children: []core.Node{
-			core.Image{Source: core.ImageSource{Pixels: img}, ResizeMode: core.Stretch, Label: stillLabel, Style: fill()},
+			core.Image{Source: core.ImageSource{Pixels: img}, ResizeMode: core.Stretch, Label: tr.RegionPickerLabel(), Style: fill()},
 			core.View{StyleFunc: dims(0)}, core.View{StyleFunc: dims(1)}, core.View{StyleFunc: dims(2)}, core.View{StyleFunc: dims(3)},
 			core.View{StyleFunc: outline, PointerEvents: core.PointerEventsNone},
 			core.View{TestID: "still-size", StyleFunc: sizeTag, PointerEvents: core.PointerEventsNone, Children: []core.Node{
 				core.Text{Style: core.Style{Color: card, FontFamily: mono, FontSize: 12, FontWeight: core.FontWeightSemibold}, ContentFunc: func() string {
 					r, _ := chosen()
 					px := r.Pixels(o.scaleOf(d.ID))
-					return fmt.Sprintf("%d × %d", px.W, px.H)
+					return tr.OverlaySize(px.W, px.H)
 				}},
 			}},
 			core.View{PointerEvents: core.PointerEventsBoxNone,

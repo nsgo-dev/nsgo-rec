@@ -159,9 +159,9 @@ func TestQuickPanelRecents(t *testing.T) {
 	if panel.Exists("id:panel-recent-3") {
 		t.Fatal("more than three rows")
 	}
-	panel.WaitFor("text:00:10 · Just now", wait)
+	panel.WaitFor("text:00:10 · "+shotWords.PanelJustNow(), wait)
 	// The second file is 90 minutes old, which reads "Yesterday" between midnight and 1:30 like the third, so the label comes from the same rule and is looked for in its own row.
-	panel.WaitFor("id:panel-recent-1 >> text:00:10 · "+relativeTime(time.Now(), time.Now().Add(-90*time.Minute)), wait)
+	panel.WaitFor("id:panel-recent-1 >> text:00:10 · "+relativeTime(en, time.Now(), time.Now().Add(-90*time.Minute)), wait)
 
 	panel.Press("id:panel-recent-copy-1")
 	h.app.WaitUntil(wait, func() bool { return len(h.out.Copied()) == 1 })
@@ -286,7 +286,7 @@ func TestRelativeTime(t *testing.T) {
 		{time.Date(2026, 10, 3, 9, 0, 0, 0, time.UTC), "Oct 3"},
 		{time.Date(2025, 10, 3, 9, 0, 0, 0, time.UTC), "Oct 3, 2025"},
 	} {
-		if got := relativeTime(now, c.t); got != c.want {
+		if got := relativeTime(en, now, c.t); got != c.want {
 			t.Errorf("relativeTime(%v) = %q, want %q", c.t, got, c.want)
 		}
 	}
@@ -326,7 +326,7 @@ func TestQuickPanelShot(t *testing.T) {
 	captureShots(t)
 	dir := t.TempDir()
 	paths := writeFiles(t, dir, "Q3 review.mp4", "Bug repro steps.mp4", "New feature demo.mp4")
-	s := settings.Defaults()
+	s := shotSettings(settings.Defaults())
 	s.Recent = paths
 	// A home of the test's own, holding the Movies folder the target is told to use, so the footer reads ~/Movies/Reel as on a Mac, rather than the target's temporary folder spelled out, and the user's own folders stay out of it.
 	home := t.TempDir()
@@ -339,7 +339,7 @@ func TestQuickPanelShot(t *testing.T) {
 	h.do(func() { p.Toggle(core.Bounds{}) })
 	h.app.WaitUntil(wait, func() bool { return panelCount(h) == 1 })
 	panel := h.app.Surface("id:panel")
-	panel.WaitFor("text:00:10 · Just now", wait)
+	panel.WaitFor("text:00:10 · "+shotWords.PanelJustNow(), wait)
 	panel.Screenshot("tray/panel-default")
 }
 

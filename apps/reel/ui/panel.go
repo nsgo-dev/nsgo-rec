@@ -11,29 +11,18 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/output"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/recorder"
 )
 
-// The quick panel's copy, kept together for localization.
-const (
-	panelTitle       = "Reel"
-	panelLabel       = "Reel quick panel"
-	panelRecord      = "Start Recording"
-	panelModeLabel   = "What to record"
-	panelRecent      = "Recent"
-	panelNoRecent    = "No recordings yet"
-	panelSettings    = "Settings"
-	panelCopyTooltip = "Copy file"
-	panelQuit        = "Quit"
-	panelCopied      = "Copied"
-)
-
-// panelModes are the mode choices in the panel's order, each with its label and test ID.
-var panelModes = []Option[recorder.TargetKind]{
-	{Value: recorder.TargetDisplay, Label: "Screen", TestID: "panel-mode-display"},
-	{Value: recorder.TargetWindow, Label: "Window", TestID: "panel-mode-window"},
-	{Value: recorder.TargetRegion, Label: "Region", TestID: "panel-mode-region"},
+// panelModes are the mode choices in the panel's order, each with its label in tr's language and test ID.
+func panelModes(tr locales.Messages) []Option[recorder.TargetKind] {
+	return []Option[recorder.TargetKind]{
+		{Value: recorder.TargetDisplay, Label: tr.ModeScreen(), TestID: "panel-mode-display"},
+		{Value: recorder.TargetWindow, Label: tr.ModeWindow(), TestID: "panel-mode-window"},
+		{Value: recorder.TargetRegion, Label: tr.ModeRegion(), TestID: "panel-mode-region"},
+	}
 }
 
 const (
@@ -185,7 +174,7 @@ func (p *QuickPanel) content(cx *core.Scope) core.Node {
 			cx.Post(p.Close)
 		}
 	})
-	return core.View{TestID: "panel", Role: core.RoleDialog, Label: panelLabel,
+	return core.View{TestID: "panel", Role: core.RoleDialog, Label: locales.PanelLabel(cx),
 		Style:    core.Style{Padding: core.Edges{Top: panelTop, Left: shadowInset, Right: shadowInset, Bottom: panelBottom}, FontFamily: sans, Color: ink},
 		Children: []core.Node{p.card(cx)}}
 }
@@ -198,14 +187,15 @@ func (p *QuickPanel) card(cx *core.Scope) core.Node {
 	} else {
 		cx.StartAnimation(core.Timing(in, 1, core.TimingConfig{Duration: panelIn, Easing: core.BezierEasing(easeOut)}), nil)
 	}
+	tr := locales.For(cx)
 	children := []core.Node{
-		p.header(),
-		p.recordButton(),
-		p.modes(cx),
+		p.header(tr),
+		p.recordButton(tr),
+		p.modes(cx, tr),
 		Divider(false, 0),
-		p.recents(),
+		p.recents(tr),
 		Divider(false, 0),
-		p.footer(),
+		p.footer(tr),
 	}
 	if p.caret > 0 {
 		children = append(children, p.caretView())
@@ -225,12 +215,12 @@ func (p *QuickPanel) caretView() core.Node {
 }
 
 // header is the brand mark, the app's name and the settings button.
-func (p *QuickPanel) header() core.Node {
+func (p *QuickPanel) header(tr locales.Messages) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(2, 4)}, Children: []core.Node{
 		BrandMark(22, ink, rec),
-		core.Text{Content: panelTitle, Style: core.Style{FontSize: 15, FontWeight: fontHeavy, Color: ink}},
+		core.Text{Content: tr.AppName(), Style: core.Style{FontSize: 15, FontWeight: fontHeavy, Color: ink}},
 		core.View{Style: core.Style{FlexGrow: 1}},
-		IconBtn("panel-settings", panelSettings, panelSettings, lucide.Settings(), 32, toneNeutral, func() {
+		IconBtn("panel-settings", tr.PanelSettings(), tr.PanelSettings(), lucide.Settings(), 32, toneNeutral, func() {
 			p.Close()
 			p.c.OpenSettings()
 		}),
@@ -238,12 +228,12 @@ func (p *QuickPanel) header() core.Node {
 }
 
 // recordButton starts selecting a target of the chosen mode, showing the shortcut that does the same.
-func (p *QuickPanel) recordButton() core.Node {
+func (p *QuickPanel) recordButton(tr locales.Messages) core.Node {
 	chip := ""
 	if key := p.c.prefs.GetUntracked().HotKey; key != "" {
 		chip = ShortcutText(p.app, key)
 	}
-	return Button(BtnSpec{TestID: "panel-record", Text: panelRecord, Kind: btnRec, Height: 52, Chip: chip, OnPress: func() {
+	return Button(BtnSpec{TestID: "panel-record", Text: tr.PanelRecord(), Kind: btnRec, Height: 52, Chip: chip, OnPress: func() {
 		mode := core.Untracked(p.app, p.mode)
 		p.Close()
 		p.c.StartSelect(mode)
@@ -259,18 +249,18 @@ func (p *QuickPanel) mode() recorder.TargetKind {
 }
 
 // modes is the choice of what to record, a pill for each kind of target that can be chosen here (Controller.CanChoose), of which the chosen one is tinted, kept as Settings.Mode.
-func (p *QuickPanel) modes(cx *core.Scope) core.Node {
+func (p *QuickPanel) modes(cx *core.Scope, tr locales.Messages) core.Node {
 	move := transition(cx, modeMotion)
 	if move.Duration != 0 {
 		move.Properties = core.TransitionBackground | core.TransitionBorder
 	}
-	return core.Dynamic(func(*core.Scope) core.Node { return p.modePills(move) })
+	return core.Dynamic(func(*core.Scope) core.Node { return p.modePills(tr, move) })
 }
 
 // modePills are the mode pills of the kinds of target that can be chosen here.
-func (p *QuickPanel) modePills(move core.Transition) core.Node {
+func (p *QuickPanel) modePills(tr locales.Messages, move core.Transition) core.Node {
 	var items []core.Node
-	for _, o := range panelModes {
+	for _, o := range panelModes(tr) {
 		if !p.c.CanChoose(o.Value) {
 			continue
 		}
@@ -298,7 +288,7 @@ func (p *QuickPanel) modePills(move core.Transition) core.Node {
 				core.Text{Content: o.Label},
 			}})
 	}
-	return core.View{Role: core.RoleRadioGroup, Label: panelModeLabel, Style: core.Style{Direction: core.Row, Gap: 6}, Children: items}
+	return core.View{Role: core.RoleRadioGroup, Label: tr.PanelModeLabel(), Style: core.Style{Direction: core.Row, Gap: 6}, Children: items}
 }
 
 // recentFile is a row of the recent list: the file at path, titled by its name without the extension, last modified then.
@@ -325,18 +315,18 @@ func recentFiles(paths []string) []recentFile {
 }
 
 // recents is the section of the recordings saved last.
-func (p *QuickPanel) recents() core.Node {
+func (p *QuickPanel) recents(tr locales.Messages) core.Node {
 	return core.View{Style: core.Style{Gap: 2}, Children: []core.Node{
-		core.Text{Content: panelRecent, Role: core.RoleHeader, Style: core.Style{Padding: core.Edges{Left: 6, Right: 6, Bottom: 4}, FontSize: 12, FontWeight: core.FontWeightBold, Color: muted}},
+		core.Text{Content: tr.PanelRecent(), Role: core.RoleHeader, Style: core.Style{Padding: core.Edges{Left: 6, Right: 6, Bottom: 4}, FontSize: 12, FontWeight: core.FontWeightBold, Color: muted}},
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			files := recentFiles(p.c.Recent())
 			if len(files) == 0 {
-				return core.Text{TestID: "panel-recent-empty", Content: panelNoRecent, Style: core.Style{Padding: core.Symmetric(8, 6), FontSize: 13, Color: muted}}
+				return core.Text{TestID: "panel-recent-empty", Content: tr.PanelNoRecent(), Style: core.Style{Padding: core.Symmetric(8, 6), FontSize: 13, Color: muted}}
 			}
 			now := time.Now()
 			rows := make([]core.Node, len(files))
 			for i, f := range files {
-				rows[i] = p.recentRow(i, f, now)
+				rows[i] = p.recentRow(tr, i, f, now)
 			}
 			return core.View{Style: core.Style{Gap: 2}, Children: rows}
 		}),
@@ -344,13 +334,13 @@ func (p *QuickPanel) recents() core.Node {
 }
 
 // recentRow is recording f, the i-th of the list: pressed, it is revealed in the file manager; its button copies the file.
-func (p *QuickPanel) recentRow(i int, f recentFile, now time.Time) core.Node {
+func (p *QuickPanel) recentRow(tr locales.Messages, i int, f recentFile, now time.Time) core.Node {
 	p.probe(f.path)
-	rel := relativeTime(now, f.modified)
+	rel := relativeTime(tr, now, f.modified)
 	meta := func() string {
 		p.durationsChanged.Get()
 		if d, ok := p.durations[f.path]; ok {
-			return Clock(d) + " · " + rel
+			return tr.PanelRecentMeta(Clock(d), rel)
 		}
 		return rel
 	}
@@ -361,7 +351,7 @@ func (p *QuickPanel) recentRow(i int, f recentFile, now time.Time) core.Node {
 		core.Text{Content: f.title, MaxLines: 1, EllipsizeMode: core.EllipsizeTail, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, Color: ink}},
 		core.Text{ContentFunc: meta, MaxLines: 1, Style: core.Style{FontSize: 11, Color: muted}},
 	}}
-	copyFile := IconBtn(fmt.Sprintf("panel-recent-copy-%d", i), "Copy “"+f.title+"”", panelCopyTooltip, lucide.Copy(), 32, toneOn, func() { p.copy(f) })
+	copyFile := IconBtn(fmt.Sprintf("panel-recent-copy-%d", i), tr.PanelCopyLabel(f.title), tr.PanelCopyTooltip(), lucide.Copy(), 32, toneOn, func() { p.copy(f) })
 	return core.View{TestID: fmt.Sprintf("panel-recent-%d", i), Role: core.RoleButton, Label: f.title,
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, Height: core.Pt(52), Padding: core.Symmetric(0, 8), CornerRadius: radiusS,
 			Hover: &core.Style{Background: hoverTint}, FocusVisible: focusRing()},
@@ -397,7 +387,7 @@ func (p *QuickPanel) reveal(path string) {
 	p.Close()
 	desktop.RevealFile(p.app, path, func(err error) {
 		if err != nil {
-			p.c.ShowError(err)
+			p.c.ShowError(p.c.failed(locales.ErrorReveal, err))
 		}
 	})
 }
@@ -410,20 +400,20 @@ func (p *QuickPanel) copy(f recentFile) {
 	}
 	out.Copy(p.app, f.path, f.modified, f.title, func(err error) {
 		if err != nil {
-			p.c.ShowError(err)
+			p.c.ShowError(p.c.failed(locales.ErrorCopy, err))
 			return
 		}
-		p.c.Notify(panelCopied, "", nil)
+		p.c.Notify(locales.NoticeCopied(p.app), "", nil)
 	})
 }
 
 // footer is the folder recordings are saved to and the Quit button.
-func (p *QuickPanel) footer() core.Node {
+func (p *QuickPanel) footer(tr locales.Messages) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Edges{Left: 6, Right: 2, Bottom: 2}}, Children: []core.Node{
 		core.Icon{SVG: lucide.Folder(), Style: core.Style{Width: core.Pt(13), Height: core.Pt(13), Color: muted, FlexShrink: core.NoShrink}},
 		core.Text{TestID: "panel-folder", ContentFunc: func() string { return saveFolder(p.app, p.c.Settings().SaveDir) }, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle,
 			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontSize: 12, Color: muted}},
-		Button(BtnSpec{TestID: "panel-quit", Text: panelQuit, Kind: btnQuiet, Height: 28, OnPress: func() { desktop.RequestQuit(p.app) }}),
+		Button(BtnSpec{TestID: "panel-quit", Text: tr.PanelQuit(), Kind: btnQuiet, Height: 28, OnPress: func() { desktop.RequestQuit(p.app) }}),
 	}}
 }
 
@@ -449,28 +439,28 @@ func saveFolder(cx *core.Scope, dir string) string {
 	return dir
 }
 
-// relativeTime says how long before now t was: "Just now", "5 min ago", "2 hr ago" the same day, "Yesterday", "3 days ago", then the date.
-func relativeTime(now, t time.Time) string {
+// relativeTime says, in tr's language, how long before now t was: "Just now", "5 min ago", "2 hr ago" the same day, "Yesterday", "3 days ago", then the date.
+func relativeTime(tr locales.Messages, now, t time.Time) string {
 	d := now.Sub(t)
 	switch {
 	case d < time.Minute:
-		return "Just now"
+		return tr.PanelJustNow()
 	case d < time.Hour:
-		return fmt.Sprintf("%d min ago", int(d/time.Minute))
+		return tr.PanelMinutesAgo(int(d / time.Minute))
 	}
 	y, m, day := now.Date()
 	midnight := time.Date(y, m, day, 0, 0, 0, 0, now.Location())
 	if !t.Before(midnight) {
-		return fmt.Sprintf("%d hr ago", int(d/time.Hour))
+		return tr.PanelHoursAgo(int(d / time.Hour))
 	}
 	days := int(midnight.Sub(t)/(24*time.Hour)) + 1
 	switch {
 	case days == 1:
-		return "Yesterday"
+		return tr.PanelYesterday()
 	case days < 7:
-		return fmt.Sprintf("%d days ago", days)
+		return tr.PanelDaysAgo(days)
 	case t.Year() == now.Year():
-		return t.Format("Jan 2")
+		return tr.PanelDate(t)
 	}
-	return t.Format("Jan 2, 2006")
+	return tr.PanelDateYear(t)
 }

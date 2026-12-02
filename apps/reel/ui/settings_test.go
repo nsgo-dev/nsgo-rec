@@ -171,7 +171,7 @@ func TestSettingsShot(t *testing.T) {
 		c := NewController(app, Deps{})
 		c.Views.OpenSettings = NewSettingsWindow(app, c, nil, nil).Open
 		c.OpenSettings()
-	}, desktopMac)
+	}, desktopMac, nsgotest.Storage(shotStorage(t)))
 	app.Surface("id:settings").Screenshot("settings/default")
 }
 
@@ -196,5 +196,43 @@ func TestSettingsZoom(t *testing.T) {
 	h.app.Settle()
 	if got.ZoomMarkKey != "" || got.HotKey == "" {
 		t.Fatalf("clearing the marker left %q and the shortcut %q", got.ZoomMarkKey, got.HotKey)
+	}
+}
+
+func TestLanguagePickerAppliesAndKeepsTheLanguage(t *testing.T) {
+	h := newEditorHarness(t, settings.Defaults())
+	s := h.openSettings()
+	if h.app.LanguageForced {
+		t.Fatal("the system's language is forced before any choice")
+	}
+	// Every language is offered in its own name.
+	s.Press("id:language")
+	for _, l := range settings.Languages {
+		if !s.Exists("text:" + l.Name) {
+			t.Errorf("the language picker does not offer %s", l.Name)
+		}
+	}
+	s.Press("text:Deutsch")
+	h.app.Settle()
+	// The platform labels its menus in the catalog language the choice matches, which stays English until a de.yaml is added, so the test checks that the choice is forced and kept.
+	if stored := h.c.Settings().Language; stored != "de" || !h.app.LanguageForced {
+		t.Fatalf("after choosing Deutsch: stored %q, forced %v", stored, h.app.LanguageForced)
+	}
+	s = h.app.Surface("id:settings")
+	s.Press("id:language")
+	s.Press("text:" + en.SettingsLanguageSystem())
+	h.app.Settle()
+	if stored := h.c.Settings().Language; stored != "" || h.app.LanguageForced {
+		t.Fatalf("after choosing System: stored %q, forced %v", stored, h.app.LanguageForced)
+	}
+}
+
+func TestStoredLanguageAppliesAtLaunch(t *testing.T) {
+	s := settings.Defaults()
+	s.Language = "ja"
+	h := newEditorHarness(t, s)
+	h.app.Settle()
+	if h.c.Settings().Language != "ja" || !h.app.LanguageForced {
+		t.Fatalf("stored %q, forced %v at launch with Japanese stored", h.c.Settings().Language, h.app.LanguageForced)
 	}
 }

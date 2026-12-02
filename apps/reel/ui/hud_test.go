@@ -345,7 +345,7 @@ func TestHUDSpoken(t *testing.T) {
 		{StateRecording, 5*time.Minute + 30*time.Second, "Recording, 5 minutes"},
 		{StateStopping, time.Minute, "Stopping recording"},
 	} {
-		if got := hudSpoken(tc.st, tc.d); got != tc.want {
+		if got := hudSpoken(en, tc.st, tc.d); got != tc.want {
 			t.Errorf("hudSpoken(%v, %v) = %q, want %q", tc.st, tc.d, got, tc.want)
 		}
 	}
