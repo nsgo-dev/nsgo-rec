@@ -1,4 +1,4 @@
-// Reading a recording and exporting it. Mediabunny reads the WebM MediaRecorder wrote (no duration or cues in it, so its length is computed by scanning) and converts the trimmed range to WebM or MP4 in one pass, copying what it can and encoding the rest; GIFs are made in gif.worker.ts. Every export is written to OPFS beside its recording, as recordings/<id>.export.<ext>, so it never sits whole in memory and goes with the recording when that is deleted (src/shared/recordings.ts groups files by the id before the first dot).
+// Reading a recording and exporting it. Mediabunny reads the WebM MediaRecorder wrote (no duration or cues in it, so its length is computed by scanning) and converts the trimmed range to WebM or MP4 in one pass, copying what it can and encoding the rest; GIFs are made in gif.worker.ts. Every export is written to OPFS beside its recording, as recordings/<id>.export.<unique>.<ext>, so it never sits whole in memory and goes with the recording when that is deleted (src/shared/recordings.ts groups files by the id before the first dot). Each export gets a file of its own: one written in place of another would change a file a download or a second editor tab of the same recording is still reading.
 import {
   ALL_FORMATS,
   BlobSource,
@@ -14,7 +14,7 @@ import {
   type AudioCodec,
   type VideoCodec,
 } from "mediabunny";
-import { recordingsDir } from "../shared/recordings";
+import { newId, recordingsDir } from "../shared/recordings";
 import type { Format } from "../shared/settings";
 import type { Range } from "./trim";
 import type { GifReply, GifRequest } from "./gif.worker";
@@ -90,13 +90,18 @@ export const EXTENSIONS: Record<Format, string> = { webm: ".webm", mp4: ".mp4", 
 
 export const MIME_TYPES: Record<Format, string> = { webm: "video/webm", mp4: "video/mp4", gif: "image/gif" };
 
-// The OPFS file an export of recording id to format is written to.
-export function exportName(id: string, format: Format): string {
-  return `${id}.export${EXTENSIONS[format]}`;
+// A new OPFS file name for an export of recording id to format, unique by the time and a random suffix.
+export function exportName(id: string, format: Format, unique = newId()): string {
+  return `${id}.export.${unique}${EXTENSIONS[format]}`;
 }
 
-// An export under way: done resolves to the file, or rejects with a Cancelled when cancel() stopped it.
-export type ExportJob = { done: Promise<File>; cancel(): void };
+// Deletes an export's file; one already gone is fine.
+export async function removeExport(name: string): Promise<void> {
+  await (await recordingsDir()).removeEntry(name).catch(() => undefined);
+}
+
+// An export under way, written to the OPFS file name: done resolves to the file, or rejects with a Cancelled when cancel() stopped it, the file then deleted.
+export type ExportJob = { name: string; done: Promise<File>; cancel(): void };
 
 export class Cancelled extends Error {
   constructor() {
@@ -105,16 +110,17 @@ export class Cancelled extends Error {
   }
 }
 
-async function exportFile(id: string, format: Format): Promise<FileSystemFileHandle> {
-  return (await recordingsDir()).getFileHandle(exportName(id, format), { create: true });
+async function exportFile(name: string): Promise<FileSystemFileHandle> {
+  return (await recordingsDir()).getFileHandle(name, { create: true });
 }
 
 // Converts range of the recording file to WebM or MP4 with codecs. onProgress gets the share done, from 0 to 1.
 export function exportVideo(file: Blob, id: string, format: Exclude<Format, "gif">, range: Range, codecs: Codecs, size: { width: number; height: number }, onProgress: (done: number) => void): ExportJob {
+  const name = exportName(id, format);
   let conversion: Conversion | null = null;
   let cancelled = false;
   const done = (async () => {
-    const handle = await exportFile(id, format);
+    const handle = await exportFile(name);
     const writable = await handle.createWritable();
     const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
     try {
@@ -139,14 +145,16 @@ export function exportVideo(file: Blob, id: string, format: Exclude<Format, "gif
       await conversion.execute();
       return handle.getFile();
     } catch (e) {
-      // A cancelled or failed conversion leaves the export file as it was: the writable's swap file is dropped.
+      // A cancelled or failed conversion drops the writable's swap file and the empty file made for it.
       await writable.abort().catch(() => undefined);
+      await removeExport(name);
       throw cancelled || e instanceof ConversionCanceledError ? new Cancelled() : e;
     } finally {
       input.dispose();
     }
   })();
   return {
+    name,
     done,
     cancel() {
       cancelled = true;
@@ -157,8 +165,10 @@ export function exportVideo(file: Blob, id: string, format: Exclude<Format, "gif
 
 // Encodes range of the recording file as a GIF in a worker, at fps and scale percent, and writes it to OPFS.
 export function exportGif(file: Blob, id: string, range: Range, fps: number, scale: number, onProgress: (done: number) => void): ExportJob {
+  const name = exportName(id, "gif");
   const worker = new Worker(new URL("./gif.worker.ts", import.meta.url), { type: "module" });
   let reject: (e: unknown) => void = () => undefined;
+  let cancelled = false;
   const done = new Promise<File>((resolve, rej) => {
     reject = rej;
     worker.onerror = (e) => rej(new Error(e.message || "the GIF worker failed"));
@@ -168,20 +178,25 @@ export function exportGif(file: Blob, id: string, range: Range, fps: number, sca
       worker.terminate();
       if (r.type === "error") return rej(new Error(r.error));
       try {
-        const handle = await exportFile(id, "gif");
+        const handle = await exportFile(name);
         const writable = await handle.createWritable();
         await writable.write(r.gif as Uint8Array<ArrayBuffer>);
         await writable.close();
+        // Cancelled while the file was written: the job already rejected, so nothing will use it.
+        if (cancelled) return await removeExport(name);
         resolve(await handle.getFile());
       } catch (err) {
+        await removeExport(name);
         rej(err);
       }
     };
   });
   worker.postMessage({ file, options: { fps, scale, start: range.start, end: range.end } } satisfies GifRequest);
   return {
+    name,
     done,
     cancel() {
+      cancelled = true;
       worker.terminate();
       reject(new Cancelled());
     },

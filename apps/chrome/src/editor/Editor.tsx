@@ -1,5 +1,5 @@
 // The editor page, laid out as desktop Reel's processing panel (apps/reel/ui/editor.go): the title that names the saved file, the preview, the timeline with its trim handles, and the export row with the format, the GIF's options, the size, Save As and Save. It holds only the drag in progress; main.tsx keeps the rest.
-import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import type { Translate } from "../shared/i18n";
 import { GIF_FPS, GIF_SCALES, type Format } from "../shared/settings";
 import { clock } from "../shared/time";
@@ -61,6 +61,23 @@ const CELLS = 12;
 export function Editor(p: EditorProps) {
   const { t, probe, actions } = p;
   const busy = p.progress !== null;
+  const save = useRef<HTMLButtonElement>(null);
+  const saveAs = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  // Which button started the export, to give it focus back.
+  const started = useRef<RefObject<HTMLButtonElement | null>>(save);
+  const wasBusy = useRef(busy);
+  // An export swaps Save As and Save for the progress bar and Cancel and back, which would drop keyboard focus to the page twice: it moves to Cancel, then back to the button that started the export, unless the user moved it elsewhere meanwhile.
+  useEffect(() => {
+    if (busy === wasBusy.current) return;
+    wasBusy.current = busy;
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (lost) (busy ? cancel : started.current).current?.focus();
+  }, [busy]);
+  const startSave = (as: boolean) => {
+    started.current = as ? saveAs : save;
+    actions.save(as);
+  };
   const formats = [
     { value: "webm" as Format, label: "WebM" },
     { value: "mp4" as Format, label: "MP4" },
@@ -133,16 +150,16 @@ export function Editor(p: EditorProps) {
                 <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${p.progress! * 100}%` }} />
               </div>
               <span className="w-10 text-right font-mono text-[12px] text-muted">{Math.round(p.progress! * 100)}%</span>
-              <Button onClick={actions.cancel} testId="cancel">
+              <Button ref={cancel} onClick={actions.cancel} testId="cancel">
                 {t("cancel")}
               </Button>
             </>
           ) : (
             <>
-              <Button onClick={() => actions.save(true)} testId="save-as" disabled={p.codecs === null}>
+              <Button ref={saveAs} onClick={() => startSave(true)} testId="save-as" disabled={p.codecs === null}>
                 {t("editorSaveAs")}
               </Button>
-              <Button kind="primary" onClick={() => actions.save(false)} testId="save" disabled={p.codecs === null}>
+              <Button ref={save} kind="primary" onClick={() => startSave(false)} testId="save" disabled={p.codecs === null}>
                 {t("editorSave")}
               </Button>
             </>
@@ -225,7 +242,7 @@ function Timeline({ t, probe, range, position, actions }: EditorProps) {
 
 type HandleProps = { which: "start" | "end"; label: string; range: Range; d: number; fps: number; actions: EditorActions; at: (e: PointerEvent) => number };
 
-// A trim handle: dragged, or moved a frame at a time with the arrow keys (a second with Shift); the preview shows its time while it moves, and the range's start once the drag ends.
+// A trim handle: dragged, or moved a frame at a time with the arrow keys (a second with Shift or Page Up and Page Down), and to the start or end of the recording with Home and End, as far as the other handle lets it; the preview shows its time while it moves, and the range's start once the drag ends.
 function Handle({ which, label, range, d, fps, actions, at }: HandleProps) {
   const dragging = useRef(false);
   const value = which === "start" ? range.start : range.end;
@@ -236,10 +253,10 @@ function Handle({ which, label, range, d, fps, actions, at }: HandleProps) {
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 1 : frameStep(fps);
-    const delta = e.key === "ArrowLeft" || e.key === "ArrowDown" ? -step : e.key === "ArrowRight" || e.key === "ArrowUp" ? step : 0;
-    if (delta === 0) return;
+    const to: Record<string, number> = { ArrowLeft: value - step, ArrowDown: value - step, ArrowRight: value + step, ArrowUp: value + step, PageDown: value - 1, PageUp: value + 1, Home: 0, End: d };
+    if (!(e.key in to)) return;
     e.preventDefault();
-    move(value + delta);
+    move(to[e.key]!);
   };
   return (
     <div

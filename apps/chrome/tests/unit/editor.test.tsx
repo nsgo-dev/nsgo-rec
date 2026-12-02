@@ -69,9 +69,11 @@ test("a recording without sound exports without audio, and no encoder at all mea
   expect(pickCodecs("mp4", { videoCodec: "vp9", audio: { codec: "vorbis", sampleRate: 48000, channels: 2 } }, all, () => false)).toBeNull();
 });
 
-test("an export is written beside its recording, so it goes with it", () => {
-  expect(exportName("1764670767000-a1b2c3", "mp4")).toBe("1764670767000-a1b2c3.export.mp4");
+test("an export is written beside its recording, so it goes with it, to a file of its own", () => {
+  expect(exportName("1764670767000-a1b2c3", "mp4", "1764670800000-0a0b0c")).toBe("1764670767000-a1b2c3.export.1764670800000-0a0b0c.mp4");
   expect(exportName("1764670767000-a1b2c3", "gif").split(".")[0]).toBe("1764670767000-a1b2c3");
+  expect(exportName("1764670767000-a1b2c3", "gif")).toEndWith(".gif");
+  expect(exportName("1764670767000-a1b2c3", "webm")).not.toBe(exportName("1764670767000-a1b2c3", "webm"));
 });
 
 test("sizes read as desktop Reel writes them, and a video's estimate follows the part kept", () => {

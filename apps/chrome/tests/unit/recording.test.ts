@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { enoughSpace, MIN_FREE_BYTES } from "../../src/background/space";
 import { MIME_TYPES, pickMimeType } from "../../src/offscreen/recorder";
-import { interruptedMs, newId, recoverable, STALE_MS, toClean, type Entry, type Meta } from "../../src/shared/recordings";
+import { interruptedMs, list, newId, recoverable, STALE_MS, toClean, type Entry, type Meta } from "../../src/shared/recordings";
 import { defaults, normalize } from "../../src/shared/settings";
 import { activeId, badgeText, isActive, parseState, UNDO_MS, type RecState } from "../../src/shared/state";
 import { badgeClock, clock } from "../../src/shared/time";
@@ -128,6 +128,49 @@ test("cleanup takes what is a day old and the discarded past their Undo window, 
     entry("active", meta("active", "discarded", { discardedAt: now - 60_000 }), 1, now - STALE_MS - 1),
   ];
   expect(toClean(entries, now, "active").sort()).toEqual(["stale", "stale-cut", "undo-over"]);
+});
+
+// A recordings directory of files whose text reads fail the first `fails` times, as a File taken before another page replaced the file does (NotReadableError).
+function fakeDir(files: Record<string, { text: string; size?: number; fails?: number }>): FileSystemDirectoryHandle {
+  const handle = (name: string) => {
+    const f = files[name]!;
+    return {
+      kind: "file",
+      getFile: async () => ({
+        size: f.size ?? f.text.length,
+        lastModified: now,
+        text: async () => {
+          if ((f.fails ?? 0) > 0) {
+            f.fails!--;
+            throw new DOMException("the file changed", "NotReadableError");
+          }
+          return f.text;
+        },
+      }),
+    };
+  };
+  return {
+    async *[Symbol.asyncIterator]() {
+      for (const name of Object.keys(files)) yield [name, handle(name)];
+    },
+    getFileHandle: async (name: string) => handle(name),
+  } as unknown as FileSystemDirectoryHandle;
+}
+
+test("a Meta replaced while it is listed is read again, and one still unreadable is neither recovered nor cleaned up", async () => {
+  const done = JSON.stringify(meta("kept", "done"));
+  const once = await list(fakeDir({ "kept.webm": { text: "", size: 1000 }, "kept.json": { text: done, fails: 1 } }));
+  expect(once).toEqual([{ id: "kept", meta: meta("kept", "done"), size: 1000, lastModified: now }]);
+  expect(recoverable(once)).toEqual([]);
+
+  const never = await list(fakeDir({ "kept.webm": { text: "", size: 1000 }, "kept.json": { text: done, fails: 2 } }));
+  expect(never).toEqual([{ id: "kept", metaUnreadable: true, size: 1000, lastModified: now }]);
+  expect(recoverable(never)).toEqual([]);
+  expect(toClean(never.map((e) => ({ ...e, lastModified: now - STALE_MS - 1 })), now)).toEqual([]);
+
+  // A Meta that reads but does not parse is one cut off while it was written: the recording is offered for recovery.
+  const torn = await list(fakeDir({ "cut.webm": { text: "", size: 1000 }, "cut.json": { text: "{" } }));
+  expect(recoverable(torn).map((e) => e.id)).toEqual(["cut"]);
 });
 
 test("a recording starts only with room for a few minutes of it", () => {

@@ -7,7 +7,7 @@ import type { Page } from "playwright";
 import { gifSize, gifTimes } from "../../src/editor/estimate";
 import { defaultTitle } from "../../src/shared/naming";
 import type { RecState } from "../../src/shared/state";
-import { clickAction, clickInPopup, closePopup, editorPage, inPopup, launch, meta, newProfile, opfsBytes, popupClick, serveContent, setSettings, unpack, waitFor, waitForState, type Launched } from "./harness";
+import { clickAction, clickInPopup, closePopup, editorPage, inPopup, launch, meta, newProfile, opfsBytes, opfsNames, popupClick, serveContent, setSettings, unpack, waitFor, waitForState, type Launched } from "./harness";
 
 let unpacked: Awaited<ReturnType<typeof unpack>>;
 let content: ReturnType<typeof serveContent>;
@@ -74,6 +74,18 @@ function downloads(): Promise<Download[]> {
   return l.ext.evaluate(async () => (await chrome.downloads.search({ orderBy: ["startTime"] })).map((d) => ({ filename: d.filename, state: d.state, mime: d.mime })));
 }
 
+// The one export of recording id with extension ext in OPFS: each export gets a file of its own, and an older one of its format goes once no download reads it.
+async function exportOf(ext: string): Promise<string> {
+  const names = (await opfsNames(l, `${id}.export.`)).filter((n) => n.endsWith(ext));
+  expect(names).toHaveLength(1);
+  return names[0]!;
+}
+
+// The data-testid of the focused element.
+function focused(page: Page): Promise<string | null> {
+  return page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null);
+}
+
 function sliderValue(editor: Page, testId: string): Promise<number> {
   return editor.getByTestId(testId).getAttribute("aria-valuenow").then(Number);
 }
@@ -99,6 +111,12 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
   expect(await editor.getByTestId("meta").textContent()).toMatch(new RegExp(`^${source.width}×${source.height} · \\d+fps$`));
   const duration = await sliderValue(editor, "trim-end");
   expect(duration).toBeCloseTo(source.duration, 1);
+  expect(await sliderValue(editor, "trim-start")).toBe(0);
+
+  // End and Home take a handle as far as it goes: the start to a frame before the end, and back to the start.
+  await editor.getByTestId("trim-start").press("End");
+  expect(await sliderValue(editor, "trim-start")).toBeGreaterThan(duration - 0.1);
+  await editor.getByTestId("trim-start").press("Home");
   expect(await sliderValue(editor, "trim-start")).toBe(0);
 
   // A second off each end with Shift and the arrow keys.
@@ -140,6 +158,8 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
     await editor.getByTestId("save").click();
     await editor.getByTestId("saved").waitFor({ timeout: 60_000 });
     expect(await editor.getByTestId("error").count()).toBe(0);
+    // Focus came back to Save once the export's progress and Cancel went.
+    expect(await focused(editor)).toBe("save");
     await waitFor(`download ${n}`, async () => {
       const all = await downloads();
       return all.length === n && all.every((d) => d.state === "complete") ? true : undefined;
@@ -149,7 +169,7 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
   // WebM, the default: the recording's own VP9 and Opus, copied.
   expect(await editor.getByTestId("codecs").textContent()).toBe("VP9 · Opus");
   await saveAndWait(1);
-  const webm = await inspect((await opfsBytes(l, `${id}.export.webm`))!);
+  const webm = await inspect((await opfsBytes(l, await exportOf(".webm")))!);
   const inRange = await inspect((await opfsBytes(l, `${id}.webm`))!, start, end);
   expect(webm.mimeType).toStartWith("video/webm");
   expect(webm.duration).toBeCloseTo(end - start, 0);
@@ -164,7 +184,7 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
   expect(codecs).toMatch(/^H\.264 · (AAC|Opus)$/);
   expect(await editor.getByTestId("opus-notice").count()).toBe(codecs.endsWith("Opus") ? 1 : 0);
   await saveAndWait(2);
-  const mp4 = await inspect((await opfsBytes(l, `${id}.export.mp4`))!);
+  const mp4 = await inspect((await opfsBytes(l, await exportOf(".mp4")))!);
   expect(mp4.mimeType).toStartWith("video/mp4");
   expect(mp4.codec).toBe("avc");
   expect(mp4.audio).toBe(codecs.endsWith("AAC") ? "aac" : "opus");
@@ -179,7 +199,7 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
   expect(await editor.getByTestId("size").textContent()).toStartWith("≈ ");
   if (shots) await editor.screenshot({ path: join(shots, "editor-gif.png") });
   await saveAndWait(3);
-  const gif = await decodeGif(editor, `${id}.export.gif`);
+  const gif = await decodeGif(editor, await exportOf(".gif"));
   const slots = gifTimes(start, end, 15).length;
   expect(gif.frames).toBeGreaterThan(slots - 3);
   expect(gif.frames).toBeLessThanOrEqual(slots + 1);
@@ -193,7 +213,7 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
   expect(saved.map((d) => d.filename.split(/[\\/]/).slice(-2).join("/"))).toEqual(["Reel/E2E demo.webm", "Reel/E2E demo.mp4", "Reel/E2E demo.gif"]);
   expect(saved.map((d) => d.mime)).toEqual(["video/webm", "video/mp4", "image/gif"]);
   expect((await readdir(join(profile, "Downloads", "Reel"))).sort()).toEqual(["E2E demo.gif", "E2E demo.mp4", "E2E demo.webm"]);
-  expect((await stat(join(profile, "Downloads", "Reel", "E2E demo.mp4"))).size).toBe((await opfsBytes(l, `${id}.export.mp4`))!.length);
+  expect((await stat(join(profile, "Downloads", "Reel", "E2E demo.mp4"))).size).toBe((await opfsBytes(l, await exportOf(".mp4")))!.length);
   expect(await editor.getByTestId("saved").textContent()).toStartWith("Saved to Reel");
 
   // Saving the same export again reuses the file, and Chrome numbers the name.
@@ -201,29 +221,48 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
   expect((await downloads())[3]!.filename).toEndWith("E2E demo (1).gif");
 });
 
-test("Cancel stops an export: nothing is saved and no error shows", async () => {
+test("Cancel stops an export: nothing is saved or left behind and no error shows; a new export of a format replaces its last", async () => {
   await editor.getByTestId("gif-fps").getByRole("radio", { name: "24 fps" }).click();
   await editor.getByTestId("gif-scale").getByRole("radio", { name: "100%" }).click();
   const before = (await downloads()).length;
-  // Cancel within the frame after Save, before the worker can have finished.
+  const gifs = await opfsNames(l, `${id}.export.`);
+  // Cancel within the frame after Save, before the worker can have finished; focus goes from Save to Cancel while it runs.
   const cancelled = await editor.evaluate(async () => {
-    document.querySelector<HTMLElement>('[data-testid="save"]')!.click();
+    const save = document.querySelector<HTMLElement>('[data-testid="save"]')!;
+    save.focus();
+    save.click();
     for (let i = 0; i < 100; i++) {
       await new Promise((r) => requestAnimationFrame(r));
       const cancel = document.querySelector<HTMLElement>('[data-testid="cancel"]');
       if (cancel) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const focus = document.activeElement?.getAttribute("data-testid");
         cancel.click();
-        return true;
+        return focus;
       }
     }
-    return false;
+    return null;
   });
-  expect(cancelled).toBe(true);
+  expect(cancelled).toBe("cancel");
   await editor.getByTestId("save").waitFor();
+  await waitFor("focus back on Save", async () => ((await focused(editor)) === "save" ? true : undefined));
+  // The cancelled export left no file behind.
+  expect(await opfsNames(l, `${id}.export.`)).toEqual(gifs);
   expect(await editor.getByTestId("progress").count()).toBe(0);
   expect(await editor.getByTestId("error").count()).toBe(0);
   expect(await editor.getByTestId("saved").count()).toBe(0);
   expect((await downloads()).length).toBe(before);
+
+  // A GIF made with other options replaces the last one, whose file goes as no download reads it any more.
+  await editor.getByTestId("gif-scale").getByRole("radio", { name: "25%" }).click();
+  await editor.getByTestId("gif-fps").getByRole("radio", { name: "10 fps" }).click();
+  await editor.getByTestId("save").click();
+  await editor.getByTestId("saved").waitFor({ timeout: 60_000 });
+  await waitFor("the older GIF to go", async () => {
+    const now = (await opfsNames(l, `${id}.export.`)).filter((n) => n.endsWith(".gif"));
+    return now.length === 1 && !gifs.includes(now[0]!) ? true : undefined;
+  });
+  await waitFor("the download", async () => ((await downloads()).length === before + 1 && (await downloads()).every((d) => d.state === "complete") ? true : undefined));
 });
 
 test("the popup lists the recording under Recent and opens it in the editor again", async () => {

@@ -8,7 +8,7 @@ import { createdAt, readMeta, recordingsDir, updateMeta, webmName, type Meta } f
 import { loadSettings, type Format } from "../shared/settings";
 import { Editor, type EditorActions } from "./Editor";
 import { bytesText, estimateGif, estimateVideo, GIF_WARN_BYTES, gifSize, gifTimes } from "./estimate";
-import { Cancelled, codecsFor, EXTENSIONS, exportGif, exportVideo, probe as probeFile, type Codecs, type ExportJob, type Probe } from "./export";
+import { Cancelled, codecsFor, EXTENSIONS, exportGif, exportVideo, probe as probeFile, removeExport, type Codecs, type ExportJob, type Probe } from "./export";
 import type { Range } from "./trim";
 
 // The folder under Downloads that saved recordings go to, as desktop Reel's save directory is named.
@@ -71,10 +71,23 @@ function App({ meta, file, probe, codecs }: Loaded) {
   const src = useMemo(() => URL.createObjectURL(file), []);
   const video = useRef<HTMLVideoElement>(null);
   const job = useRef<ExportJob | null>(null);
-  const made = useRef<{ key: string; file: File } | null>(null);
-  // The downloads under way, with the blob URL each reads from, revoked once it ended.
-  const downloading = useRef(new Map<number, string>());
+  // The last export of each format, reused while its choices stay the same.
+  const made = useRef(new Map<Format, { key: string; name: string; file: File }>());
+  // The downloads under way, with the blob URL each reads from, revoked once it ended, and the export file it reads.
+  const downloading = useRef(new Map<number, { url: string; name: string }>());
+  // Exports a newer one of their format replaced, deleted once no download reads them.
+  const retired = useRef(new Set<string>());
+  const sweep = () => {
+    const reading = new Set([...downloading.current.values()].map((d) => d.name));
+    for (const name of retired.current) {
+      if (reading.has(name)) continue;
+      retired.current.delete(name);
+      void removeExport(name);
+    }
+  };
   const lastSaved = useRef<number | null>(null);
+  // The title stored with the recording, so a blur that changed nothing does not rewrite its Meta while the popup may be reading it.
+  const storedName = useRef(meta?.name);
 
   useEffect(() => {
     document.title = name.trim() || defaultName;
@@ -82,10 +95,11 @@ function App({ meta, file, probe, codecs }: Loaded) {
 
   // A finished download shows where it went; a failed one says why, except when the user cancelled Save As. It is checked when Chrome reports a change and once the download started, in case it ended before its id was known.
   const settle = async (downloadId: number) => {
-    const url = downloading.current.get(downloadId);
+    const d = downloading.current.get(downloadId);
     const [item] = await chrome.downloads.search({ id: downloadId });
-    if (url === undefined || !item || item.state === "in_progress" || !downloading.current.delete(downloadId)) return;
-    URL.revokeObjectURL(url);
+    if (d === undefined || !item || item.state === "in_progress" || !downloading.current.delete(downloadId)) return;
+    URL.revokeObjectURL(d.url);
+    sweep();
     if (item.state === "complete") {
       lastSaved.current = downloadId;
       setSaved(folderOf(item.filename));
@@ -125,9 +139,10 @@ function App({ meta, file, probe, codecs }: Loaded) {
   const kept = range.end - range.start;
   const gif = gifSize(probe.width, probe.height, gifScale);
   const gifBytes = estimateGif(gif.width, gif.height, gifTimes(range.start, range.end, gifFPS).length);
+  const current = made.current.get(format);
   const size =
-    made.current?.key === key
-      ? bytesText(t, made.current.file.size)
+    current?.key === key
+      ? bytesText(t, current.file.size)
       : format === "gif"
         ? t("sizeApprox", { size: bytesText(t, gifBytes) })
         : t("sizeApprox", { size: bytesText(t, estimateVideo(file.size, kept, probe.duration)) });
@@ -140,7 +155,12 @@ function App({ meta, file, probe, codecs }: Loaded) {
 
   const actions: EditorActions = {
     rename: setName,
-    commitName: () => void updateMeta(id, { name: name.trim() || undefined }),
+    commitName: () => {
+      const next = name.trim() || undefined;
+      if (next === storedName.current) return;
+      storedName.current = next;
+      void updateMeta(id, { name: next });
+    },
     setRange: (r) => {
       setRange(r);
       setSaved(null);
@@ -178,14 +198,19 @@ function App({ meta, file, probe, codecs }: Loaded) {
       setSaved(null);
       video.current?.pause();
       setPlaying(false);
-      let out = made.current?.key === key ? made.current.file : null;
+      const cached = made.current.get(format);
+      let out = cached?.key === key ? cached : null;
       if (!out) {
         setProgress(0);
         const j = run();
         job.current = j;
         try {
-          out = await j.done;
-          made.current = { key, file: out };
+          out = { key, name: j.name, file: await j.done };
+          made.current.set(format, out);
+          if (cached) {
+            retired.current.add(cached.name);
+            sweep();
+          }
         } catch (e) {
           if (!(e instanceof Cancelled)) setError(t("errorExport", { detail: describe(e) }));
           return;
@@ -194,10 +219,10 @@ function App({ meta, file, probe, codecs }: Loaded) {
           setProgress(null);
         }
       }
-      const url = URL.createObjectURL(out);
+      const url = URL.createObjectURL(out.file);
       try {
         const downloadId = await chrome.downloads.download({ url, filename: `${FOLDER}/${fileName(name, at, EXTENSIONS[format])}`, conflictAction: "uniquify", saveAs });
-        downloading.current.set(downloadId, url);
+        downloading.current.set(downloadId, { url, name: out.name });
         await settle(downloadId);
       } catch (e) {
         URL.revokeObjectURL(url);

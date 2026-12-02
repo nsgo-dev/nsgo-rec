@@ -29,8 +29,8 @@ export type Meta = {
 // How many kept recordings the popup lists under Recent.
 export const RECENT = 3;
 
-// A recording's files as found in the directory: its Meta when readable, the WebM's size, and the newest file's modification time.
-export type Entry = { id: string; meta?: Meta; size: number; lastModified: number };
+// A recording's files as found in the directory: its Meta when readable, the WebM's size, and the newest file's modification time. metaUnreadable is set when its Meta file is there but could not be read (another page was replacing it, which makes a File taken before invalid), so nothing is known of its state: it is neither offered for recovery nor cleaned up until a later listing reads it.
+export type Entry = { id: string; meta?: Meta; metaUnreadable?: boolean; size: number; lastModified: number };
 
 // A new recording's id, which sorts by time: the start in milliseconds and a random suffix.
 export function newId(now = Date.now()): string {
@@ -48,8 +48,8 @@ export async function recordingsDir(): Promise<FileSystemDirectoryHandle> {
 }
 
 // Every recording in the directory, newest first. A file's id is its name up to the first dot, so Chrome's swap files (<id>.json.crswap) count with their recording.
-export async function list(): Promise<Entry[]> {
-  const dir = await recordingsDir();
+export async function list(from?: FileSystemDirectoryHandle): Promise<Entry[]> {
+  const dir = from ?? (await recordingsDir());
   const byId = new Map<string, Entry>();
   for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
     if (handle.kind !== "file") continue;
@@ -60,7 +60,12 @@ export async function list(): Promise<Entry[]> {
     const entry = byId.get(id) ?? { id, size: 0, lastModified: 0 };
     entry.lastModified = Math.max(entry.lastModified, file.lastModified);
     if (name === webmName(id)) entry.size = file.size;
-    else if (name === `${id}.json`) entry.meta = parseMeta(await file.text().catch(() => ""));
+    else if (name === `${id}.json`) {
+      // A Meta rewritten while it is read (the editor stores a title, the popup discards) fails the read of the File taken before; it is read once more from a fresh handle.
+      const text = await file.text().catch(() => dir.getFileHandle(name).then((h) => h.getFile().then((f) => f.text())).catch(() => null));
+      if (text === null) entry.metaUnreadable = true;
+      else entry.meta = parseMeta(text);
+    }
     byId.set(id, entry);
   }
   return [...byId.values()].sort((a, b) => b.id.localeCompare(a.id));
@@ -104,9 +109,9 @@ export async function remove(id: string): Promise<void> {
   for (const name of names) await dir.removeEntry(name).catch(() => undefined);
 }
 
-// Recordings cut off by a crash, newest first: still "recording" (or without a Meta) while not the one running, and holding at least one chunk.
+// Recordings cut off by a crash, newest first: still "recording" (or without a Meta, though not one that could not be read) while not the one running, and holding at least one chunk.
 export function recoverable(entries: readonly Entry[], active?: string): Entry[] {
-  return entries.filter((e) => e.id !== active && e.size > 0 && (e.meta === undefined || e.meta.state === "recording"));
+  return entries.filter((e) => e.id !== active && !e.metaUnreadable && e.size > 0 && (e.meta === undefined || e.meta.state === "recording"));
 }
 
 // What the popup shows of a cut-off recording's length: from its start to the last chunk written, or the length noted when it was discarded, since rewriting its Meta moves its last modification.
@@ -131,10 +136,10 @@ export function title(e: Pick<Entry, "id" | "meta">): string {
   return e.meta?.name || defaultTitle(new Date(createdAt(e)));
 }
 
-// The recordings to delete at `now`: the stale, and the discarded whose Undo window has passed; never the active one.
+// The recordings to delete at `now`: the stale, and the discarded whose Undo window has passed; never the active one, nor one whose Meta could not be read.
 export function toClean(entries: readonly Entry[], now: number, active?: string): string[] {
   return entries
-    .filter((e) => e.id !== active)
+    .filter((e) => e.id !== active && !e.metaUnreadable)
     .filter((e) => now - e.lastModified > STALE_MS || (e.meta?.state === "discarded" && now - (e.meta.discardedAt ?? 0) >= UNDO_MS))
     .map((e) => e.id);
 }

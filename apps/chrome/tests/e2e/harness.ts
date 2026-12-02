@@ -237,6 +237,16 @@ export async function opfsBytes(l: Launched, name: string): Promise<Uint8Array |
   return b64 === null ? null : Uint8Array.from(Buffer.from(b64, "base64"));
 }
 
+// The names in the extension's OPFS recordings directory that start with prefix, sorted.
+export function opfsNames(l: Launched, prefix: string): Promise<string[]> {
+  return l.ext.evaluate(async (prefix) => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("recordings");
+    const names: string[] = [];
+    for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) if (name.startsWith(prefix)) names.push(name);
+    return names.sort();
+  }, prefix);
+}
+
 // The editor tab for recording id, once its title field shows: the worker or the popup opens it.
 export async function editorPage(l: Launched, id: string): Promise<Page> {
   const page = await waitFor(`the editor for ${id}`, async () => l.ctx.pages().find((p) => p.url().includes(`/src/editor/index.html?id=${id}`)));
