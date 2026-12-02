@@ -1,13 +1,17 @@
 name: Chrome
 
-# Builds apps/chrome, Reel for Chrome, for every pull request and push to main that touches it or what it reads from the rest of the repository (the desktop app's locales, theme colors and naming fixture, the website's tokens): install, typecheck, unit tests, build, pack the zip, and load that zip into Playwright's Chrome for Testing for the end-to-end tests (the popup, recording, and the editor's exports read back). The zip is uploaded as the reel-chrome-<version> artifact, the file the Chrome Web Store takes.
+# Builds apps/chrome, Reel for Chrome, for every pull request and push to main that touches it or what it reads from the rest of the repository (the desktop app's locales, theme colors and naming fixture, the website's tokens): install, typecheck, unit tests, build, pack the zip, and load that zip into Playwright's Chrome for Testing for the end-to-end tests (the popup, recording, the editor's exports read back, and every page in each of the 16 languages). The zip is uploaded as the reel-chrome-<version> artifact, the file the Chrome Web Store takes, and the store's images (tools/store.ts, store/listing.md) as reel-chrome-store-<version>.
 #
-# Run it by hand (Actions › Chrome › Run workflow) to also run the spike of #41 (apps/chrome/spike, tests/spike) on macOS, Windows and Linux, whose findings ARCHITECTURE.md records, uploaded per platform as the spike-results-<os> artifact.
+# Push a tag chrome-v<version>, matching version in apps/chrome/package.json, to release: the release job publishes the tested zip on the tag's GitHub release (tools/publish-chrome-release.sh) with CHANGELOG.md's "## Chrome <version>" section as its notes (tools/release-notes.sh), never marked latest, then checks that the latest release is still a desktop one (tools/assert-latest.sh), as installed copies of the desktop app update from the latest release's appcasts. Uploading the zip to the Chrome Web Store is done by hand (store/listing.md). Desktop tags (v*) release through release.yml.
+#
+# Run it by hand (Actions › Chrome › Run workflow) for a dry run of the release job: it builds and tests the zip, reads the notes and stops short of publishing. Tick "spike" to also run the spike of #41 (apps/chrome/spike, tests/spike) on macOS, Windows and Linux, whose findings ARCHITECTURE.md records, uploaded per platform as the spike-results-<os> artifact.
 
 on:
   push:
     branches:
       - main
+    # Path filters do not apply to tags.
+    tags: ["chrome-v*"]
     paths:
       - apps/chrome/**
       - apps/reel/locales/**
@@ -24,19 +28,27 @@ on:
       - apps/website/src/styles.css
       - .github/workflows/chrome.yml
   workflow_dispatch:
+    inputs:
+      spike:
+        description: Also run the spike of #41 on macOS, Windows and Linux
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: chrome-${{ github.ref }}
-  cancel-in-progress: true
+  # A release is never cut off halfway.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   extension:
     name: Extension
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.zip.outputs.version }}
     defaults:
       run:
         working-directory: apps/chrome
@@ -74,6 +86,53 @@ jobs:
           name: reel-chrome-${{ steps.zip.outputs.version }}
           path: apps/chrome/artifacts/reel-chrome-${{ steps.zip.outputs.version }}.zip
           if-no-files-found: error
+      # The Chrome Web Store's screenshots, promo tile and icon, made from the tested zip.
+      - name: Store images
+        run: bun run store
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reel-chrome-store-${{ steps.zip.outputs.version }}
+          path: apps/chrome/artifacts/store/
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: extension
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.extension.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Version and notes
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "chrome-v$VERSION" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match apps/chrome/package.json's version $VERSION (chrome-v$VERSION)"
+            exit 1
+          fi
+          tools/release-notes.sh "Chrome $VERSION" | tee "$RUNNER_TEMP/notes.md"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reel-chrome-${{ needs.extension.outputs.version }}
+          path: ${{ runner.temp }}/release
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/publish-chrome-release.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/release/reel-chrome-$VERSION.zip"
+      - name: The latest release is still a desktop one
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/assert-latest.sh
+      - name: Dry run
+        if: github.ref_type != 'tag'
+        run: |
+          ls -l "$RUNNER_TEMP/release"
+          echo "Dry run: chrome-v$VERSION would be published with the files above and the notes above, not marked latest. Nothing was published."
 
   spike:
     name: Spike (${{ matrix.os }})
@@ -81,7 +140,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.spike
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
