@@ -2,7 +2,7 @@ name: Release
 
 # Builds Reel's installers from apps/reel with nsgo build (go tool nsgo, the version apps/reel/go.mod pins) and publishes them on the GitHub release of the tag: the macOS disk image on a macOS runner, signed with the organization's Developer ID and notarized so Gatekeeper opens it without a warning; the Linux packages (.deb, .pkg.tar.gz and the AppImage) on Ubuntu with nsgo build's install scripts; and the Windows installer on Ubuntu too, with NSIS, as Reel's Windows build needs no cgo. The Windows and Linux builds carry NSGo Media's FFmpeg libraries, which nsgo build downloads and puts beside the executable, so every release also attaches the source files of the nsgo-media FFmpeg release they come from, as the LGPL asks (ARCHITECTURE.md, Releasing Windows and Linux builds).
 #
-# Push a tag v<version>, matching version in apps/reel/nsgo.yaml, to release. The release's notes are CHANGELOG.md's section for the version (tools/release-notes.sh), which also goes into the appcasts; a tag without that section fails before anything builds. A pull request that changes this file, or a run by hand (Actions › Release › Run workflow), builds and signs the same packages without publishing them, keeping them as the run's artifacts.
+# Push a tag v<version>, matching version in apps/reel/nsgo.yaml, to release. The release's notes are CHANGELOG.md's section for the version (tools/release-notes.sh), which also goes into the appcasts; a tag without that section fails before anything builds. The checks job runs CI (ci.yml) on the tagged commit beside the builds, and nothing is published unless every one of its jobs passes, as installed copies update themselves to whatever is published. Publishing can be re-run (tools/publish-release.sh): it reuses the release a failed run left and uploads every file again. A pull request that changes this file, or a run by hand (Actions › Release › Run workflow), builds and signs the same packages without publishing them, keeping them as the run's artifacts.
 #
 # macOS signing takes the organization's secrets: MACOS_CERTIFICATE, the Developer ID Application certificate and its key as a base64 PKCS#12, MACOS_CERTIFICATE_PASSWORD, and the App Store Connect API key that notarizes, APPSTORE_API_KEY_P8 (base64), APPSTORE_API_KEY_ID and APPSTORE_API_ISSUER_ID, which nsgo build reads as NSGO_NOTARY_KEY, NSGO_NOTARY_KEY_ID and NSGO_NOTARY_ISSUER. The identity is the organization's MACOS_SIGNING_IDENTITY variable.
 #
@@ -30,6 +30,11 @@ env:
   SSIGN_REV: 367bf7d3da14d5041d5e47f855ae2397b8028e33
 
 jobs:
+  # The same vet, tests, integration tests and tool tests as every push to main, on the tagged commit, which need not have gone through main.
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -272,7 +277,7 @@ jobs:
       - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reel-${{ matrix.name }}
+          name: release-${{ matrix.name }}
           path: ${{ runner.temp }}/out/
           retention-days: 7
           if-no-files-found: error
@@ -285,7 +290,7 @@ jobs:
           rm -f "$NOTARY_KEY"
           security delete-keychain "$KEYCHAIN"
 
-  # The source files of the nsgo-media FFmpeg release whose libraries the Windows and Linux packages carry: the release that nsgo-natives.yaml of the nsgo-media version apps/reel/go.mod pins downloads them from, so they follow a bump of nsgo-media without an edit here.
+  # The source files of the nsgo-media FFmpeg release whose libraries the Windows and Linux packages carry: the release that nsgo-natives.yaml of the nsgo-media version apps/reel/go.mod pins downloads them from (tools/ffmpeg.sh, which CI's FFmpeg tests use too), so they follow a bump of nsgo-media without an edit here.
   sources:
     name: FFmpeg sources
     runs-on: ubuntu-latest
@@ -305,35 +310,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          dir=$(go mod download -json github.com/nsgo-dev/nsgo-media | jq -r .Dir)
-          natives="$dir/internal/ffmpeg/library/nsgo-natives.yaml"
-          mapfile -t releases < <(grep -oE 'nsgo-dev/nsgo-media/releases/download/[^/]+/' "$natives" | sort -u | cut -d/ -f6)
-          if [ "${#releases[@]}" -ne 1 ]; then
-            echo "::error::$natives names ${#releases[@]} releases, not one: ${releases[*]}"
-            exit 1
-          fi
-          echo "FFmpeg libraries from nsgo-media's release ${releases[0]}"
+          release=$(../../tools/ffmpeg.sh release)
+          echo "FFmpeg libraries from nsgo-media's release $release"
           out=$RUNNER_TEMP/out
-          gh release download "${releases[0]}" -R nsgo-dev/nsgo-media -p 'ffmpeg-*.tar.xz' -p '*.tar.gz' -p '*.patch' -D "$out"
+          gh release download "$release" -R nsgo-dev/nsgo-media -p 'ffmpeg-*.tar.xz' -p '*.tar.gz' -p '*.patch' -D "$out"
           shopt -s nullglob
           ffmpeg=("$out"/ffmpeg-*.tar.xz)
           if [ "${#ffmpeg[@]}" -ne 1 ]; then
-            echo "::error::nsgo-media's release ${releases[0]} has ${#ffmpeg[@]} FFmpeg source archives, not one"
+            echo "::error::nsgo-media's release $release has ${#ffmpeg[@]} FFmpeg source archives, not one"
             exit 1
           fi
           ls -l "$out"
       - name: Keep the sources
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reel-sources
+          name: release-sources
           path: ${{ runner.temp }}/out/
           retention-days: 7
           if-no-files-found: error
 
-  # A job of its own holds the token that writes the release, so nsgo build and the tools it runs never see it.
+  # A job of its own holds the token that writes the release, so nsgo build and the tools it runs never see it. It needs checks, so a tagged commit whose vet or tests fail is built but never published.
   publish:
     name: Publish
-    needs: [build, sources]
+    needs: [checks, build, sources]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -348,9 +347,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Only the release's own artifacts: the checks' integration job keeps its packages in the same run under reel-*.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: reel-*
+          pattern: release-*
           path: ${{ runner.temp }}/packages
           merge-multiple: true
       - name: Check the checksums
@@ -401,15 +401,9 @@ jobs:
             "$GITHUB_WORKSPACE/tools/release-notes.sh" "$version"
           } > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
-      # The release stays a draft until every file is there, so installed copies never read a latest release without its appcasts; then it is marked latest.
+      # The release stays a draft until every file is there, so installed copies never read a latest release without its appcasts; then it is marked latest. A re-run reuses the release a failed run left, draft or published, and uploads every file again over the one of its name.
       - name: Publish the release
-        working-directory: ${{ runner.temp }}/packages
-        run: |
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Reel ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
-          for file in *; do
-            gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY"
-          done
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+        run: tools/publish-release.sh "$TAG" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/packages"
       # reel.nsgo.dev's structured data names the latest release's version and downloads, read when the site is built; a release made with the workflow's token starts no release event, so the website is rebuilt here.
       - name: Rebuild the website
         run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main

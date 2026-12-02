@@ -1,18 +1,20 @@
 name: CI
 
-# Vets apps/reel and runs its headless NSGo tests on macOS, Windows and Linux for every push to main and every pull request, cross-vets the Windows and Linux builds from macOS, and runs the FFmpeg integration tests and packages on Windows and Linux.
+# Vets apps/reel and runs its headless NSGo tests on macOS, Windows and Linux for every push to main and every pull request, cross-vets the Windows and Linux builds from macOS, runs the FFmpeg integration tests and packages on Windows and Linux, and tests the release tooling in tools/. The release workflow calls it for the tagged commit and publishes only when every job here passes.
 
 on:
   push:
     branches:
       - main
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
+# Called from the release workflow, github.workflow is the caller's name, so the release's checks never cancel or wait on this workflow's own run for the same ref.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -73,9 +75,6 @@ jobs:
     defaults:
       run:
         working-directory: apps/reel
-    env:
-      # The same FFmpeg release the integration job uses; bump both together.
-      FFMPEG_RELEASE: ffmpeg-9.0.2-4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -84,14 +83,10 @@ jobs:
           cache-dependency-path: apps/reel/go.sum
       - name: Install X11, PipeWire and VA-API
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb xauth libxtst6 libxcomposite1 libxfixes3 libxrandr2 libxi6 openbox x11-apps dbus pipewire pipewire-bin wireplumber gstreamer1.0-pipewire gstreamer1.0-tools gstreamer1.0-plugins-base libva2 libva-drm2
+      # The same libraries the integration job downloads (tools/ffmpeg.sh), so a bump of nsgo-media needs no edit here.
       - name: Download FFmpeg
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          zip="ffmpeg-9.0.2-linux_x64.zip"
-          gh release download "$FFMPEG_RELEASE" -R nsgo-dev/nsgo-media -p "$zip" -D "$RUNNER_TEMP"
-          echo "20eff5984dbc34ee5df5899ae9f4617bd7f4f821cced3c09f6c74b988660c313  $RUNNER_TEMP/$zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/ffmpeg"
+          ../../tools/ffmpeg.sh download linux_x64 "$RUNNER_TEMP/ffmpeg"
           echo "NSGO_MEDIA_FFMPEG=$RUNNER_TEMP/ffmpeg" >> "$GITHUB_ENV"
       - name: Test capture
         run: |
@@ -118,18 +113,13 @@ jobs:
         include:
           - os: windows-latest
             target: windows_x64
-            ffmpeg-sha256: f110d42614bbaf2a0bc9ad4ca0cb254c2a751a744db2c41bb7a7853cd1358726
           - os: ubuntu-latest
             target: linux_x64
-            ffmpeg-sha256: 20eff5984dbc34ee5df5899ae9f4617bd7f4f821cced3c09f6c74b988660c313
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
         working-directory: apps/reel
-    env:
-      # The FFmpeg release the pinned nsgo-media's internal/ffmpeg/library/nsgo-natives.yaml names; bump it, and integration-linux's, together.
-      FFMPEG_RELEASE: ffmpeg-9.0.2-4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -139,14 +129,10 @@ jobs:
       - name: Install VA-API
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq libva2 libva-drm2
+      # The libraries nsgo build packages, as the pinned nsgo-media's nsgo-natives.yaml lists them with their checksums (tools/ffmpeg.sh), so a bump of nsgo-media needs no edit here.
       - name: Download FFmpeg
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          zip="ffmpeg-9.0.2-${{ matrix.target }}.zip"
-          gh release download "$FFMPEG_RELEASE" -R nsgo-dev/nsgo-media -p "$zip" -D "$RUNNER_TEMP"
-          echo "${{ matrix.ffmpeg-sha256 }}  $RUNNER_TEMP/$zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/ffmpeg"
+          ../../tools/ffmpeg.sh download ${{ matrix.target }} "$RUNNER_TEMP/ffmpeg"
           echo "NSGO_MEDIA_FFMPEG=$RUNNER_TEMP/ffmpeg" >> "$GITHUB_ENV"
       - name: Test
         run: go test -tags integration -v ./internal/ffsink ./media
@@ -157,3 +143,13 @@ jobs:
           name: reel-${{ matrix.target }}
           path: apps/reel/dist
           if-no-files-found: error
+
+  # The release tooling: the FFmpeg libraries' one source, the re-runnable publish step and the release workflow's wiring that keeps a tag whose checks fail from publishing.
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ShellCheck
+        run: shellcheck tools/*.sh
+      - name: Test
+        run: tools/test.sh
