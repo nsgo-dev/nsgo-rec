@@ -174,6 +174,8 @@ type Controller struct {
 	// notice is the notice showing, its zero value when none; noticeID numbers the notices made.
 	notice   *core.Signal[Notice]
 	noticeID int
+	// codecNoticeDue is set while the codec fallback's notice waits for the recording to end, where the toast would be recorded and so stays hidden (Caps.ExcludesSelf false).
+	codecNoticeDue bool
 	// discarded is the recording DiscardRecording threw away, kept for Undo until UndoWindow passes; nil when none.
 	discarded *discardedRecording
 
@@ -647,7 +649,7 @@ func fallbackCodec(ctx context.Context, rec recorder.Recorder, codec recorder.Co
 	return recorder.CodecH264, true
 }
 
-// codecFellBack stores H.264 as the codec, which a recording is starting with in place of the stored one this system cannot encode, and tells the user. Storing it is what makes the notice show once: the next recording finds H.264 stored.
+// codecFellBack stores H.264 as the codec, which a recording is starting with in place of the stored one this system cannot encode, and tells the user. Storing it is what makes the notice show once: the next recording finds H.264 stored. Where the HUD hides the toast while recording, the notice waits for the recording to end (showDueNotice), so that it does not expire unseen.
 func (c *Controller) codecFellBack() {
 	s := c.prefs.GetUntracked()
 	if s.Codec == recorder.CodecH264 {
@@ -657,6 +659,19 @@ func (c *Controller) codecFellBack() {
 	if err := c.SetSettings(s); err != nil {
 		c.ShowError(err)
 	}
+	if !c.Caps().ExcludesSelf && recordingState(c.state.GetUntracked()) {
+		c.codecNoticeDue = true
+		return
+	}
+	c.Notify(locales.NoticeCodecFallback(c.cx), "", nil)
+}
+
+// showDueNotice shows the codec fallback's notice codecFellBack held back while recording; the state has just left the recording states.
+func (c *Controller) showDueNotice() {
+	if !c.codecNoticeDue {
+		return
+	}
+	c.codecNoticeDue = false
 	c.Notify(locales.NoticeCodecFallback(c.cx), "", nil)
 }
 
@@ -902,6 +917,7 @@ func (c *Controller) toIdle() {
 	c.total.Set(0)
 	c.state.Set(StateIdle)
 	call(c.Views.CloseOverlay)
+	c.showDueNotice()
 }
 
 // ---- Editing ----
@@ -923,6 +939,8 @@ func (c *Controller) OpenEditor(path string) {
 	c.master.Set(path)
 	c.discarding.Set(false)
 	call(c.Views.CloseOverlay)
+	// The editor shows this notice in its window (watchNotices).
+	c.showDueNotice()
 	if c.Views.OpenEditor != nil {
 		c.Views.OpenEditor(path)
 	}

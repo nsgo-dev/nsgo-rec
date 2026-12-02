@@ -144,7 +144,7 @@ func Defaults() Settings {
 	}
 }
 
-// Normalize returns s with every value a choice does not offer replaced by its default, a language Reel is not translated to by the system's, and Recent cut to MaxRecent.
+// Normalize returns s with every value a choice does not offer replaced by its default, a language Reel is not translated to by the system's, and Recent without empty paths, cut to MaxRecent.
 func (s Settings) Normalize() Settings {
 	d := Defaults()
 	if !slices.Contains(Countdowns, s.Countdown) {
@@ -185,6 +185,8 @@ func (s Settings) Normalize() Settings {
 	if !slices.ContainsFunc(Languages, func(l Language) bool { return l.Tag == s.Language }) {
 		s.Language = ""
 	}
+	// An entry Decode could not read, such as a number, is left empty; it names no file. The clone keeps the caller's slice.
+	s.Recent = slices.DeleteFunc(slices.Clone(s.Recent), func(p string) bool { return p == "" })
 	if len(s.Recent) > MaxRecent {
 		s.Recent = s.Recent[:MaxRecent]
 	}

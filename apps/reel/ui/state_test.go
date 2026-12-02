@@ -730,6 +730,45 @@ func TestUnavailableCodecFallsBackToH264Once(t *testing.T) {
 	}
 }
 
+// Where Reel's own windows are recorded (X11), the HUD hides the toast while recording, so the codec fallback's notice waits for the recording to end instead of expiring unseen.
+func TestCodecFallbackNoticeWaitsForTheRecordingToEnd(t *testing.T) {
+	s := settings.Defaults()
+	s.Countdown, s.Codec = 0, recorder.CodecHEVC
+	data, err := settings.Encode(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHarnessStored(t, map[string]string{settings.Key: string(data)})
+	caps := recorderfake.CapsX11
+	h.rec.Capabilities = &caps
+	h.rec.CodecList = []recorder.Codec{recorder.CodecH264}
+	if sess := h.record(); sess.Options.Codec != recorder.CodecH264 {
+		t.Fatalf("recorded with %q, want H.264", sess.Options.Codec)
+	}
+	h.app.Settle()
+	if n := h.c.notice.GetUntracked(); n.ID != 0 {
+		t.Fatalf("notice = %+v while recording, want it held back", n)
+	}
+	h.app.Advance(2 * noticeTime)
+	h.do(func() { h.c.Stop() })
+	h.waitState(StateEditing)
+	if n := h.c.notice.GetUntracked(); n.Text != en.NoticeCodecFallback() {
+		t.Fatalf("notice = %+v once stopped, want the codec fallback", n)
+	}
+
+	// A recording cancelled shows it on going back to idle.
+	h2 := newHarnessStored(t, map[string]string{settings.Key: string(data)})
+	h2.rec.Capabilities = &caps
+	h2.rec.CodecList = []recorder.Codec{recorder.CodecH264}
+	h2.record()
+	h2.app.Settle()
+	h2.do(func() { h2.c.Cancel() })
+	h2.waitState(StateIdle)
+	if n := h2.c.notice.GetUntracked(); n.Text != en.NoticeCodecFallback() {
+		t.Fatalf("notice = %+v once cancelled, want the codec fallback", n)
+	}
+}
+
 // A codec the system can encode is kept, and one it cannot is kept too when H.264 is not listed either, leaving Start to report what is wrong.
 func TestAvailableCodecIsKept(t *testing.T) {
 	for _, c := range []struct {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
@@ -97,6 +98,11 @@ func TestDecodeKeepsFieldsBesideAWrongType(t *testing.T) {
 	got, err = Decode([]byte(`{"countdown":"five","fps":120}`))
 	if err == nil || got.FPS != Defaults().FPS {
 		t.Fatalf("Decode = %+v, %v, want the default frame rate and an error", got, err)
+	}
+	// A wrong-typed entry of Recent is dropped, not kept as an empty path.
+	got, err = Decode([]byte(`{"recent":["/a.mp4",5,"/b.mp4"]}`))
+	if err == nil || !slices.Equal(got.Recent, []string{"/a.mp4", "/b.mp4"}) {
+		t.Fatalf("Decode Recent = %q, %v, want the two paths and an error", got.Recent, err)
 	}
 }
 

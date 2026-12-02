@@ -72,7 +72,7 @@ func (o *Output) Save(cx *core.Scope, src string, made time.Time, name string, s
 	}
 	o.mu.Unlock()
 	path, err := o.move(src, dst)
-	if err == nil {
+	if err == nil && strings.EqualFold(filepath.Ext(src), ".mp4") {
 		os.Remove(input.Path(src))
 	}
 	done(path, o.RefreshedToken, err)
