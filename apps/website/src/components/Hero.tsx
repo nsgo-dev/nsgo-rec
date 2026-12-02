@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { REPO_URL, type Dict } from '../i18n'
+import { useVisitorPlatform } from '../platform'
 import { CursorIcon, DownloadIcon, GitHubIcon, LaptopIcon, MonitorIcon, TerminalIcon } from './icons'
 
 const FRAMES = [
@@ -205,6 +206,7 @@ export function Hero({ t }: { t: Dict }) {
   }, [])
 
   const p = t.hero.platforms
+  const visitor = useVisitorPlatform()
   return (
     <section id="top" ref={ref} aria-label="Reel" className="relative overflow-hidden px-4 pt-[clamp(56px,7vw,96px)] pb-[clamp(104px,10vw,140px)] sm:px-6">
       <HeroBackground paused={!onScreen} />
@@ -233,7 +235,7 @@ export function Hero({ t }: { t: Dict }) {
         <div className="mt-8 flex flex-wrap justify-center gap-3" style={{ animation: 'up .9s .28s var(--ease-soft) both' }}>
           <a href="#download" className="btn flex h-[54px] items-center gap-2.5 rounded-[27px] bg-accent px-[26px] text-base font-bold text-white no-underline shadow-glow">
             <DownloadIcon />
-            {t.hero.primary}
+            {t.download[visitor].cta}
           </a>
           <a href={REPO_URL} className="btn flex h-[54px] items-center gap-2 rounded-[27px] border border-black/8 bg-white px-6 text-base font-semibold text-ink no-underline">
             <GitHubIcon />
@@ -248,12 +250,10 @@ export function Hero({ t }: { t: Dict }) {
           <span className="flex items-center gap-1.5">
             <MonitorIcon />
             {p.windows}
-            <span className="rounded-md bg-soft px-1.5 text-[11px] text-accent">{p.soon}</span>
           </span>
           <span className="flex items-center gap-1.5">
             <TerminalIcon />
             {p.linux}
-            <span className="rounded-md bg-soft px-1.5 text-[11px] text-accent">{p.soon}</span>
           </span>
         </div>
         <ProductShot t={t} />

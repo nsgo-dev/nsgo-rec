@@ -18,6 +18,14 @@ icon:
   # Rendered from the brand's macOS app icon on Apple's icon grid, with transparent corners.
   png: assets/Icon.png
 
+# Updates: key is the organization's public key that nsgo keygen printed; its secret key never goes in the repository, but in the organization's NSGO_UPDATES_KEY secret, where releases build (.github/workflows/release.yml).
+updates:
+  key: 8+lMn9ixDn7sbqoWxwRKQDGiZ6wwtfjRXos/4GQNURk=
+
+# The repository whose latest release holds the appcasts installed copies read and the AppImage's update information.
+release:
+  github: nsgo-dev/reel-app
+
 dev:
   # native: this machine's backend; web: the browser; ios: a connected iPhone; ios_simulator; android: a connected device or emulator.
   target: native
@@ -35,3 +43,9 @@ build:
   open: false
   # A screen recorder needs a desktop. Windows and Linux encode through NSGo Media's FFmpeg libraries, which nsgo build downloads and ships beside the app (with libva2 and libva-drm2 as Debian dependencies on Linux); NSGo Media has no arm64 FFmpeg for Windows or Linux yet.
   targets: [macos_arm64, windows_x64, linux_x64]
+
+# The preview plays recordings through GStreamer, whose H.264 decoder is in its libav plugin.
+linux:
+  recommends:
+    deb: [gstreamer1.0-libav]
+    arch: ["gst-libav: H.264 for the preview"]

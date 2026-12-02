@@ -3,6 +3,14 @@ export interface Card {
   body: string
 }
 
+// A platform's tab in the download section; cta is also the hero's button for visitors on that platform.
+export interface PlatformCopy {
+  tab: string
+  title: string
+  cta: string
+  meta: string
+}
+
 export interface Dict {
   meta: { title: string; description: string; ogImageAlt: string }
   nav: { aria: string; features: string; how: string; download: string; faq: string; cta: string; home: string; language: string }
@@ -14,9 +22,8 @@ export interface Dict {
     titleLead: string
     titleHi: string
     sub: string
-    primary: string
     secondary: string
-    platforms: { mac: string; windows: string; linux: string; soon: string }
+    platforms: { mac: string; windows: string; linux: string }
     hudAlt: string
     mock: {
       url: string
@@ -41,7 +48,7 @@ export interface Dict {
     clean: Card & { yours: string; theirs: string }
     trim: Card & { alt: string }
     panel: Card & { alt: string }
-    soon: { label: string; zoom: string; issue: string; windows: string; linux: string }
+    added: { label: string; zoom: string; issue: string; windows: string; linux: string }
   }
   how: {
     eyebrow: string
@@ -62,8 +69,14 @@ export interface Dict {
     eyebrow: string
     title: string
     tabsAria: string
-    mac: { tab: string; title: string; cta: string; ctaVersion: string; releases: string; noRelease: string; meta: string; source: string }
-    soon: { windows: string; linux: string; title: string; badge: string; meta: string; cta: string }
+    ctaVersion: string
+    releases: string
+    noRelease: string
+    source: string
+    mac: PlatformCopy
+    windows: PlatformCopy
+    // note: what Reel cannot do on Linux yet; deb, arch and appImage label its three packages.
+    linux: PlatformCopy & { note: string; deb: string; arch: string; appImage: string }
   }
   faq: { eyebrow: string; title: string; items: readonly (readonly [string, string])[] }
   cta: { title: string; sub: string; button: string; saved: string; gif: string }
