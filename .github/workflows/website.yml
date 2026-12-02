@@ -1,6 +1,8 @@
 name: Website
 
 # Builds apps/website (TanStack Start, prerendered to static HTML) for every pull request that touches it, and publishes it to GitHub Pages at reel.nsgo.dev from main.
+#
+# The pages' structured data carries the latest release's version and downloads, read from GitHub when the site is built, so the release workflow runs this one on main after it publishes a release (release.yml, Publish). Run it by hand (Actions › Website › Run workflow) to pick up a release published another way.
 
 on:
   push:
@@ -33,7 +35,10 @@ jobs:
       run:
         working-directory: apps/website
     steps:
+      # The whole history, so sitemap.xml's lastmod is the last commit that changed the website rather than the checked out one.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
@@ -44,8 +49,16 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
       - name: Install
         run: bun install --frozen-lockfile
+      # The token keeps the build's read of the latest release under GitHub's rate limit; REQUIRE_RELEASE fails the build, rather than dropping the version, when GitHub cannot be reached.
       - name: Build
         run: bun run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REQUIRE_RELEASE: '1'
+      - name: Check SEO
+        run: bun run check:seo
+        env:
+          REQUIRE_RELEASE: '1'
       - name: Typecheck
         run: bun run typecheck
       - if: github.event_name != 'pull_request'

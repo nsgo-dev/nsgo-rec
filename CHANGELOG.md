@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The website for search engines and link previews (#26): `robots.txt` and a `sitemap.xml` of every language page with its hreflang alternates, generated from the language list when the site is built; JSON-LD on every language page describing Reel (a free MultimediaApplication for macOS 15+, Windows 10+ and Linux under Apache-2.0, with the latest release's version and downloads), the site, nsgo-dev and that language's FAQ; a 1200×630 preview image per language rendered from its hero (`bun run og`), with its type, secure URL and localized alt text for Open Graph and Twitter; `max-image-preview:large` robots directives, with the 404 page kept `noindex` and out of the sitemap; and a web app manifest with 192 and 512 pixel icons, maskable ones included. `bun run check:seo` checks all of it in the built site, in CI too, and publishing a release rebuilds the website so its structured data names the new version. The French page's two garbled accents are fixed, and the Simplified Chinese FAQ calls the macOS permission 录屏, as the app does.
 - The website's quick panel screenshot shows Reel and `~/Movies/Reel` instead of the old name Rec, captured again from the panel's `nsgo test -target macos` screenshot.
 
 ## 0.1.0
