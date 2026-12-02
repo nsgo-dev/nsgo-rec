@@ -1,0 +1,19 @@
+# Reel for Chrome's own words, in ICU MessageFormat, the format of apps/reel/locales/en.yaml; the words it shares with the desktop app are listed in ../shared-keys.txt and read from there. Reel is a brand name and stays as it is in every language, as do WebM, MP4 and GIF. Keep the tone friendly, concise and plain. tools/i18n.ts builds src/i18n/<tag>.json for the extension's pages and public/_locales/<code>/messages.json for the manifest and the Chrome Web Store.
+
+# ---- Manifest ----
+
+extDescription:
+  message: Record your tab, window or screen to a video or GIF file.
+  description: The extension's description in Chrome's extension list and the Chrome Web Store. One sentence; plain text, no placeholders.
+cmdToggleRecording:
+  message: Start or stop recording
+  description: The keyboard shortcut's description in Chrome's shortcut settings (chrome://extensions/shortcuts). Plain text, no placeholders.
+
+# ---- Popup ----
+
+popupSetShortcut:
+  message: Set a shortcut
+  description: A link in the popup, under "No shortcut", that opens Chrome's keyboard shortcut settings for extensions. Short.
+popupChangeShortcut:
+  message: Change
+  description: A link beside the shortcut in the popup that opens Chrome's keyboard shortcut settings for extensions. One short word.

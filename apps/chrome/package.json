@@ -1,21 +1,37 @@
 {
   "name": "reel-chrome",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "i18n": "bun tools/i18n.ts",
+    "icons": "bun tools/icons.ts",
+    "typecheck": "bun tools/i18n.ts && tsc --noEmit",
     "test": "bun test tests/unit",
+    "build": "bun tools/i18n.ts && vite build",
+    "zip": "bun tools/zip.ts",
+    "e2e": "bun test --timeout 120000 tests/e2e",
     "build:spike": "bun spike/build.ts",
     "spike": "bun spike/build.ts && bun test --timeout 180000 tests/spike"
   },
   "dependencies": {
     "gifenc": "1.0.3",
-    "mediabunny": "1.66.5"
+    "intl-messageformat": "12.2.1",
+    "mediabunny": "1.66.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@crxjs/vite-plugin": "3.0.0",
+    "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.4.5",
     "@types/chrome": "0.3.9",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
     "playwright": "1.65.2",
-    "typescript": "7.0.2"
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
   }
 }

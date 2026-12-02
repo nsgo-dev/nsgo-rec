@@ -1,0 +1,4 @@
+# Keys of apps/reel/locales that Reel for Chrome uses as they are, one per line. tools/i18n.ts reads each from the desktop app's catalog in every language, so the two never drift apart; words only the extension needs go in locales/en.yaml instead.
+appName
+settingsShortcutLabel
+settingsNoShortcutLabel

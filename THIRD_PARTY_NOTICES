@@ -18,3 +18,12 @@ The libraries ship beside Reel as replaceable shared libraries with their licens
 FFmpeg is a trademark of Fabrice Bellard; Reel is not affiliated with or endorsed by the FFmpeg project.
 
 macOS builds record and encode with the system's frameworks and ship no FFmpeg.
+
+Reel for Chrome
+
+Reel for Chrome (apps/chrome) is licensed under the Apache License 2.0 (LICENSE) and bundles these packages from npm, whose license texts the extension carries in THIRD_PARTY_NOTICES.txt beside its manifest (written by apps/chrome/tools/zip.ts):
+
+- React and React DOM 19.3.1, and scheduler 0.28.0, MIT License.
+- intl-messageformat 12.2.1, BSD 3-Clause License, with @formatjs/icu-messageformat-parser, @formatjs/icu-skeleton-parser and @formatjs/fast-memoize, MIT License.
+- Mediabunny 1.66.5, Mozilla Public License 2.0, unmodified; its source is at https://github.com/Vanilagy/mediabunny.
+- gifenc 1.0.3, MIT License.

@@ -19,6 +19,10 @@ From `apps/reel`, run `go vet ./...`, `GOOS=windows go vet ./...` and `GOOS=linu
 
 `apps/website` is a TanStack Start site prerendered to static HTML; run `bun install`, then `bun run dev` to work on it and `bun run build` and `bun run typecheck` to check it (the build writes `dist/client` and fails when a route does not prerender). Put every word in `src/i18n/`, one file per language typed by `Dict` in `dict.ts` so a missing string fails the typecheck, with the language list (paths, `lang` tags, Open Graph locales) in `langs.ts`, use the theme tokens in `src/styles.css`, and keep its copy true to what Reel does today, marking planned work as coming soon. Check layout at 1440 and 390 pixels wide. CI builds it on pull requests and publishes it to GitHub Pages from `main` (`.github/workflows/website.yml`).
 
+## Chrome extension
+
+`apps/chrome` is Reel for Chrome, a Manifest V3 extension (see ARCHITECTURE.md). From there run `bun install`, then `bun run typecheck`, `bun run test`, `bun run build`, `bun run zip` and `bun run e2e`, which loads the zip into Playwright's Chrome for Testing (`bunx playwright install chromium`); CI runs the same (`.github/workflows/chrome.yml`). Put the extension's own words in `locales/en.yaml`, and list a word the desktop app already has in `shared-keys.txt` instead of copying it; use the tokens in `src/ui/tokens.css`, which must match `apps/reel/ui/theme.go`. Keep the manifest's permissions to the list ARCHITECTURE.md settles.
+
 ## Documentation
 
 - Update a document only when a fact its reader needs changes, and repair what you touch instead of appending to it.

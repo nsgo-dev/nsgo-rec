@@ -1,5 +1,9 @@
 # Changelog
 
+## Chrome (unreleased)
+
+- Reel for Chrome's groundwork (#42): `apps/chrome` builds a Manifest V3 extension with Vite, CRXJS, React and Tailwind CSS. Its manifest asks for `offscreen`, `tabCapture`, `activeTab`, `storage`, `unlimitedStorage` and `downloads` and suggests Alt+Shift+E as the recording shortcut; its icons are drawn from the app icon, and its colors are the desktop app's, which a test checks against `apps/reel/ui/theme.go` and the website. Its words are built by `tools/i18n.ts` from the desktop app's catalog for the keys in `shared-keys.txt` and from its own `locales/en.yaml`, in English for now; a missing key, a placeholder that differs from English or invalid ICU fails the build. The popup shows the recording shortcut Chrome bound, or that there is none, with a link to Chrome's shortcut settings. `chrome.yml` typechecks, tests, builds and packs it, opens the popup of the packed zip in Chrome for Testing, and uploads the zip as an artifact.
+
 ## Unreleased
 
 ## 0.1.1
