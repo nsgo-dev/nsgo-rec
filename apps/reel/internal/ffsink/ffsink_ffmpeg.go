@@ -3,8 +3,8 @@
 package ffsink
 
 import (
+	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-media/mediafile"
 )
@@ -23,8 +23,7 @@ func openPlatformEncoder(path string, codec Codec, w, h, fps, quality int) (enco
 		},
 	})
 	if err != nil {
-		// mediafile has no sentinel for this, only the message newVideoTrack writes (mediafile/tracks.go).
-		if strings.Contains(err.Error(), "no "+string(codec)+" encoder opened") {
+		if errors.Is(err, mediafile.ErrNoEncoder) {
 			return nil, fmt.Errorf("%w: %w", errNoEncoder, err)
 		}
 		return nil, fmt.Errorf("ffsink: %w", err)
