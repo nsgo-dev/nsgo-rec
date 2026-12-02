@@ -160,7 +160,7 @@ func TestCheckFrame(t *testing.T) {
 }
 
 func TestOpenFallback(t *testing.T) {
-	noEncoder := fmt.Errorf("%w: mediafile: no hevc encoder opened: hevc_vaapi: no device", errNoEncoder)
+	noEncoder := fmt.Errorf("%w: mediafile: no encoder opened for hevc: hevc_vaapi: no device", errNoEncoder)
 	other := errors.New("mediafile: permission denied")
 	for _, c := range []struct {
 		name    string
@@ -194,11 +194,14 @@ type fakeEncoder struct {
 	mu       sync.Mutex
 	writes   [][4]byte
 	closed   bool
+	partial  bool
 	aborted  bool
 	failAt   int
 	gate     chan struct{}
 	started  chan struct{}
 	writeErr error
+	// partialErr is what ClosePartial returns, as when the trailer cannot be written.
+	partialErr error
 }
 
 func (f *fakeEncoder) WriteVideo(img image.Image) error {
@@ -214,10 +217,11 @@ func (f *fakeEncoder) WriteVideo(img image.Image) error {
 	f.writes = append(f.writes, [4]byte(img.(*image.RGBA).Pix))
 	return nil
 }
-func (f *fakeEncoder) Close() error    { f.closed = true; return nil }
-func (f *fakeEncoder) Abort() error    { f.aborted = true; return nil }
-func (f *fakeEncoder) Encoder() string { return "fake" }
-func (f *fakeEncoder) Hardware() bool  { return false }
+func (f *fakeEncoder) Close() error        { f.closed = true; return nil }
+func (f *fakeEncoder) ClosePartial() error { f.closed, f.partial = true, true; return f.partialErr }
+func (f *fakeEncoder) Abort() error        { f.aborted = true; return nil }
+func (f *fakeEncoder) Encoder() string     { return "fake" }
+func (f *fakeEncoder) Hardware() bool      { return false }
 
 // useFake makes Open return enc and the wall clock read *clock, until the test ends.
 func useFake(t *testing.T, enc *fakeEncoder, clock *time.Time) {
@@ -398,11 +402,37 @@ func TestSinkEncodeErrorKeepsWrittenFrames(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("Close = %v, want the encode error", err)
 	}
-	if !enc.closed || enc.aborted {
-		t.Fatalf("closed %v, aborted %v; want the file finished", enc.closed, enc.aborted)
+	if !enc.partial || enc.aborted {
+		t.Fatalf("closed partially %v, aborted %v; want the file finished with what was written", enc.partial, enc.aborted)
 	}
 	if len(enc.writes) != 1 || enc.writes[0][0] != 1 || st.Frames != 1 {
 		t.Fatalf("wrote %v (stats %+v), want frame 1 alone", enc.writes, st)
+	}
+}
+
+func TestSinkEncodeErrorReportsAFileItCannotFinish(t *testing.T) {
+	boom, full := errors.New("device lost"), errors.New("disk full")
+	enc := &fakeEncoder{failAt: 2, writeErr: boom, partialErr: full}
+	clock := time.Unix(0, 0)
+	useFake(t, enc, &clock)
+	s, err := Open(Config{Path: filepath.Join(t.TempDir(), "a.mp4"), W: 2, H: 2, FPS: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, v := range []byte{1, 2, 3} {
+		if err := s.Push(solid(v), 2, 2, 8, BGRA, time.Duration(i)*100*time.Millisecond); err != nil {
+			t.Fatalf("Push %d: %v", v, err)
+		}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for s.failure() == nil && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if _, err := s.Close(); !errors.Is(err, boom) || !errors.Is(err, full) {
+		t.Fatalf("Close = %v, want both the encode error and why the file could not be finished", err)
+	}
+	if !enc.partial || enc.aborted {
+		t.Fatalf("closed partially %v, aborted %v", enc.partial, enc.aborted)
 	}
 }
 

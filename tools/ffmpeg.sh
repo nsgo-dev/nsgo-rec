@@ -1,7 +1,7 @@
 #!/bin/bash
 # The one source of the FFmpeg libraries Reel's Windows and Linux builds carry, for CI and the release workflow alike: nsgo-natives.yaml of the nsgo-media version apps/reel/go.mod pins, which nsgo build downloads them by, so bumping nsgo-media moves both workflows with no edit to either.
 #
-#   tools/ffmpeg.sh release                 the nsgo-media release the libraries come from, such as ffmpeg-9.0.2-4
+#   tools/ffmpeg.sh release                 the nsgo-media release the libraries come from, such as ffmpeg-9.0.2-5
 #   tools/ffmpeg.sh libraries <target>      each library of a target such as linux_x64: its name, URL and SHA-256, tab-separated
 #   tools/ffmpeg.sh download <target> <dir> downloads a target's libraries into dir under their names, checking each SHA-256, for NSGO_MEDIA_FFMPEG
 #

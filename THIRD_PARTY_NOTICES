@@ -4,7 +4,7 @@ Reel is licensed under the Apache License 2.0 (LICENSE). It is built with NSGo (
 
 FFmpeg (Windows and Linux builds)
 
-Reel's Windows and Linux builds use libraries of the FFmpeg project (https://ffmpeg.org), version 9.0.2, under the GNU Lesser General Public License version 2.1, built by nsgo-media (github.com/nsgo-dev/nsgo-media, release ffmpeg-9.0.2-4) with only LGPL parts configured and one line patched (ffmpeg.patch). Linked into them:
+Reel's Windows and Linux builds use libraries of the FFmpeg project (https://ffmpeg.org), version 9.0.2, under the GNU Lesser General Public License version 2.1, built by nsgo-media (github.com/nsgo-dev/nsgo-media, release ffmpeg-9.0.2-5) with only LGPL parts configured and one line patched (ffmpeg.patch). Linked into them:
 
 - LAME 3.100, GNU Lesser General Public License version 2.0 or later.
 - libvpx 1.17.0, BSD 3-Clause License.

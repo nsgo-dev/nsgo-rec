@@ -80,6 +80,8 @@ type Stats struct {
 type encoder interface {
 	WriteVideo(image.Image) error
 	Close() error
+	// ClosePartial finishes the file with the frames written before a failed write and returns nil when it kept them, or removes the file and returns why; with no failed write it is Close.
+	ClosePartial() error
 	Abort() error
 	Encoder() string
 	Hardware() bool
@@ -296,7 +298,7 @@ func globEscape(name string) string {
 	return string(out)
 }
 
-// Close writes the frames still queued, shows the last one until now, finishes the file and moves it to Path. It fails, leaving no file, when no frame was pushed or none was written before encoding failed. When encoding failed after frames were written, it asks the encoder to finish the file with them and returns the failure all the same; the file is at Path when the encoder could finish it.
+// Close writes the frames still queued, shows the last one until now, finishes the file and moves it to Path. It fails, leaving no file, when no frame was pushed or none was written before encoding failed. When encoding failed after frames were written, it finishes the file with them and returns the failure all the same; the file is at Path unless the encoder could not finish it, which the error then includes.
 func (s *Sink) Close() (Stats, error) {
 	s.mu.Lock()
 	if s.closed {
@@ -321,8 +323,8 @@ func (s *Sink) Close() (Stats, error) {
 			s.enc.Abort()
 			return s.Stats(), err
 		}
-		// What was written before the failure is worth keeping, as after a GPU reset; an encoder that cannot finish the file says so and removes it. On Windows and Linux mediafile's VideoWriter.Close still removes the file after any failed write, so the take is lost there until this calls VideoWriter.ClosePartial from https://github.com/nsgo-dev/nsgo-media/pull/91.
-		if cerr := s.enc.Close(); cerr != nil {
+		// What was written before the failure is worth keeping, as after a GPU reset: ClosePartial drains the encoder, writes the trailer and keeps the file, and removes it only when no frame reached it or the trailer cannot be written, which it reports.
+		if cerr := s.enc.ClosePartial(); cerr != nil {
 			return s.Stats(), errors.Join(err, cerr)
 		}
 		return s.Stats(), err

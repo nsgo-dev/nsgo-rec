@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -158,8 +157,7 @@ func createVideo(path, codec string, w, h, fps int) (*mediafile.VideoWriter, err
 		})
 	}
 	wr, err := open(codec)
-	// mediafile has no sentinel for this, only the message newVideoTrack writes (mediafile/tracks.go).
-	if err != nil && codec == mediafile.HEVC && strings.Contains(err.Error(), "no hevc encoder opened") {
+	if codec == mediafile.HEVC && errors.Is(err, mediafile.ErrNoEncoder) {
 		wr, err = open(mediafile.H264)
 	}
 	if err != nil {
