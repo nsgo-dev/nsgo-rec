@@ -1,0 +1,124 @@
+// The recordings the extension keeps in its origin private file system (OPFS): recordings/<id>.webm, which the offscreen document's writer appends to one flushed chunk a second, and recordings/<id>.json, its Meta. A recording whose Meta still says "recording" while no recording runs was cut off by a crash; its file holds every chunk written before it, and the popup offers to recover it. What is older than a day goes, as desktop Reel's output.StaleAge, and so does a discarded recording once its Undo window has passed.
+import type { Source } from "./settings";
+import { UNDO_MS } from "./state";
+
+export const DIR = "recordings";
+
+// How old a recording's newest file must be for cleanup to delete it, as desktop Reel's output.StaleAge.
+export const STALE_MS = 24 * 60 * 60 * 1000;
+
+export type Meta = {
+  id: string;
+  // When recording started (after the countdown), in milliseconds since the epoch.
+  createdAt: number;
+  source: Source;
+  mimeType: string;
+  // recording: being written, or cut off if no recording runs; done: stopped normally or recovered; discarded: deleted once discardedAt + UNDO_MS has passed.
+  state: "recording" | "done" | "discarded";
+  durationMs?: number;
+  discardedAt?: number;
+  // Set when the popup recovered the recording after a crash.
+  recovered?: boolean;
+  // The first write error, if one happened: the file is cut short there.
+  error?: string;
+};
+
+// A recording's files as found in the directory: its Meta when readable, the WebM's size, and the newest file's modification time.
+export type Entry = { id: string; meta?: Meta; size: number; lastModified: number };
+
+// A new recording's id, which sorts by time: the start in milliseconds and a random suffix.
+export function newId(now = Date.now()): string {
+  const suffix = crypto.getRandomValues(new Uint8Array(3)).reduce((s, b) => s + b.toString(16).padStart(2, "0"), "");
+  return `${now}-${suffix}`;
+}
+
+export function webmName(id: string): string {
+  return `${id}.webm`;
+}
+
+export async function recordingsDir(): Promise<FileSystemDirectoryHandle> {
+  const root = await navigator.storage.getDirectory();
+  return root.getDirectoryHandle(DIR, { create: true });
+}
+
+// Every recording in the directory, newest first. A file's id is its name up to the first dot, so Chrome's swap files (<id>.json.crswap) count with their recording.
+export async function list(): Promise<Entry[]> {
+  const dir = await recordingsDir();
+  const byId = new Map<string, Entry>();
+  for await (const [name, handle] of dir as unknown as AsyncIterable<[string, FileSystemHandle]>) {
+    if (handle.kind !== "file") continue;
+    const id = name.split(".")[0]!;
+    const entry = byId.get(id) ?? { id, size: 0, lastModified: 0 };
+    const file = await (handle as FileSystemFileHandle).getFile();
+    entry.lastModified = Math.max(entry.lastModified, file.lastModified);
+    if (name === webmName(id)) entry.size = file.size;
+    else if (name === `${id}.json`) entry.meta = parseMeta(await file.text());
+    byId.set(id, entry);
+  }
+  return [...byId.values()].sort((a, b) => b.id.localeCompare(a.id));
+}
+
+function parseMeta(text: string): Meta | undefined {
+  try {
+    const m = JSON.parse(text) as Meta;
+    return m && typeof m.id === "string" && typeof m.state === "string" ? m : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function readMeta(id: string): Promise<Meta | undefined> {
+  const dir = await recordingsDir();
+  const handle = await dir.getFileHandle(`${id}.json`).catch(() => undefined);
+  return handle ? parseMeta(await (await handle.getFile()).text()) : undefined;
+}
+
+export async function writeMeta(meta: Meta): Promise<void> {
+  const dir = await recordingsDir();
+  const writable = await (await dir.getFileHandle(`${meta.id}.json`, { create: true })).createWritable();
+  await writable.write(JSON.stringify(meta));
+  await writable.close();
+}
+
+// Changes a recording's Meta; a recording without a readable one (cut off before it was written) gets one from the file.
+export async function updateMeta(id: string, change: Partial<Meta>): Promise<Meta> {
+  const old = (await readMeta(id)) ?? { id, createdAt: Number(id.split("-")[0]) || Date.now(), source: "tab", mimeType: "video/webm", state: "recording" };
+  const meta: Meta = { ...old, ...change, id };
+  await writeMeta(meta);
+  return meta;
+}
+
+// Deletes every file of a recording.
+export async function remove(id: string): Promise<void> {
+  const dir = await recordingsDir();
+  const names: string[] = [];
+  for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) if (name.split(".")[0] === id) names.push(name);
+  for (const name of names) await dir.removeEntry(name).catch(() => undefined);
+}
+
+// Recordings cut off by a crash, newest first: still "recording" (or without a Meta) while not the one running, and holding at least one chunk.
+export function recoverable(entries: readonly Entry[], active?: string): Entry[] {
+  return entries.filter((e) => e.id !== active && e.size > 0 && (e.meta === undefined || e.meta.state === "recording"));
+}
+
+// What the popup shows of a cut-off recording's length: from its start to the last chunk written, or the length noted when it was discarded, since rewriting its Meta moves its last modification.
+export function interruptedMs(e: Entry): number {
+  if (e.meta?.durationMs !== undefined) return e.meta.durationMs;
+  const start = e.meta?.createdAt ?? Number(e.id.split("-")[0]);
+  return Number.isFinite(start) ? Math.max(0, e.lastModified - start) : 0;
+}
+
+// The recordings to delete at `now`: the stale, and the discarded whose Undo window has passed; never the active one.
+export function toClean(entries: readonly Entry[], now: number, active?: string): string[] {
+  return entries
+    .filter((e) => e.id !== active)
+    .filter((e) => now - e.lastModified > STALE_MS || (e.meta?.state === "discarded" && now - (e.meta.discardedAt ?? 0) >= UNDO_MS))
+    .map((e) => e.id);
+}
+
+// Deletes what toClean picks and returns the ids deleted.
+export async function cleanup(now = Date.now(), active?: string): Promise<string[]> {
+  const ids = toClean(await list(), now, active);
+  for (const id of ids) await remove(id);
+  return ids;
+}
