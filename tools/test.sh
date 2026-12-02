@@ -328,6 +328,15 @@ elif grep -q '^release create\|^release upload\|^release edit' "$GH_STATE/log"; 
 	fail "running publish-chrome-release.sh again does more than look the release up: $(tr '\n' ';' <"$GH_STATE/log")"
 fi
 
+# A release never goes out without notes: an empty notes file stops it before anything is created.
+chrome_state v0.1.1
+: >"$work/empty-notes.md"
+if in_chrome_env "$root/tools/publish-chrome-release.sh" chrome-v0.1.0 "$work/empty-notes.md" "$work/reel-chrome-0.1.0.zip"; then
+	fail "publish-chrome-release.sh publishes with an empty notes file"
+elif grep -q '^release create' "$GH_STATE/log" 2>/dev/null; then
+	fail "publish-chrome-release.sh creates a release before checking its notes"
+fi
+
 # A desktop tag is not taken for a Chrome one.
 chrome_state v0.1.1
 if in_chrome_env "$root/tools/publish-chrome-release.sh" v0.1.2 "$work/notes.md" "$work/reel-chrome-0.1.0.zip"; then
@@ -401,6 +410,10 @@ if [ "$(yq '[.jobs.release.steps[] | select(has("run")) | .run] | to_entries | m
 fi
 if ! grep -q 'tools/release-notes.sh "Chrome' <<<"$(yq '.jobs.release.steps[].run' "$chrome")"; then
 	fail "chrome.yml's release job does not take its notes from CHANGELOG.md's Chrome section"
+fi
+# Without a shell set, GitHub runs a step with bash -e and no pipefail, so piping release-notes.sh into another command would hide its failure and publish empty notes.
+if grep -qE 'tools/release-notes\.sh[^|]*\|' <<<"$(yq '.jobs.release.steps[] | select(has("run")) | select(.shell != "bash") | .run' "$chrome")"; then
+	fail "chrome.yml's release job pipes release-notes.sh without pipefail, which hides a missing Chrome section"
 fi
 if grep -qE 'ffmpeg-[0-9]+\.[0-9]+' <<<"$(yq '.. | select(tag == "!!str")' "$ci" "$release")"; then
 	fail "a workflow names an FFmpeg release instead of reading it with tools/ffmpeg.sh"

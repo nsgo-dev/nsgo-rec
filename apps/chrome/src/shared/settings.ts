@@ -86,9 +86,16 @@ export async function loadSettings(): Promise<Settings & Record<string, unknown>
   return normalize(got[SETTINGS_KEY]);
 }
 
-// Merges change into the stored settings and returns the result.
-export async function saveSettings(change: Partial<Settings>): Promise<Settings> {
-  const next = normalize({ ...(await loadSettings()), ...change });
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
+// The page's saves, one after another: a save reads the stored document, merges and writes it back, so two that overlapped would both read the same document and the second would drop the first one's change.
+let saving: Promise<unknown> = Promise.resolve();
+
+// Merges change into the stored settings and returns the result. Saves from one page run in the order they were made, each reading what the one before it wrote; a failed save does not stop the ones after it.
+export function saveSettings(change: Partial<Settings>): Promise<Settings> {
+  const save = saving.then(async () => {
+    const next = normalize({ ...(await loadSettings()), ...change });
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
+  });
+  saving = save.catch(() => undefined);
+  return save;
 }

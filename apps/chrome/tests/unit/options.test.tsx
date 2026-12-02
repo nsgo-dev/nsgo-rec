@@ -52,8 +52,11 @@ test("the microphone is on only with the permission, and a block points to Chrom
   expect(text(render({}, { mic: "denied" }))).toContain("The microphone is blocked for Reel. Open settings");
 });
 
-test("the privacy link shows the site and is named for screen readers", () => {
-  expect(render()).toContain('aria-label="Privacy policy" aria-describedby="privacy-sub"');
+test("the privacy link shows the site and is named by its row's label and that address", () => {
+  const html = render();
+  expect(html).toContain('<span id="privacy-label" class="text-[13px] text-ink">Privacy policy</span>');
+  expect(html).toMatch(/<button id="privacy-link"[^>]* aria-labelledby="privacy-label privacy-link" aria-describedby="privacy-sub"[^>]*>reel\.nsgo\.dev<\/button>/);
+  expect(html).not.toMatch(/<button id="privacy-link"[^>]* aria-label=/);
 });
 
 test("without a shortcut the row says so and offers to set one", () => {

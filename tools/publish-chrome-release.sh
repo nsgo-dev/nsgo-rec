@@ -19,6 +19,10 @@ chrome-v*) ;;
 	exit 2
 	;;
 esac
+[ -s "$notes" ] || {
+	echo "The notes file $notes is missing or empty; a release never goes out without notes" >&2
+	exit 1
+}
 for file in "$@"; do
 	[ -f "$file" ] || {
 		echo "$file is missing" >&2

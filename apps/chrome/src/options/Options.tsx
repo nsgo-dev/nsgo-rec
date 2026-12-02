@@ -94,9 +94,9 @@ export function Options({ t, settings, micPermission, shortcut, actions }: Optio
       </Group>
 
       <Group title={t("settingsAbout")} id="about">
-        <Row label={t("optionsPrivacy")} sub={t("optionsPrivacySub")} subId="privacy-sub">
-          {/* The site's address, which is not translated, says where the link goes; the row's label names it for screen readers. */}
-          <Button kind="link" onClick={actions.openPrivacy} label={t("optionsPrivacy")} describedBy="privacy-sub" testId="privacy">
+        <Row label={t("optionsPrivacy")} labelId="privacy-label" sub={t("optionsPrivacySub")} subId="privacy-sub">
+          {/* The site's address, which is not translated, says where the link goes. Its name is the row's label followed by that address, so the words on screen stay part of it for speech control. */}
+          <Button kind="link" onClick={actions.openPrivacy} id="privacy-link" labelledBy="privacy-label privacy-link" describedBy="privacy-sub" testId="privacy">
             reel.nsgo.dev
           </Button>
         </Row>
@@ -117,7 +117,7 @@ function Group({ title, id, children }: { title: string; id: string; children: R
 }
 
 // A setting's row: its label (and a second line) on the left, its control on the right, which moves under the label when the two do not fit side by side.
-function Row({ label, sub, subId, htmlFor, children }: { label: string; sub?: string; subId?: string; htmlFor?: string; children: ReactNode }) {
+function Row({ label, labelId, sub, subId, htmlFor, children }: { label: string; labelId?: string; sub?: string; subId?: string; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 py-1">
       <div className="flex min-w-0 flex-col">
@@ -126,7 +126,9 @@ function Row({ label, sub, subId, htmlFor, children }: { label: string; sub?: st
             {label}
           </label>
         ) : (
-          <span className="text-[13px] text-ink">{label}</span>
+          <span id={labelId} className="text-[13px] text-ink">
+            {label}
+          </span>
         )}
         {sub && (
           <span id={subId} className="text-[12px] text-muted">

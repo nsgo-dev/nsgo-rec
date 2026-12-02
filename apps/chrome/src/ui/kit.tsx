@@ -10,6 +10,9 @@ type ButtonProps = {
   describedBy?: string;
   // The accessible name, when the visible text alone does not say what the button does.
   label?: string;
+  // The ids of the elements that name the button, for a name that has to keep its visible text (WCAG 2.5.3) and add the row's label to it.
+  labelledBy?: string;
+  id?: string;
   disabled?: boolean;
   ref?: Ref<HTMLButtonElement>;
 };
@@ -21,9 +24,9 @@ const BUTTON: Record<NonNullable<ButtonProps["kind"]>, string> = {
   link: "shrink-0 rounded-xs px-1.5 py-0.5 font-medium text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent active:text-accent-pressed",
 };
 
-export function Button({ kind = "secondary", onClick, children, className = "", testId, describedBy, label, disabled, ref }: ButtonProps) {
+export function Button({ kind = "secondary", onClick, children, className = "", testId, describedBy, label, labelledBy, id, disabled, ref }: ButtonProps) {
   return (
-    <button ref={ref} type="button" onClick={onClick} data-testid={testId} aria-label={label} aria-describedby={describedBy} disabled={disabled} className={`cursor-pointer text-[13px] disabled:cursor-default disabled:opacity-45 ${BUTTON[kind]} ${className}`}>
+    <button ref={ref} id={id} type="button" onClick={onClick} data-testid={testId} aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy} disabled={disabled} className={`cursor-pointer text-[13px] disabled:cursor-default disabled:opacity-45 ${BUTTON[kind]} ${className}`}>
       {children}
     </button>
   );
