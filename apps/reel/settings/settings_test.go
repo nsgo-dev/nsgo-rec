@@ -281,3 +281,21 @@ func TestZoomDefaults(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeKeepsOnlyReelsLanguages(t *testing.T) {
+	for _, l := range Languages {
+		s := Defaults()
+		s.Language = l.Tag
+		if got := s.Normalize().Language; got != l.Tag {
+			t.Errorf("Normalize changed language %q to %q", l.Tag, got)
+		}
+	}
+	s := Defaults()
+	s.Language = "xx"
+	if got := s.Normalize().Language; got != "" {
+		t.Errorf("Normalize kept language %q", got)
+	}
+	if len(Languages) != 16 {
+		t.Errorf("%d languages, want the website's 16", len(Languages))
+	}
+}
