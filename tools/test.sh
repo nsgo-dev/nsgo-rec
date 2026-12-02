@@ -87,7 +87,7 @@ unset NSGO_NATIVES
 
 # ---- tools/publish-release.sh ----
 
-# A stand-in for gh's release commands: $GH_STATE/release holds "draft" or "published" once the release exists, $GH_STATE/assets/ its files, and $GH_STATE/log every call. GH_FAIL_UPLOAD names a file whose upload fails.
+# A stand-in for gh's release commands: $GH_STATE/release holds "draft" or "published" once the release exists, $GH_STATE/assets/ its files, and $GH_STATE/log every call. GH_FAIL_UPLOAD names a file whose upload fails; as with gh, --clobber has deleted the asset of that name by then.
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'EOF'
 #!/bin/bash
@@ -100,7 +100,9 @@ shift 3
 case $command in
 	view)
 		[ -f "$GH_STATE/release" ] || { echo "release not found" >&2; exit 1; }
-		echo "$tag"
+		[[ " $* " == *" --json isDraft,assets --jq .isDraft, .assets[].name "* ]] || { echo "unexpected gh release view $*" >&2; exit 2; }
+		if [ "$(cat "$GH_STATE/release")" = draft ]; then echo true; else echo false; fi
+		ls "$GH_STATE/assets"
 		;;
 	create)
 		[ ! -f "$GH_STATE/release" ] || { echo "a release with the same tag name already exists: $tag" >&2; exit 1; }
@@ -112,11 +114,15 @@ case $command in
 		[ -f "$GH_STATE/release" ] || { echo "release not found" >&2; exit 1; }
 		file=$1
 		name=$(basename "$file")
-		[ "$name" != "${GH_FAIL_UPLOAD:-}" ] || { echo "upload of $name failed" >&2; exit 1; }
-		if [ -f "$GH_STATE/assets/$name" ] && [[ " $* " != *" --clobber "* ]]; then
-			echo "asset under the same name already exists: [$name]" >&2
-			exit 1
+		if [ -f "$GH_STATE/assets/$name" ]; then
+			if [[ " $* " != *" --clobber "* ]]; then
+				echo "asset under the same name already exists: [$name]" >&2
+				exit 1
+			fi
+			# gh deletes the existing asset before it uploads the new one.
+			rm "$GH_STATE/assets/$name"
 		fi
+		[ "$name" != "${GH_FAIL_UPLOAD:-}" ] || { echo "upload of $name failed" >&2; exit 1; }
 		cp "$file" "$GH_STATE/assets/$name"
 		;;
 	edit)
@@ -178,12 +184,38 @@ if [ "$(grep -c '^release create' "$GH_STATE/log" || true)" -ne 1 ]; then
 	fail "running publish-release.sh again creates the release a second time"
 fi
 
-# A run that failed after publishing, as on rebuilding the website, succeeds again on the published release.
-if ! publish; then
+# A run that failed after publishing, as on rebuilding the website, succeeds again on the published release without touching the files it has or marking it latest again. The re-run's build differs from the published one, and an upload over a published file that failed would leave the release without it.
+cp -R "$work/packages" "$work/published"
+for file in "$work"/packages/*; do
+	printf 'rebuilt' >>"$file"
+done
+: >"$GH_STATE/log"
+if ! GH_FAIL_UPLOAD=appcast-linux_x64.xml publish; then
 	fail "running publish-release.sh on a published release fails"
-elif [ "$(cat "$GH_STATE/release")" != published ] || ! assets_complete; then
-	fail "running publish-release.sh on a published release leaves it incomplete"
+elif [ "$(cat "$GH_STATE/release")" != published ]; then
+	fail "running publish-release.sh on a published release unpublishes it"
 fi
+for file in "$work"/published/*; do
+	cmp -s "$file" "$GH_STATE/assets/$(basename "$file")" || fail "running publish-release.sh on a published release replaces or loses $(basename "$file")"
+done
+if grep -q '^release upload\|^release edit' "$GH_STATE/log"; then
+	fail "running publish-release.sh on a published release with every file uploads or edits: $(grep '^release upload\|^release edit' "$GH_STATE/log" | tr '\n' ';')"
+fi
+
+# A published release that lacks a file gets only that file, without --clobber.
+rm -f "$GH_STATE/assets/reel-0.2.0-linux-x64.deb"
+: >"$GH_STATE/log"
+if ! publish; then
+	fail "running publish-release.sh on a published release that lacks a file fails"
+elif ! cmp -s "$work/packages/reel-0.2.0-linux-x64.deb" "$GH_STATE/assets/reel-0.2.0-linux-x64.deb"; then
+	fail "running publish-release.sh on a published release does not upload the file it lacks"
+elif [ "$(grep -c '^release upload' "$GH_STATE/log" || true)" -ne 1 ] || grep -q -- '--clobber\|^release edit' "$GH_STATE/log"; then
+	fail "running publish-release.sh on a published release that lacks a file does more than upload it: $(tr '\n' ';' <"$GH_STATE/log")"
+fi
+rm -rf "$work/published"
+for file in reel-0.2.0-macos-arm64.dmg reel-0.2.0-linux-x64.deb appcast-linux_x64.xml; do
+	printf '%s' "$file" >"$work/packages/$file"
+done
 
 # A failure to look the release up other than its absence is not taken for a missing release.
 new_state
