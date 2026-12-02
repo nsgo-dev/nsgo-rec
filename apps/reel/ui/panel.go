@@ -62,6 +62,9 @@ const (
 	fontHeavy core.FontWeight = 800
 )
 
+// panelHidesOnBlur is what the quick panel passes as HideOnBlur, so it hides, and then closes, as it loses the focus. It is always true in the app; only TestQuickPanelShot turns it off, because on a -target run the test app cannot keep the focus from the other apps on the desktop: when one takes it, the panel hides and closes under the test before its screenshot (https://github.com/nsgo-dev/nsgo/issues/2928).
+var panelHidesOnBlur = true
+
 // QuickPanel is the menu bar icon's panel: the record button with its shortcut, the mode (screen, window or region), the recordings saved last and the save folder.
 type QuickPanel struct {
 	app *core.Scope
@@ -116,7 +119,7 @@ func (p *QuickPanel) Close() {
 func (p *QuickPanel) open(anchor core.Bounds) {
 	at, caret, placed := p.place(anchor)
 	p.caret = caret
-	w := desktop.OpenPanel(p.app, desktop.PanelOptions{Width: panelWidth, Height: panelMaxHeight, FitContent: true, Transparent: true, HideOnBlur: true, ExcludeFromCapture: excludeFromCapture}, p.content)
+	w := desktop.OpenPanel(p.app, desktop.PanelOptions{Width: panelWidth, Height: panelMaxHeight, FitContent: true, Transparent: true, HideOnBlur: panelHidesOnBlur, ExcludeFromCapture: excludeFromCapture}, p.content)
 	if w == nil {
 		return
 	}

@@ -332,8 +332,12 @@ func TestQuickPanelShot(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	h, p := startPanelShot(t, s, nsgotest.UserDirs(map[core.StandardDir]string{core.VideosDir: filepath.Join(home, "Movies")}))
+	// On a target the panel takes the focus from the app in front, which can take it back at any moment: the panel then hides, and Reel closes it, before or even during the screenshot. The test keeps it open instead.
+	panelHidesOnBlur = false
+	t.Cleanup(func() { panelHidesOnBlur = true })
 	// nsgotest cannot click the tray on a desktop target, so the test opens the panel itself (https://github.com/nsgo-dev/nsgo/issues/2880).
 	h.do(func() { p.Toggle(core.Bounds{}) })
+	h.app.WaitUntil(wait, func() bool { return panelCount(h) == 1 })
 	panel := h.app.Surface("id:panel")
 	panel.WaitFor("text:00:10 · Just now", wait)
 	panel.Screenshot("tray/panel-default")
