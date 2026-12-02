@@ -17,6 +17,7 @@ It sits between the macOS screenshot toolbar, which only saves `.mov` and hides 
 - A processing panel opens when you stop: name the recording, trim the start and end, then save as MP4 or as a GIF at 10, 15 or 24 fps and 100, 75, 50 or 25% of the size. Save puts the file in `~/Movies/Reel` (or the folder you choose) and shows it in Finder, numbering a taken name " 2", " 3"; you can also Save As, copy the file, or drag it out.
 - Zoom: the panel zooms in where you clicked while recording (Auto-zoom on clicks, on by default), and a zoom track under the timeline shows each zoom, which you can select, resize by its edges, set to 1.25×, 1.5× or 2×, remove, or add at the playhead. Press ⌥⇧Z while recording to mark a zoom on the pointer; the floating bar flashes a zoom icon to confirm it. The preview plays the zoom and the saved MP4 or GIF follows it. Clicks and marks are recorded on macOS; on Windows and Linux they come with those ports, and zooms can be added by hand.
 - Remembers the last region and the last mode.
+- Speaks 16 languages: English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, Brazilian Portuguese, French, German, Russian, Italian, Turkish, Indonesian, Vietnamese, Thai and Polish. It follows the system's language, or the one you choose in Settings › Language.
 
 ## Requirements
 
