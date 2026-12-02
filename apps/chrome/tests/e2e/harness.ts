@@ -222,3 +222,34 @@ export function play(l: Launched, id: string): Promise<{ width: number; height: 
 export function offscreenCount(l: Launched): Promise<number> {
   return l.ext.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT] })).length);
 }
+
+// A file in the extension's OPFS recordings directory, read out: a recording's WebM or an export beside it.
+export async function opfsBytes(l: Launched, name: string): Promise<Uint8Array | null> {
+  const b64 = await l.ext.evaluate(async (name) => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("recordings");
+    const handle = await dir.getFileHandle(name).catch(() => null);
+    if (!handle) return null;
+    const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }, name);
+  return b64 === null ? null : Uint8Array.from(Buffer.from(b64, "base64"));
+}
+
+// The names in the extension's OPFS recordings directory that start with prefix, sorted.
+export function opfsNames(l: Launched, prefix: string): Promise<string[]> {
+  return l.ext.evaluate(async (prefix) => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("recordings");
+    const names: string[] = [];
+    for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) if (name.startsWith(prefix)) names.push(name);
+    return names.sort();
+  }, prefix);
+}
+
+// The editor tab for recording id, once its title field shows: the worker or the popup opens it.
+export async function editorPage(l: Launched, id: string): Promise<Page> {
+  const page = await waitFor(`the editor for ${id}`, async () => l.ctx.pages().find((p) => p.url().includes(`/src/editor/index.html?id=${id}`)));
+  await page.getByTestId("title").waitFor({ timeout: 20_000 });
+  return page;
+}

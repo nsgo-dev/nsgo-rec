@@ -2,20 +2,21 @@
 import { expect, test } from "bun:test";
 import { enoughSpace, MIN_FREE_BYTES } from "../../src/background/space";
 import { MIME_TYPES, pickMimeType } from "../../src/offscreen/recorder";
-import { interruptedMs, newId, recoverable, STALE_MS, toClean, type Entry, type Meta } from "../../src/shared/recordings";
+import { interruptedMs, list, newId, recoverable, STALE_MS, toClean, type Entry, type Meta } from "../../src/shared/recordings";
 import { defaults, normalize } from "../../src/shared/settings";
 import { activeId, badgeText, isActive, parseState, UNDO_MS, type RecState } from "../../src/shared/state";
 import { badgeClock, clock } from "../../src/shared/time";
 
-test("settings default to desktop Reel's countdown and a tab with its sound", () => {
-  expect(defaults()).toEqual({ countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false });
+test("settings default to desktop Reel's countdown and GIF options, a tab with its sound, and WebM", () => {
+  expect(defaults()).toEqual({ countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false, format: "webm", gifFPS: 15, gifScale: 50 });
   expect(normalize(undefined)).toEqual(defaults());
   expect(normalize("nonsense")).toEqual(defaults());
   expect(normalize([1, 2])).toEqual(defaults());
 });
 
 test("settings keep the choices offered and replace the rest", () => {
-  expect(normalize({ countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true })).toEqual({ countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true });
+  const all = { countdown: 5, lastCountdown: 3, source: "screen", tabAudio: false, microphone: true, format: "gif", gifFPS: 24, gifScale: 25 };
+  expect(normalize(all)).toEqual(all as never);
   expect(normalize({ countdown: 0 }).countdown).toBe(0);
   // Only desktop Reel's countdowns, 0, 3 and 5.
   expect(normalize({ countdown: 4 }).countdown).toBe(3);
@@ -23,10 +24,13 @@ test("settings keep the choices offered and replace the rest", () => {
   expect(normalize({ lastCountdown: 7 }).lastCountdown).toBe(0);
   expect(normalize({ source: "region" }).source).toBe("tab");
   expect(normalize({ tabAudio: "yes", microphone: 1 })).toMatchObject({ tabAudio: true, microphone: false });
+  // Only desktop Reel's GIF choices, and the extension's three formats.
+  expect(normalize({ format: "mov", gifFPS: 30, gifScale: 60 })).toMatchObject({ format: "webm", gifFPS: 15, gifScale: 50 });
+  expect(normalize({ format: "mp4", gifFPS: "10" })).toMatchObject({ format: "mp4", gifFPS: 15 });
 });
 
 test("settings keep keys this version does not know, such as desktop Reel's or a newer extension's", () => {
-  expect(normalize({ format: "gif", gifFPS: 15, countdown: 0 })).toMatchObject({ format: "gif", gifFPS: 15, countdown: 0 });
+  expect(normalize({ fps: 60, zoomScale: 150, countdown: 0 })).toMatchObject({ fps: 60, zoomScale: 150, countdown: 0 });
 });
 
 test("clock is desktop Reel's mm:ss, h:mm:ss from an hour", () => {
@@ -124,6 +128,49 @@ test("cleanup takes what is a day old and the discarded past their Undo window, 
     entry("active", meta("active", "discarded", { discardedAt: now - 60_000 }), 1, now - STALE_MS - 1),
   ];
   expect(toClean(entries, now, "active").sort()).toEqual(["stale", "stale-cut", "undo-over"]);
+});
+
+// A recordings directory of files whose text reads fail the first `fails` times, as a File taken before another page replaced the file does (NotReadableError).
+function fakeDir(files: Record<string, { text: string; size?: number; fails?: number }>): FileSystemDirectoryHandle {
+  const handle = (name: string) => {
+    const f = files[name]!;
+    return {
+      kind: "file",
+      getFile: async () => ({
+        size: f.size ?? f.text.length,
+        lastModified: now,
+        text: async () => {
+          if ((f.fails ?? 0) > 0) {
+            f.fails!--;
+            throw new DOMException("the file changed", "NotReadableError");
+          }
+          return f.text;
+        },
+      }),
+    };
+  };
+  return {
+    async *[Symbol.asyncIterator]() {
+      for (const name of Object.keys(files)) yield [name, handle(name)];
+    },
+    getFileHandle: async (name: string) => handle(name),
+  } as unknown as FileSystemDirectoryHandle;
+}
+
+test("a Meta replaced while it is listed is read again, and one still unreadable is neither recovered nor cleaned up", async () => {
+  const done = JSON.stringify(meta("kept", "done"));
+  const once = await list(fakeDir({ "kept.webm": { text: "", size: 1000 }, "kept.json": { text: done, fails: 1 } }));
+  expect(once).toEqual([{ id: "kept", meta: meta("kept", "done"), size: 1000, lastModified: now }]);
+  expect(recoverable(once)).toEqual([]);
+
+  const never = await list(fakeDir({ "kept.webm": { text: "", size: 1000 }, "kept.json": { text: done, fails: 2 } }));
+  expect(never).toEqual([{ id: "kept", metaUnreadable: true, size: 1000, lastModified: now }]);
+  expect(recoverable(never)).toEqual([]);
+  expect(toClean(never.map((e) => ({ ...e, lastModified: now - STALE_MS - 1 })), now)).toEqual([]);
+
+  // A Meta that reads but does not parse is one cut off while it was written: the recording is offered for recovery.
+  const torn = await list(fakeDir({ "cut.webm": { text: "", size: 1000 }, "cut.json": { text: "{" } }));
+  expect(recoverable(torn).map((e) => e.id)).toEqual(["cut"]);
 });
 
 test("a recording starts only with room for a few minutes of it", () => {

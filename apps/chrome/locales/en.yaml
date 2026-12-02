@@ -65,3 +65,21 @@ permissionAllow:
 permissionGranted:
   message: The microphone is ready. You can close this tab.
   description: The permission page once the user allowed the microphone.
+
+# ---- Editor ----
+
+editorShowInFolder:
+  message: Show in folder
+  description: A link in the editor, after "Saved to Reel", that shows the saved file in the computer's file manager. Short.
+editorOpusNotice:
+  message: This browser can't encode AAC, so the MP4's sound is Opus. A few players can't play it.
+  description: A note in the editor when MP4 is chosen and the browser (Chrome on Linux) has no AAC encoder; the MP4 gets Opus sound instead. Keep MP4, AAC and Opus as they are.
+editorNoEncoder:
+  message: This browser can't encode {format}.
+  description: A note in the editor when the browser has no encoder for the chosen format; {format} is WebM or MP4, which stay as they are. Save is unavailable then.
+editorGifLarge:
+  message: "This GIF could be about {size}. A shorter range, a lower frame rate or a smaller size makes it smaller."
+  description: A warning in the editor before exporting a GIF estimated larger than 50 MB; {size} is the estimate, as "≈ 64.0 MB" (sizeApprox).
+editorMissing:
+  message: This recording is no longer here. Reel keeps recordings for a day.
+  description: What the editor shows when the recording it was opened for was deleted, as recordings are a day after they were made.

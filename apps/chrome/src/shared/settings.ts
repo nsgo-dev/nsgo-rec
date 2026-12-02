@@ -10,6 +10,15 @@ export const SOURCES: readonly Source[] = ["tab", "window", "screen"];
 // The countdown choices in seconds, as settings.Countdowns.
 export const COUNTDOWNS = [0, 3, 5] as const;
 
+// What the editor exports to: WebM, the recording's own container and the fastest; MP4 (H.264), which every player opens; or an animated GIF. Desktop Reel's format offers mp4 and gif under the same key.
+export type Format = "webm" | "mp4" | "gif";
+
+export const FORMATS: readonly Format[] = ["webm", "mp4", "gif"];
+
+// A GIF's frame rates and sizes in percent of the recording's, as settings.GIFFPSs and settings.GIFScales.
+export const GIF_FPS = [10, 15, 24] as const;
+export const GIF_SCALES = [100, 75, 50, 25] as const;
+
 export type Settings = {
   // Seconds counted down on the toolbar badge before recording starts: 0, 3 or 5.
   countdown: number;
@@ -21,13 +30,19 @@ export type Settings = {
   tabAudio: boolean;
   // Mix in the microphone; needs the permission the permission page asks for.
   microphone: boolean;
+  // The format the editor starts with.
+  format: Format;
+  // A GIF's frames per second and size in percent, as desktop Reel's gifFPS and gifScale.
+  gifFPS: number;
+  gifScale: number;
 };
 
 export function defaults(): Settings {
-  return { countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false };
+  return { countdown: 3, lastCountdown: 0, source: "tab", tabAudio: true, microphone: false, format: "webm", gifFPS: 15, gifScale: 50 };
 }
 
 const isCountdown = (v: unknown): v is number => (COUNTDOWNS as readonly unknown[]).includes(v);
+const isIn = (choices: readonly number[], v: unknown): v is number => choices.includes(v as number);
 
 // Every field of raw that a choice offers, the default for the rest; keys this version does not know are kept, so an older extension never drops a newer one's settings.
 export function normalize(raw: unknown): Settings & Record<string, unknown> {
@@ -40,6 +55,9 @@ export function normalize(raw: unknown): Settings & Record<string, unknown> {
     source: SOURCES.includes(r.source as Source) ? (r.source as Source) : d.source,
     tabAudio: typeof r.tabAudio === "boolean" ? r.tabAudio : d.tabAudio,
     microphone: typeof r.microphone === "boolean" ? r.microphone : d.microphone,
+    format: FORMATS.includes(r.format as Format) ? (r.format as Format) : d.format,
+    gifFPS: isIn(GIF_FPS, r.gifFPS) ? r.gifFPS : d.gifFPS,
+    gifScale: isIn(GIF_SCALES, r.gifScale) ? r.gifScale : d.gifScale,
   };
 }
 

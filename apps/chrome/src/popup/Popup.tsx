@@ -1,8 +1,8 @@
 import type { Translate } from "../shared/i18n";
-import { interruptedMs, type Entry } from "../shared/recordings";
+import { interruptedMs, title, type Entry } from "../shared/recordings";
 import { COUNTDOWNS, type Settings, type Source } from "../shared/settings";
 import type { RecState } from "../shared/state";
-import { clock } from "../shared/time";
+import { clock, relativeTime } from "../shared/time";
 import { Button, Segmented, Switch } from "../ui/kit";
 
 export type PopupActions = {
@@ -19,6 +19,8 @@ export type PopupActions = {
   forget: (entry: Entry) => void;
   unforget: (id: string) => void;
   openShortcuts: () => void;
+  // Opens a recent recording in the editor.
+  open: (id: string) => void;
 };
 
 export type PopupProps = {
@@ -29,6 +31,8 @@ export type PopupProps = {
   micPermission: PermissionState;
   // Recordings cut off by a crash, newest first.
   interrupted: readonly Entry[];
+  // The recordings kept last, newest first, at most three.
+  recent: readonly Entry[];
   // The cut-off recording discarded last, while its Undo window lasts.
   forgotten: { id: string; durationMs: number } | null;
   // The recording shortcut as Chrome bound it, or null when it has none.
@@ -66,7 +70,7 @@ export function Popup(p: PopupProps) {
   );
 }
 
-function Idle({ t, state, settings, micPermission, interrupted, forgotten, actions }: PopupProps & { state: Extract<RecState, { phase: "idle" }> }) {
+function Idle({ t, state, settings, micPermission, interrupted, forgotten, recent, now, actions }: PopupProps & { state: Extract<RecState, { phase: "idle" }> }) {
   const sources: { value: Source; label: string }[] = [
     { value: "tab", label: t("popupSourceTab") },
     { value: "window", label: t("modeWindow") },
@@ -128,7 +132,29 @@ function Idle({ t, state, settings, micPermission, interrupted, forgotten, actio
       <Button kind="rec" className="h-10" onClick={actions.start} testId="start">
         {t("panelRecord")}
       </Button>
+      {recent.length > 0 && <Recent t={t} recent={recent} now={now} open={actions.open} />}
     </>
+  );
+}
+
+// The recordings kept last, as desktop Reel's quick panel lists them: each opens in the editor.
+function Recent({ t, recent, now, open }: { t: Translate; recent: readonly Entry[]; now: number; open: (id: string) => void }) {
+  return (
+    <section className="flex flex-col gap-1" aria-labelledby="recent" data-testid="recent">
+      <h2 id="recent" className="px-1 text-[12px] font-semibold text-muted">
+        {t("panelRecent")}
+      </h2>
+      <ul className="flex flex-col overflow-hidden rounded-s border border-line bg-card">
+        {recent.map((e) => (
+          <li key={e.id} className="border-line not-first:border-t">
+            <button type="button" onClick={() => open(e.id)} data-testid="recent-item" className="flex w-full cursor-pointer flex-col items-start gap-0.5 px-3.5 py-2 text-left hover:bg-hover-tint focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+              <span className="w-full truncate text-[13px] font-medium text-ink">{title(e)}</span>
+              <span className="font-mono text-[11px] text-muted">{t("panelRecentMeta", { duration: clock(e.meta?.durationMs ?? 0), when: relativeTime(t, now, e.meta?.createdAt ?? 0) })}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
