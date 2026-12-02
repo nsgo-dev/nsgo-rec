@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Reel spike",
+  "version": "0.0.0",
+  "minimum_chrome_version": "116",
+  "description": "Probes for the Reel for Chrome spike (#41); not shipped.",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Reel spike" },
+  "commands": {
+    "toggle-recording": {
+      "suggested_key": { "default": "Alt+Shift+E" },
+      "description": "Start or stop recording"
+    }
+  },
+  "permissions": ["offscreen", "tabCapture", "activeTab", "storage", "unlimitedStorage", "downloads"],
+  "optional_permissions": ["desktopCapture"]
+}
