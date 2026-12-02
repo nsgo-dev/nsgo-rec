@@ -90,6 +90,43 @@ func TestPickerTargetsSkipTheOverlay(t *testing.T) {
 	}
 }
 
+func TestPickedRecordingKnowsTheDisplays(t *testing.T) {
+	u := startCaps(t, recorderfake.CapsWayland, noCountdown())
+	u.do(func() { u.c.StartSelect(recorder.TargetDisplay) })
+	u.recorded()
+	want := []recorder.Display{{ID: "1", Frame: geom.Rect{W: 1440, H: 900}}, {ID: "2", Frame: geom.Rect{X: 1440, Y: -180, W: 1920, H: 1080}}}
+	if got := u.rec.Last().Options.Displays; !slices.Equal(got, want) {
+		t.Fatalf("Start was given displays %+v, want %+v", got, want)
+	}
+}
+
+func TestRestartPickedSkipsTheCountdown(t *testing.T) {
+	for _, kind := range []recorder.TargetKind{recorder.TargetDisplay, recorder.TargetWindow} {
+		t.Run(kind.String(), func(t *testing.T) {
+			s := settings.Defaults()
+			s.Countdown = 3
+			u := startCaps(t, recorderfake.CapsWayland, s)
+			u.do(func() { u.c.StartSelect(kind) })
+			first := u.recorded()
+			sess := u.rec.Last()
+			counted := false
+			u.do(func() {
+				u.c.Restart()
+				counted = u.state() == StateCountdown
+			})
+			if counted {
+				t.Fatal("Restart counted down before reopening the system's picker")
+			}
+			// No time passes: a countdown would hold the second start for three seconds.
+			u.app.WaitUntil(wait, func() bool { return u.rec.Count() == 2 && u.state() == StateRecording })
+			if got := u.rec.Last().Target; got != first {
+				t.Fatalf("restart recorded %+v, want %+v", got, first)
+			}
+			u.app.WaitUntil(wait, func() bool { return sess.State() == recorderfake.Canceled })
+		})
+	}
+}
+
 func TestDismissedPickerIsSilent(t *testing.T) {
 	u := startCaps(t, recorderfake.CapsWayland, noCountdown())
 	var shown []string
@@ -189,6 +226,44 @@ func TestRegionOnAStill(t *testing.T) {
 	}
 	if n := len(u.surfaces(nsgotest.SurfacePanel)); n != 0 {
 		t.Fatalf("%d panels show over a recording where panels cannot be placed", n)
+	}
+}
+
+func TestRegionOnTheStillOfThePickedDisplay(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		picked string
+		want   recorder.Target
+		size   string
+	}{
+		// The portal's picker let the user pick the second display, though Reel asked for the main one: the picker opens over it and the region is its.
+		{"another display", "2", recorder.Target{Kind: recorder.TargetRegion, DisplayID: "2", Rect: geom.Rect{X: 100, Y: 80, W: 200, H: 120}, Scale: 1}, "200 × 120"},
+		// The recorder could not tell which display it cast: the one asked for is assumed.
+		{"unmatched", "", recorder.Target{Kind: recorder.TargetRegion, DisplayID: "1", Rect: geom.Rect{X: 100, Y: 80, W: 200, H: 120}, Scale: 2}, "400 × 240"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			u := startCaps(t, recorderfake.CapsWayland, noCountdown())
+			var hint string
+			var given []recorder.Display
+			u.rec.StillPick = func(h string, d []recorder.Display) string {
+				hint, given = h, d
+				return c.picked
+			}
+			u.selectKind(recorder.TargetRegion)
+			w := u.stillWindow()
+			want := []recorder.Display{{ID: "1", Frame: geom.Rect{W: 1440, H: 900}}, {ID: "2", Frame: geom.Rect{X: 1440, Y: -180, W: 1920, H: 1080}}}
+			if hint != "1" || !slices.Equal(given, want) {
+				t.Fatalf("Still was asked for %q among %+v, want \"1\" among %+v", hint, given, want)
+			}
+			w.DragAt("id:still", core.Point{X: 100, Y: 80}, core.Point{X: 200, Y: 120})
+			if txt := strings.Join(w.Texts(), " "); !strings.Contains(txt, c.size) {
+				t.Fatalf("size label %q, want %q", txt, c.size)
+			}
+			w.Key("enter")
+			if got := u.recorded(); got != c.want {
+				t.Fatalf("target = %+v, want %+v", got, c.want)
+			}
+		})
 	}
 }
 

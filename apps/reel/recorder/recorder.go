@@ -85,6 +85,8 @@ type Options struct {
 	SystemAudio, Microphone bool
 	// OutPath is the MP4 file to write. Its directory must exist; the file must not.
 	OutPath string
+	// Displays are the displays the UI knows, for a recorder whose system picker chooses the display (Caps.PickDisplay): it tells by them which one the user picked, and remembers the choice under that display's ID rather than Target.DisplayID's. Others ignore it.
+	Displays []Display
 	// Input records the pointer's moves and clicks, where Caps.Input reports that the Recorder can, to the sidecar at input.Path(OutPath), which Stop completes and Cancel deletes; Session.Mark adds zoom marks to it. Failing to record them is logged and never fails the recording.
 	Input bool
 }
@@ -99,6 +101,14 @@ type WindowInfo struct {
 	Frame geom.Rect
 	// DisplayID is the display holding the largest part of the window.
 	DisplayID string
+}
+
+// Display is a display as the UI knows it, for a recorder whose system picker chooses the display to name the one chosen.
+type Display struct {
+	// ID is the display's core.DisplayInfo.ID.
+	ID string
+	// Frame is its frame in global points, geom.FromBounds of core.DisplayInfo.Frame.
+	Frame geom.Rect
 }
 
 // Stats is a running recording's progress.
@@ -131,8 +141,8 @@ type Caps struct {
 
 // StillGrabber is implemented by a Recorder whose Caps.Still is true. The UI decides by Caps.Still and only then asserts StillGrabber, because a fake or a wrapper that embeds one may have the method without the capability.
 type StillGrabber interface {
-	// Still captures one frame of the display named by displayID, a core.DisplayInfo.ID, at its full pixel size. It may show the same system prompt or picker Start does and fails like Start, with ErrPermission or ErrPickerCancelled wrapped.
-	Still(ctx context.Context, displayID string) (*image.RGBA, error)
+	// Still captures one frame of the display named by displayID, a core.DisplayInfo.ID, at its full pixel size, and returns the ID of the display the frame shows. Where a system picker chooses the display (Caps.PickDisplay), displayID is only a hint and the user may pick another; the recorder tells which by displays, the displays the UI knows, and returns "" when it cannot, for the UI to fall back on the hint. It may show the same system prompt or picker Start does and fails like Start, with ErrPermission or ErrPickerCancelled wrapped.
+	Still(ctx context.Context, displayID string, displays []Display) (img *image.RGBA, picked string, err error)
 }
 
 // Recorder starts recordings.

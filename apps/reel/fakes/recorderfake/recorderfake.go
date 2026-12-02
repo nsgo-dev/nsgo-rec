@@ -40,6 +40,8 @@ type Recorder struct {
 	Capabilities *recorder.Caps
 	// StillImage is what Still returns when Caps().Still is true.
 	StillImage *image.RGBA
+	// StillPick, when set, stands for the system picker Still opens: it is given Still's hint and displays and returns the display Still reports, "" for one it cannot tell. When nil Still reports the hint.
+	StillPick func(displayID string, displays []recorder.Display) string
 	// Err, when set, fails Windows, Codecs, Still and Start.
 	Err error
 	// StartErr, when set, fails the next Start only.
@@ -69,25 +71,29 @@ func (r *Recorder) Caps() recorder.Caps {
 	return c
 }
 
-// Still returns a copy of StillImage, or errors.ErrUnsupported when Caps().Still is false. The fake always has the method, unlike a real recorder without the capability, so a UI that asserts StillGrabber without checking Caps.Still fails here instead of passing.
-func (r *Recorder) Still(ctx context.Context, displayID string) (*image.RGBA, error) {
+// Still returns a copy of StillImage and the display StillPick chooses, or the hint without one; or errors.ErrUnsupported when Caps().Still is false. The fake always has the method, unlike a real recorder without the capability, so a UI that asserts StillGrabber without checking Caps.Still fails here instead of passing.
+func (r *Recorder) Still(ctx context.Context, displayID string, displays []recorder.Display) (*image.RGBA, string, error) {
 	if !r.Caps().Still {
-		return nil, errors.ErrUnsupported
+		return nil, "", errors.ErrUnsupported
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if r.Err != nil {
-		return nil, r.Err
+		return nil, "", r.Err
 	}
 	if r.StillImage == nil {
-		return nil, fmt.Errorf("recorderfake: no StillImage for display %q", displayID)
+		return nil, "", fmt.Errorf("recorderfake: no StillImage for display %q", displayID)
 	}
 	img := *r.StillImage
 	img.Pix = append([]uint8(nil), r.StillImage.Pix...)
-	return &img, nil
+	picked := displayID
+	if r.StillPick != nil {
+		picked = r.StillPick(displayID, append([]recorder.Display(nil), displays...))
+	}
+	return &img, picked, nil
 }
 
 // Windows returns WindowList.

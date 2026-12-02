@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-reel/apps/reel/geom"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/input"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/locales"
 	"github.com/nsgo-dev/nsgo-reel/apps/reel/media"
@@ -535,6 +536,15 @@ func (c *Controller) startPicked(kind recorder.TargetKind) {
 	c.StartRecording()
 }
 
+// recorderDisplays is displays as a recorder whose system picker chooses the display is told them, to name the one picked.
+func recorderDisplays(displays []core.DisplayInfo) []recorder.Display {
+	out := make([]recorder.Display, len(displays))
+	for i, d := range displays {
+		out[i] = recorder.Display{ID: d.ID, Frame: geom.FromBounds(d.Frame)}
+	}
+	return out
+}
+
 // Select records t, the overlay's choice, after the countdown the settings ask for. A region is remembered for the next selection.
 func (c *Controller) Select(t recorder.Target) {
 	if c.state.GetUntracked() != StateSelecting {
@@ -609,6 +619,7 @@ func (c *Controller) StartRecording() {
 	t, opts := c.target.GetUntracked(), c.prefs.GetUntracked().Options(out)
 	// The pointer sidecar needs no permission and costs little, so every recording records it where the recorder can.
 	opts.Input = c.deps.Recorder.Caps().Input
+	opts.Displays = recorderDisplays(core.Untracked(c.cx, c.cx.Env().Displays))
 	c.recFPS = opts.FPS
 	// The start gets its own context, which Cancel cancels: a system picker Start opened goes away with the start instead of waiting for the user's choice. It bounds only the start, so ending it once Start returns leaves the session running.
 	ctx, cancel := context.WithCancel(c.ctx)
@@ -778,13 +789,17 @@ func (c *Controller) finishDiscardRecording() {
 	c.remove(d.path)
 }
 
-// Restart throws the running recording away and records the same target again, after the countdown.
+// Restart throws the running recording away and records the same target again, after the countdown; a target the system's picker chooses starts at once, as startPicked does, since its picker opens again and a countdown before it would run out before the choice.
 func (c *Controller) Restart() {
 	if c.state.GetUntracked() != StateRecording {
 		return
 	}
 	c.cancelSession(c.dropSession())
 	c.state.Set(StateSelecting)
+	if c.picked(c.target.GetUntracked().Kind) {
+		c.StartRecording()
+		return
+	}
 	c.countdown()
 }
 

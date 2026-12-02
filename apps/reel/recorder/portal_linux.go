@@ -166,14 +166,16 @@ type castSession struct {
 	p      *portal
 	path   dbus.ObjectPath
 	stream portalmsg.Stream
-	fd     int
-	closed chan *dbus.Signal
-	stop   func()
-	once   sync.Once
+	// displayID is the display the user picked, matched by the stream's position and size; "" for a window or when no display matched.
+	displayID string
+	fd        int
+	closed    chan *dbus.Signal
+	stop      func()
+	once      sync.Once
 }
 
-// open starts a session casting one source: a monitor, restoring the grant stored for displayID when there is one and storing the new one, or a window the user picks.
-func (p *portal) open(ctx context.Context, source uint32, displayID string, cursor bool) (*castSession, error) {
+// open starts a session casting one source: a monitor, restoring the grant stored for displayID when there is one, or a window the user picks. The picked monitor is matched to one of displays by its position and size, and the new grant is stored under that display's ID; when none matches it is not stored, since under displayID, a guess, it would restore the wrong monitor for good.
+func (p *portal) open(ctx context.Context, source uint32, displayID string, displays []Display, cursor bool) (*castSession, error) {
 	stok := p.token()
 	path := portalmsg.SessionPath(p.sender, stok)
 	closed, unwatch := p.watch(path, portalSession, "Closed")
@@ -201,10 +203,12 @@ func (p *portal) open(ctx context.Context, source uint32, displayID string, curs
 		sel["cursor_mode"] = dbus.MakeVariant(mode)
 	}
 	key := portalmsg.TokenKey(source, displayID)
+	restored := false
 	if p.version >= 4 && key != "" && p.tokens != nil {
 		sel["persist_mode"] = dbus.MakeVariant(portalmsg.PersistUntilRevoked)
 		if t := p.tokens.Get(key); t != "" {
 			sel["restore_token"] = dbus.MakeVariant(t)
+			restored = true
 		}
 	}
 	if _, err := p.request(ctx, "SelectSources", sel, path); err != nil {
@@ -223,8 +227,15 @@ func (p *portal) open(ctx context.Context, source uint32, displayID string, curs
 		return nil, errors.New("recorder: the portal started no stream")
 	}
 	s.stream = streams[0]
-	if t, ok := res["restore_token"].Value().(string); ok && key != "" && p.tokens != nil {
-		p.tokens.Set(key, t)
+	if source == portalmsg.SourceMonitor {
+		s.displayID, _ = portalmsg.MatchDisplay(s.stream, portalDisplays(displays))
+	}
+	if p.tokens != nil {
+		store, spent := portalmsg.TokenKeys(source, displayID, s.displayID, restored)
+		p.tokens.Set(spent, "")
+		if t, ok := res["restore_token"].Value().(string); ok {
+			p.tokens.Set(store, t)
+		}
 	}
 
 	var fd dbus.UnixFD
@@ -270,7 +281,7 @@ func (r *portalRecorder) Start(ctx context.Context, t Target, o Options) (Sessio
 	if t.Kind == TargetWindow {
 		source = portalmsg.SourceWindow
 	}
-	cs, err := r.p.open(ctx, source, t.DisplayID, o.ShowCursor)
+	cs, err := r.p.open(ctx, source, t.DisplayID, o.Displays, o.ShowCursor)
 	if err != nil {
 		return nil, err
 	}
@@ -287,11 +298,11 @@ func (r *portalRecorder) Start(ctx context.Context, t Target, o Options) (Sessio
 	return s, nil
 }
 
-// Still casts the display for one frame, reusing the grant stored for it so that, once the user has let Reel remember the choice, no picker shows.
-func (r *portalRecorder) Still(ctx context.Context, displayID string) (*image.RGBA, error) {
-	cs, err := r.p.open(ctx, portalmsg.SourceMonitor, displayID, false)
+// Still casts the display for one frame, reusing the grant stored for it so that, once the user has let Reel remember the choice, no picker shows. It returns the display the user picked, "" when the stream matches none of displays.
+func (r *portalRecorder) Still(ctx context.Context, displayID string, displays []Display) (*image.RGBA, string, error) {
+	cs, err := r.p.open(ctx, portalmsg.SourceMonitor, displayID, displays, false)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	got := make(chan *image.RGBA, 1)
 	var once sync.Once
@@ -304,15 +315,24 @@ func (r *portalRecorder) Still(ctx context.Context, displayID string) (*image.RG
 	})
 	if err != nil {
 		cs.close()
-		return nil, err
+		return nil, "", err
 	}
 	defer c.Stop()
 	select {
 	case img := <-got:
-		return img, nil
+		return img, cs.displayID, nil
 	case err := <-c.Done():
-		return nil, err
+		return nil, "", err
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, "", ctx.Err()
 	}
+}
+
+// portalDisplays converts the UI's displays for portalmsg.MatchDisplay.
+func portalDisplays(displays []Display) []portalmsg.Display {
+	out := make([]portalmsg.Display, len(displays))
+	for i, d := range displays {
+		out[i] = portalmsg.Display{ID: d.ID, X: d.Frame.X, Y: d.Frame.Y, W: d.Frame.W, H: d.Frame.H}
+	}
+	return out
 }

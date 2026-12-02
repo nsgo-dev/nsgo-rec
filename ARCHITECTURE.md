@@ -42,7 +42,7 @@ Tests that need the real screen and AVFoundation are tagged `darwin && integrati
 The views choose their flow by what the recorder reports (`Controller.Caps`, `recorder.Caps`) and by what NSGo says of the window they are in, never by GOOS:
 
 - `Caps.PickDisplay` and `Caps.PickWindow`: the Controller starts recording at once (`startPicked`), without the overlay or a countdown, and `Recorder.Start` opens the system's picker; `ErrPickerCancelled` goes back to idle without a word.
-- `Caps.Still`: the overlay asks the recorder for a frame of the display (`recorder.StillGrabber`) and the region picker shows it full screen to drag a region on; nothing shows over the screen afterwards.
+- `Caps.Still`: the overlay asks the recorder for a frame of the display (`recorder.StillGrabber`) and the region picker shows it full screen to drag a region on; nothing shows over the screen afterwards. Where the system's picker may cast another display than the one asked for, `Still` names the display the frame shows, which the portal recorder matches by the stream's position and size (`portalmsg.MatchDisplay`), and the picker opens over that one.
 - `Caps.ExcludesSelf` false: the HUD and the toasts stay away while recording, and a whole display gets no frame, which would be recorded along its edges.
 - `Caps.ShowClicks` false greys out Highlight clicks, and a recorder that neither lists windows nor picks them offers no window target (`Controller.CanChoose`).
 - An overlay panel that is not transparent (`desktop.Transparent`), as on X11 without a compositor, outlines the choice without dimming the screen.
