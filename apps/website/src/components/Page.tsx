@@ -22,7 +22,7 @@ export function Page({ lang }: { lang: Lang }) {
         <Features t={t} />
         <HowItWorks t={t} />
         <Scenes t={t} />
-        <Download t={t} />
+        <Download t={t} lang={lang} />
         <Faq t={t} />
         <Cta t={t} />
       </main>

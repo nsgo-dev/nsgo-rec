@@ -116,5 +116,22 @@ export const vi: Dict = {
     copyright: '© 2026 Các tác giả của Reel',
     builtWith: 'Xây dựng bằng NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Ghi thẻ, cửa sổ hoặc màn hình ngay trong Chrome, cắt rồi lưu thành WebM, MP4 hoặc GIF.', soon: 'Sắp có trên Cửa hàng Chrome trực tuyến', add: 'Thêm vào Chrome', privacy: 'Chính sách quyền riêng tư' },
+  privacy: {
+    title: 'Chính sách quyền riêng tư',
+    description: 'Cách Reel, Reel for Chrome và trang web này xử lý dữ liệu của bạn: bản ghi nằm lại trên máy tính và không có gì bị thu thập.',
+    updated: 'Cập nhật lần cuối',
+    intro: 'Reel ghi màn hình ngay trên máy tính của bạn. Cả ứng dụng máy tính lẫn Reel for Chrome đều không có tài khoản, công cụ phân tích hay máy chủ riêng, và không thu thập bất kỳ dữ liệu nào về bạn.',
+    sections: [
+      ['Bản ghi và cài đặt', 'Bản ghi, tiêu đề và cài đặt của bạn nằm lại trên máy tính. Ứng dụng máy tính giữ chúng trong thư mục riêng và lưu vào thư mục bạn chọn. Reel for Chrome giữ bản ghi trong bộ nhớ mà trình duyệt dành cho tiện ích cho đến khi bạn lưu nó vào thư mục Tải xuống, và xóa những gì còn lại ở đó sau một ngày.'],
+      ['Reel for Chrome có thể truy cập gì', 'Tiện ích chỉ ghi một thẻ sau khi bạn bấm nút hoặc nhấn phím tắt của nó, chỉ ghi cửa sổ hay màn hình sau khi bạn chọn trong hộp chọn của chính Chrome, và chỉ dùng micrô khi công tắc đang bật. Nó không thể đọc hay thay đổi các trang bạn truy cập, và chỉ dùng quyền tải xuống để lưu tệp của bạn.'],
+      ['Không có gì rời khỏi máy tính của bạn', 'Cả hai ứng dụng đều không tải bản ghi lên, cũng không gửi dữ liệu sử dụng, báo cáo sự cố hay mã định danh cho chúng tôi hay bất kỳ ai. Reel for Chrome hoàn toàn không gửi yêu cầu mạng. Ứng dụng máy tính kiểm tra bản cập nhật trên GitHub, và GitHub thấy việc đó như mọi lượt tải xuống.'],
+      ['Trang web này', 'reel.nsgo.dev được lưu trữ trên GitHub Pages và hỏi GitHub về bản phát hành mới nhất. Trang không dùng cookie hay công cụ phân tích; ngôn ngữ bạn chọn được ghi nhớ trong bộ nhớ của trình duyệt.'],
+      ['Thay đổi', 'Khi chính sách này thay đổi, phiên bản mới sẽ được đăng tại đây kèm ngày, và lịch sử thay đổi có trong kho mã công khai.'],
+    ],
+    contact: 'Có câu hỏi về quyền riêng tư?',
+    issues: 'Mở issue trên GitHub',
+    back: 'Quay lại Reel',
+  },
   notFound: { title: 'Không tìm thấy trang', body: 'Không có gì ở địa chỉ này.', back: 'Quay lại Reel' },
 }

@@ -116,5 +116,22 @@ export const it: Dict = {
     copyright: '© 2026 Gli autori di Reel',
     builtWith: 'Realizzato con NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Registra una scheda, una finestra o lo schermo direttamente in Chrome, poi taglia e salva in WebM, MP4 o GIF.', soon: 'Presto sul Chrome Web Store', add: 'Aggiungi a Chrome', privacy: 'Informativa sulla privacy' },
+  privacy: {
+    title: 'Informativa sulla privacy',
+    description: 'Come Reel, Reel for Chrome e questo sito trattano i tuoi dati: le registrazioni restano sul tuo computer e non viene raccolto nulla.',
+    updated: 'Ultimo aggiornamento',
+    intro: 'Reel registra lo schermo sul tuo computer. Né l’app desktop né Reel for Chrome hanno account, statistiche o server propri, e nessuna delle due raccoglie dati su di te.',
+    sections: [
+      ['Registrazioni e impostazioni', 'Le registrazioni, i loro titoli e le tue impostazioni restano sul tuo computer. L’app desktop li conserva nelle proprie cartelle e salva nella cartella che scegli. Reel for Chrome tiene una registrazione nello spazio che il browser riserva all’estensione finché non la salvi in Download, e cancella ciò che vi rimane dopo un giorno.'],
+      ['A cosa può accedere Reel for Chrome', 'Registra una scheda solo dopo che hai cliccato il suo pulsante o premuto la sua scorciatoia, una finestra o lo schermo solo dopo che li hai scelti nel selettore di Chrome, e il microfono solo mentre il suo interruttore è attivo. Non può leggere né modificare le pagine che visiti e usa il permesso dei download solo per salvare i tuoi file.'],
+      ['Niente lascia il tuo computer', 'Nessuna delle due app carica registrazioni o invia dati d’uso, rapporti di arresto anomalo o identificativi a noi o ad altri. Reel for Chrome non fa alcuna richiesta di rete. L’app desktop controlla gli aggiornamenti su GitHub, che li vede come un normale download.'],
+      ['Questo sito', 'reel.nsgo.dev è ospitato su GitHub Pages e chiede a GitHub l’ultima versione. Non usa cookie né statistiche; ricorda la lingua scelta nello spazio di archiviazione del browser.'],
+      ['Modifiche', 'Quando questa informativa cambia, la nuova versione viene pubblicata qui con la data, e la cronologia è nel repository pubblico.'],
+    ],
+    contact: 'Domande sulla privacy?',
+    issues: 'Apri una issue su GitHub',
+    back: 'Torna a Reel',
+  },
   notFound: { title: 'Pagina non trovata', body: "Non c'è niente a questo indirizzo.", back: 'Torna a Reel' },
 }

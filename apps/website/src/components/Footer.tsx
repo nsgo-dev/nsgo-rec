@@ -1,6 +1,6 @@
-import { NSGO_URL, REPO_URL, type Dict, type Lang } from '../i18n'
+import { LANG_INFO, NSGO_URL, REPO_URL, privacyPath, type Dict, type Lang } from '../i18n'
 import { DownloadIcon } from './icons'
-import { LangMenu } from './LangMenu'
+import { LangMenu, type SitePage } from './LangMenu'
 import { Mark } from './Mark'
 
 function Column({ title, links }: { title: string; links: readonly (readonly [string, string])[] }) {
@@ -16,8 +16,10 @@ function Column({ title, links }: { title: string; links: readonly (readonly [st
   )
 }
 
-export function Footer({ t, lang }: { t: Dict; lang: Lang }) {
+// On a page other than home, the section links lead back to the home page's sections.
+export function Footer({ t, lang, page = 'home' }: { t: Dict; lang: Lang; page?: SitePage }) {
   const f = t.footer
+  const home = page === 'home' ? '' : LANG_INFO[lang].path
   return (
     <footer className="border-t border-black/7 bg-white">
       <div className="mx-auto flex max-w-[1248px] flex-col gap-10 px-4 pt-14 pb-7 sm:px-6">
@@ -28,7 +30,7 @@ export function Footer({ t, lang }: { t: Dict; lang: Lang }) {
               Reel
             </span>
             <span className="max-w-[22em] text-sm leading-[1.7] text-muted">{f.tagline}</span>
-            <a href="#download" className="btn flex h-10 items-center gap-2 self-start rounded-[20px] bg-soft px-4 text-sm font-bold text-accent no-underline">
+            <a href={`${home}#download`} className="btn flex h-10 items-center gap-2 self-start rounded-[20px] bg-soft px-4 text-sm font-bold text-accent no-underline">
               <DownloadIcon size={15} />
               {t.nav.cta}
             </a>
@@ -36,17 +38,18 @@ export function Footer({ t, lang }: { t: Dict; lang: Lang }) {
           <Column
             title={f.product}
             links={[
-              ['#features', t.nav.features],
-              ['#download', t.nav.download],
+              [`${home}#features`, t.nav.features],
+              [`${home}#download`, t.nav.download],
               [`${REPO_URL}/blob/main/CHANGELOG.md`, f.changelog],
             ]}
           />
           <Column
             title={f.resources}
             links={[
-              ['#how', t.nav.how],
-              ['#faq', t.nav.faq],
+              [`${home}#how`, t.nav.how],
+              [`${home}#faq`, t.nav.faq],
               [`${REPO_URL}/issues`, f.reportIssue],
+              [privacyPath(lang), t.privacy.title],
             ]}
           />
           <Column
@@ -65,7 +68,7 @@ export function Footer({ t, lang }: { t: Dict; lang: Lang }) {
             {f.builtWith}
           </a>
           <span aria-hidden="true">·</span>
-          <LangMenu t={t} lang={lang} up />
+          <LangMenu t={t} lang={lang} up page={page} />
         </div>
       </div>
     </footer>

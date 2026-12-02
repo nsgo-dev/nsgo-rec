@@ -1,4 +1,4 @@
-import { DICTS, LANGS, LANG_INFO, REPO_URL, SITE_URL, type Lang } from './i18n'
+import { DICTS, LANGS, LANG_INFO, REPO_URL, SITE_URL, privacyPath, type Lang } from './i18n'
 import type { LatestRelease } from './release'
 
 // Search engine and link preview data shared by the page heads (head.ts), the build's sitemap.xml and robots.txt (vite.config.ts) and the checks in tools/check-seo.ts. Everything here is computed from the language list and the dictionaries, so a new language gets its sitemap entry, alternates, preview image path and structured data without another list to update.
@@ -88,11 +88,16 @@ function xmlEscape(s: string) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-// Every language page with its hreflang alternates, as the page heads list them. lastmod is a W3C datetime. The 404 page is not a page to list.
+// The site's pages, each in every language: the language pages and their privacy policies, by path.
+export const SITEMAP_PAGES: readonly ((lang: Lang) => string)[] = [(lang) => LANG_INFO[lang].path, privacyPath]
+
+// Every language page and privacy policy with its hreflang alternates, as the page heads list them. lastmod is a W3C datetime. The 404 page is not a page to list.
 export function sitemapXml(lastmod: string) {
-  const alternates = [...LANGS.map((l) => ({ hreflang: l.htmlLang, href: SITE_URL + l.path })), { hreflang: 'x-default', href: SITE_URL + LANG_INFO.en.path }]
-  const links = alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${xmlEscape(a.href)}"/>`).join('\n')
-  const urls = LANGS.map((l) => `  <url>\n    <loc>${xmlEscape(SITE_URL + l.path)}</loc>\n    <lastmod>${lastmod}</lastmod>\n${links}\n  </url>`).join('\n')
+  const urls = SITEMAP_PAGES.flatMap((path) => {
+    const alternates = [...LANGS.map((l) => ({ hreflang: l.htmlLang, href: SITE_URL + path(l.code) })), { hreflang: 'x-default', href: SITE_URL + path('en') }]
+    const links = alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${xmlEscape(a.href)}"/>`).join('\n')
+    return LANGS.map((l) => `  <url>\n    <loc>${xmlEscape(SITE_URL + path(l.code))}</loc>\n    <lastmod>${lastmod}</lastmod>\n${links}\n  </url>`)
+  }).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`
 }
 

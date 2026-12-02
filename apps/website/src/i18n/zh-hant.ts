@@ -116,5 +116,22 @@ export const zhHant: Dict = {
     copyright: '© 2026 Reel 作者群',
     builtWith: '以 NSGo 打造',
   },
+  chrome: { title: 'Reel for Chrome', body: '直接在 Chrome 中錄製分頁、視窗或整個螢幕，修剪後儲存為 WebM、MP4 或 GIF。', soon: '即將在 Chrome 線上應用程式商店推出', add: '加到 Chrome', privacy: '隱私權政策' },
+  privacy: {
+    title: '隱私權政策',
+    description: 'Reel、Reel for Chrome 和本網站如何處理你的資料：錄影留在你的電腦上，不收集任何資料。',
+    updated: '最後更新',
+    intro: 'Reel 在你自己的電腦上錄製螢幕。桌面版和 Reel for Chrome 都沒有帳號、分析工具或自己的伺服器，也不會收集任何關於你的資料。',
+    sections: [
+      ['錄影和設定', '錄影、標題和你的設定都留在你的電腦上。桌面版把它們放在自己的資料夾中，並儲存到你選擇的資料夾。Reel for Chrome 在你把錄影儲存到「下載」資料夾之前，將其放在瀏覽器提供給擴充功能的儲存空間，留在那裡的內容一天後會被刪除。'],
+      ['Reel for Chrome 能存取什麼', '只有在你點選它的按鈕或按下快速鍵後，它才會錄製分頁；只有在你從 Chrome 內建的選擇器中選取後，才會錄製視窗或螢幕；只有在麥克風開關開啟時才會使用麥克風。它無法讀取或變更你瀏覽的網頁，下載權限只用來儲存你的檔案。'],
+      ['資料不會離開你的電腦', '兩個應用程式都不會上傳錄影，也不會向我們或任何人傳送使用資料、當機報告或識別碼。Reel for Chrome 完全不發出網路要求。桌面版會向 GitHub 檢查更新，GitHub 看到的和一般下載一樣。'],
+      ['本網站', 'reel.nsgo.dev 託管在 GitHub Pages 上，會向 GitHub 查詢最新版本。它不設定 Cookie，也沒有分析工具；你選擇的語言儲存在瀏覽器的儲存空間中。'],
+      ['變更', '本政策變更時，新版本會連同日期發布在這裡，修改紀錄可在公開儲存庫中查看。'],
+    ],
+    contact: '對隱私權有疑問？',
+    issues: '在 GitHub 上提出 issue',
+    back: '返回 Reel',
+  },
   notFound: { title: '找不到頁面', body: '這個網址沒有任何內容。', back: '返回 Reel' },
 }

@@ -116,5 +116,22 @@ export const en: Dict = {
     copyright: '© 2026 The Reel authors',
     builtWith: 'Built with NSGo',
   },
+  chrome: { title: 'Reel for Chrome', body: 'Record a tab, a window or the screen right in Chrome, then trim it and save a WebM, MP4 or GIF.', soon: 'Coming soon to the Chrome Web Store', add: 'Add to Chrome', privacy: 'Privacy policy' },
+  privacy: {
+    title: 'Privacy policy',
+    description: 'How Reel, Reel for Chrome and this website handle your data: recordings stay on your computer, and nothing is collected.',
+    updated: 'Last updated',
+    intro: 'Reel records your screen on your own computer. Neither the desktop app nor Reel for Chrome has accounts, analytics or servers of its own, and neither collects any data about you.',
+    sections: [
+      ['Recordings and settings', "Recordings, their titles and your settings stay on your computer. The desktop app keeps them in its own folders and saves to the folder you choose. Reel for Chrome keeps a recording in the browser's storage for the extension until you save it to your Downloads folder, and deletes what is left there after a day."],
+      ['What Reel for Chrome can access', "It records a tab only after you click its button or press its shortcut, a window or the screen only after you pick it in Chrome's own picker, and the microphone only while its switch is on. It cannot read or change the pages you visit, and it uses the downloads permission only to save your files."],
+      ['Nothing leaves your computer', 'Neither app uploads recordings or sends usage data, crash reports or identifiers to us or anyone else. Reel for Chrome makes no network requests at all. The desktop app checks GitHub for updates, which GitHub sees like any download.'],
+      ['This website', "reel.nsgo.dev is hosted on GitHub Pages and asks GitHub for the latest release. It sets no cookies and has no analytics; it remembers the language you pick in your browser's storage."],
+      ['Changes', 'When this policy changes, the new version is published here with its date, and its history is in the public repository.'],
+    ],
+    contact: 'Questions about privacy?',
+    issues: 'Open an issue on GitHub',
+    back: 'Back to Reel',
+  },
   notFound: { title: 'Page not found', body: 'There is nothing at this address.', back: 'Back to Reel' },
 }

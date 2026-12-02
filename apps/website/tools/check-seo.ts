@@ -2,11 +2,11 @@
 //
 //   bun run build && bun run check:seo
 //
-// Every language page: title, description within snippet length, robots, canonical, hreflang alternates for every language plus x-default, Open Graph and Twitter tags pointing at that language's own 1200×630 PNG, and one JSON-LD graph whose SoftwareApplication, FAQPage, WebSite and Organization carry the properties Google documents (developers.google.com/search/docs/appearance/structured-data/software-app and /faqpage), with the FAQ matching the page's visible questions and answers. Also the 404 page (noindex, no structured data), robots.txt, sitemap.xml and the web app manifest. With REQUIRE_RELEASE set, as in CI, the app's version and downloads must be present.
+// Every language page and its privacy policy. The language pages: title, description within snippet length, robots, canonical, hreflang alternates for every language plus x-default, Open Graph and Twitter tags pointing at that language's own 1200×630 PNG, and one JSON-LD graph whose SoftwareApplication, FAQPage, WebSite and Organization carry the properties Google documents (developers.google.com/search/docs/appearance/structured-data/software-app and /faqpage), with the FAQ matching the page's visible questions and answers. Also the 404 page (noindex, no structured data), robots.txt, sitemap.xml and the web app manifest. With REQUIRE_RELEASE set, as in CI, the app's version and downloads must be present.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DICTS, LANGS, LANG_INFO, SITE_URL } from '../src/i18n'
-import { OG_IMAGE, ROBOTS_INDEX, ogImagePath } from '../src/seo'
+import { DICTS, LANGS, LANG_INFO, SITE_URL, privacyPath } from '../src/i18n'
+import { OG_IMAGE, ROBOTS_INDEX, SITEMAP_PAGES, ogImagePath } from '../src/seo'
 
 const root = join(import.meta.dirname, '..')
 const dist = join(root, 'dist/client')
@@ -174,15 +174,38 @@ check(!/^Disallow: \/$/m.test(read('robots.txt')), 'robots.txt: disallows the wh
 const sitemap = read('sitemap.xml')
 check(sitemap.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'sitemap.xml: no XML declaration')
 check(sitemap.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"') && sitemap.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'), 'sitemap.xml: namespaces missing')
+const expectedPrivacyAlternates = [...LANGS.map((l) => `${l.htmlLang} ${SITE_URL}${privacyPath(l.code)}`), `x-default ${SITE_URL}${privacyPath('en')}`].sort()
 const entries = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]!)
 const locs = entries.map((e) => e.match(/<loc>([^<]+)<\/loc>/)?.[1])
-check(JSON.stringify(locs) === JSON.stringify(LANGS.map((l) => SITE_URL + l.path)), 'sitemap.xml: <loc> entries are not exactly the language pages')
+check(JSON.stringify(locs) === JSON.stringify(SITEMAP_PAGES.flatMap((path) => LANGS.map((l) => SITE_URL + path(l.code)))), 'sitemap.xml: <loc> entries are not exactly the language pages and their privacy policies')
 check(!sitemap.includes('404'), 'sitemap.xml: lists the 404 page')
 for (const e of entries) {
   const lastmod = e.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1] ?? ''
   check(W3C_DATETIME.test(lastmod), `sitemap.xml: lastmod ${lastmod} is not a W3C datetime`)
   const alts = [...e.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"\/>/g)].map((m) => `${m[1]} ${m[2]}`).sort()
-  check(JSON.stringify(alts) === JSON.stringify(expectedAlternates), 'sitemap.xml: an entry lacks the hreflang alternates')
+  const isPrivacy = e.includes('/privacy/</loc>')
+  check(JSON.stringify(alts) === JSON.stringify(isPrivacy ? expectedPrivacyAlternates : expectedAlternates), 'sitemap.xml: an entry lacks the hreflang alternates')
+}
+
+// The privacy policies, one per language: indexable, in their language, with their canonical address and every language's policy as an alternate, and the policy's words on the page.
+for (const lang of LANGS) {
+  const file = join(privacyPath(lang.code), 'index.html')
+  const where = file
+  if (!existsSync(join(dist, file))) {
+    failures.push(`${where}: missing`)
+    continue
+  }
+  const html = read(file)
+  const t = DICTS[lang.code].privacy
+  check(new RegExp(`<html[^>]* lang="${lang.htmlLang}"`).test(html), `${where}: <html lang> is not ${lang.htmlLang}`)
+  check(meta(html, 'robots')[0] === ROBOTS_INDEX, `${where}: robots is not "${ROBOTS_INDEX}"`)
+  check(meta(html, 'description')[0] === t.description, `${where}: description is not the policy's`)
+  const links = tags(html, 'link')
+  check(links.filter((l) => l.rel === 'canonical').map((l) => l.href).join() === SITE_URL + privacyPath(lang.code), `${where}: canonical is not ${SITE_URL + privacyPath(lang.code)}`)
+  const alts = links.filter((l) => l.rel === 'alternate').map((l) => `${l.hreflang} ${l.href}`).sort()
+  check(JSON.stringify(alts) === JSON.stringify(expectedPrivacyAlternates), `${where}: hreflang alternates are not every language's policy`)
+  const body = decode(html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ')
+  for (const [heading, text] of t.sections) check(body.includes(heading) && body.includes(text), `${where}: the section "${heading}" is not on the page`)
 }
 
 // The web app manifest.
@@ -210,4 +233,4 @@ if (failures.length) {
   console.error(`${failures.length} SEO check(s) failed`)
   process.exit(1)
 }
-console.log(`SEO checks passed: ${LANGS.length} language pages, 404.html, robots.txt, sitemap.xml, site.webmanifest`)
+console.log(`SEO checks passed: ${LANGS.length} language pages, ${LANGS.length} privacy policies, 404.html, robots.txt, sitemap.xml, site.webmanifest`)

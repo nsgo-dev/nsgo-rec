@@ -7,10 +7,13 @@ import { LANGS, LANG_INFO, isPageLang } from '../i18n'
 import type { RouterContext } from '../router'
 import css from '../styles.css?url'
 
+// The routes that take a /$lang/ segment: the language pages and their privacy policies.
+const LANG_ROUTES: readonly string[] = ['/$lang/', '/$lang/privacy/']
+
 // The root's head sees the matches typed for the root alone, hence the widened types.
 function isUnknownLang(match: { routeId: string; params: object }) {
   const lang = (match.params as { lang?: string }).lang
-  return match.routeId === '/$lang/' && lang !== undefined && !isPageLang(lang)
+  return LANG_ROUTES.includes(match.routeId) && lang !== undefined && !isPageLang(lang)
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -34,8 +37,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 })
 
 function RootDocument({ children }: { children: ReactNode }) {
-  // The language page's /$lang/ parameter; the English root and the 404 page are English.
-  const langParam = useRouterState({ select: (s) => s.matches.find((m) => m.routeId === '/$lang/')?.params.lang })
+  // The /$lang/ parameter of a language page or its privacy policy; the English root, /privacy/ and the 404 page are English.
+  const langParam = useRouterState({ select: (s) => (s.matches.find((m) => LANG_ROUTES.includes(m.routeId))?.params as { lang?: string } | undefined)?.lang })
   const isHome = useRouterState({ select: (s) => s.matches.some((m) => m.routeId === '/') })
   const lang = langParam && isPageLang(langParam) ? langParam : 'en'
   const isLangPage = isHome || lang !== 'en'

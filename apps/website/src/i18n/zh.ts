@@ -116,5 +116,22 @@ export const zh: Dict = {
     copyright: '© 2026 Reel 作者',
     builtWith: '基于 NSGo 构建',
   },
+  chrome: { title: 'Reel for Chrome', body: '直接在 Chrome 中录制标签页、窗口或整个屏幕，裁剪后保存为 WebM、MP4 或 GIF。', soon: '即将上架 Chrome 应用商店', add: '添加到 Chrome', privacy: '隐私政策' },
+  privacy: {
+    title: '隐私政策',
+    description: 'Reel、Reel for Chrome 和本网站如何处理你的数据：录制内容留在你的电脑上，不收集任何数据。',
+    updated: '最后更新',
+    intro: 'Reel 在你自己的电脑上录制屏幕。桌面版和 Reel for Chrome 都没有账号、统计分析或自己的服务器，也不会收集任何关于你的数据。',
+    sections: [
+      ['录制内容和设置', '录制内容、标题和你的设置都留在你的电脑上。桌面版把它们放在自己的文件夹中，并保存到你选择的文件夹。Reel for Chrome 在你把录制保存到“下载”文件夹之前，将其放在浏览器为扩展提供的存储空间里，留在那里的内容一天后会被删除。'],
+      ['Reel for Chrome 能访问什么', '只有在你点击它的按钮或按下快捷键后，它才会录制标签页；只有在你从 Chrome 自带的选择器中选中后，才会录制窗口或屏幕；只有在麦克风开关打开时才会使用麦克风。它无法读取或更改你访问的网页，下载权限只用来保存你的文件。'],
+      ['数据不会离开你的电脑', '两个应用都不会上传录制内容，也不会向我们或任何人发送使用数据、崩溃报告或标识符。Reel for Chrome 完全不发起网络请求。桌面版会向 GitHub 检查更新，GitHub 看到的和普通下载一样。'],
+      ['本网站', 'reel.nsgo.dev 托管在 GitHub Pages 上，会向 GitHub 查询最新版本。它不设置 Cookie，也没有统计分析；你选择的语言保存在浏览器的存储中。'],
+      ['变更', '本政策有变更时，新版本会连同日期发布在这里，修改历史可在公开仓库中查看。'],
+    ],
+    contact: '对隐私有疑问？',
+    issues: '在 GitHub 上提交 issue',
+    back: '返回 Reel',
+  },
   notFound: { title: '页面不存在', body: '这个地址什么也没有。', back: '回到 Reel' },
 }

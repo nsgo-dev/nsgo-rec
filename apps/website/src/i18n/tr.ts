@@ -116,5 +116,22 @@ export const tr: Dict = {
     copyright: '© 2026 Reel geliştiricileri',
     builtWith: 'NSGo ile geliştirildi',
   },
+  chrome: { title: 'Reel for Chrome', body: "Bir sekmeyi, pencereyi veya ekranı doğrudan Chrome'da kaydedin, kırpın ve WebM, MP4 ya da GIF olarak kaydedin.", soon: "Yakında Chrome Web Mağazası'nda", add: "Chrome'a ekle", privacy: 'Gizlilik politikası' },
+  privacy: {
+    title: 'Gizlilik politikası',
+    description: 'Reel, Reel for Chrome ve bu web sitesi verilerinizi nasıl ele alır: kayıtlar bilgisayarınızda kalır ve hiçbir şey toplanmaz.',
+    updated: 'Son güncelleme',
+    intro: "Reel ekranınızı kendi bilgisayarınızda kaydeder. Ne masaüstü uygulamasının ne de Reel for Chrome'un hesabı, analitiği veya kendine ait sunucusu vardır ve ikisi de sizinle ilgili veri toplamaz.",
+    sections: [
+      ['Kayıtlar ve ayarlar', 'Kayıtlar, başlıkları ve ayarlarınız bilgisayarınızda kalır. Masaüstü uygulaması bunları kendi klasörlerinde tutar ve seçtiğiniz klasöre kaydeder. Reel for Chrome bir kaydı, siz İndirilenler klasörüne kaydedene kadar tarayıcının uzantıya ayırdığı depolama alanında tutar ve orada kalanları bir gün sonra siler.'],
+      ["Reel for Chrome'un erişebildikleri", "Bir sekmeyi yalnızca düğmesine tıkladığınızda veya kısayoluna bastığınızda, bir pencereyi ya da ekranı yalnızca Chrome'un kendi seçicisinde seçtiğinizde, mikrofonu da yalnızca anahtarı açıkken kaydeder. Ziyaret ettiğiniz sayfaları okuyamaz veya değiştiremez; indirme iznini yalnızca dosyalarınızı kaydetmek için kullanır."],
+      ['Hiçbir şey bilgisayarınızdan çıkmaz', "İki uygulama da kayıt yüklemez; kullanım verisi, çökme raporu veya tanımlayıcıyı ne bize ne de başkasına gönderir. Reel for Chrome hiçbir ağ isteği yapmaz. Masaüstü uygulaması güncellemeleri GitHub'da denetler; GitHub bunu sıradan bir indirme olarak görür."],
+      ['Bu web sitesi', "reel.nsgo.dev GitHub Pages üzerinde barındırılır ve en son sürümü GitHub'a sorar. Çerez ve analitik kullanmaz; seçtiğiniz dili tarayıcınızın depolama alanında hatırlar."],
+      ['Değişiklikler', 'Bu politika değiştiğinde yeni sürüm tarihiyle birlikte burada yayımlanır; geçmişi herkese açık depodadır.'],
+    ],
+    contact: 'Gizlilikle ilgili sorularınız mı var?',
+    issues: "GitHub'da bir issue açın",
+    back: "Reel'e dön",
+  },
   notFound: { title: 'Sayfa bulunamadı', body: 'Bu adreste bir şey yok.', back: "Reel'e dön" },
 }

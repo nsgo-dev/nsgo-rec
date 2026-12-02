@@ -71,6 +71,8 @@ export default defineConfig({
       pages: [
         // One page per language: / for English, /zh/, /ja/, /pt-br/, ... for the rest.
         ...LANGS.map((l) => ({ path: l.path })),
+        // Each language's privacy policy: /privacy/, /zh/privacy/, ...
+        ...LANGS.map((l) => ({ path: `${l.path}privacy/` })),
         // GitHub Pages serves 404.html for every path it does not know. It is rendered from a two-segment path, which only the catch-all route matches (a single segment would be read as a language).
         { path: '/404/page/', prerender: { enabled: true, outputPath: '/404.html', crawlLinks: false } },
       ],
