@@ -29,7 +29,8 @@ test("popup: the action opens a popup whose Start captures the active tab", asyn
     await clickAction(p, page);
     console.log("popup: action clicked");
     // Playwright does not attach to action popups; the probe page reaches the popup's window through chrome.extension.getViews and runs its Start there.
-    const started = await p.probe.evaluate(async () => {
+    // The popup's Start does not wait for the answer, as the popup may close before it comes; the worker records the outcome.
+    const sent = await p.probe.evaluate(async () => {
       let popup: Window | undefined;
       for (let i = 0; i < 50 && !popup?.spike; i++) {
         popup = chrome.extension.getViews({ type: "popup" })[0];
@@ -38,14 +39,12 @@ test("popup: the action opens a popup whose Start captures the active tab", asyn
       if (!popup?.spike) return { ok: false, error: "no popup" };
       const [tab] = await popup.chrome.tabs.query({ active: true, lastFocusedWindow: true });
       if (tab?.id === undefined) return { ok: false, error: "no active tab" };
-      return Promise.race([popup.spike.send({ type: "capture-tab", tabId: tab.id, trigger: "popup" }), new Promise<{ ok: boolean; error: string }>((r) => setTimeout(() => r({ ok: false, error: "no answer in 20 s" }), 20_000))]);
+      void popup.chrome.runtime.sendMessage({ target: "background", type: "capture-tab", tabId: tab.id, trigger: "popup" }).catch(() => undefined);
+      return { ok: true, tabUrl: tab.url ?? null };
     });
+    const started = (await probeResult(p, "tab-popup", 20_000)) ?? { ok: false, error: "the worker recorded nothing" };
     if (started.ok) await p.probe.evaluate(() => window.spike.send({ type: "offscreen-request", request: { type: "stop" } }));
-    // What the worker made of it, if the popup's message never got an answer.
-    const worker = (await probeResult(p, "popup", 2000)) ?? null;
-    await save(HEADED ? "tab-popup-headed" : "tab-popup", { started, worker });
-    // Headless Chrome on Linux never answers the popup's Start (see ARCHITECTURE.md); the headed run checks it there.
-    if (process.platform === "linux" && !HEADED) return;
+    await save(HEADED ? "tab-popup-headed" : "tab-popup", { sent, started });
     expect(started.ok).toBe(true);
     expect(started.audioTracks).toBe(1);
   } finally {
