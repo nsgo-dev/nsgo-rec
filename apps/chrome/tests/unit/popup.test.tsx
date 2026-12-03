@@ -34,12 +34,13 @@ test("idle after a failure says why", () => {
   expect(text(render({ phase: "idle", error: { kind: "space" } }))).toContain("There isn't enough free disk space to record.");
 });
 
-test("permission denied, a page Chrome does not let extensions record, a full disk and a missing encoder have words of their own", () => {
+test("permission denied, a page Chrome does not let extensions record, a full disk, a missing encoder and a tab shared for a window or the screen have words of their own", () => {
   const say = (detail: string) => text(render({ phase: "idle", error: { kind: "record", detail } }));
   expect(say("NotAllowedError: Permission denied by system")).toContain("Your computer doesn't let Chrome record the screen.");
   expect(say("Error: Extension has not been invoked for the current page (see activeTab permission). Chrome pages cannot be captured.")).toContain("Chrome doesn't let extensions record this page.");
   expect(say("QuotaExceededError: The operation failed because it would cause the application to exceed its storage quota.")).toContain("The disk is full. Free up some space, then try again.");
   expect(say("NotSupportedError: Failed to construct 'MediaRecorder': Unsupported mimeType")).toContain("Chrome can't encode this video on this computer.");
+  expect(say("WrongSurfaceError: a tab was shared for screen")).toContain("A tab was shared, not a window or the screen.");
   expect(say("NotFoundError: Requested device not found")).toContain("Reel couldn't record: NotFoundError: Requested device not found");
 });
 

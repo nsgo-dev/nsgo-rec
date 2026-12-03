@@ -28,6 +28,7 @@ errorPermission: "Dein Computer erlaubt Chrome nicht, den Bildschirm aufzunehmen
 errorPage: "Chrome erlaubt Erweiterungen nicht, diese Seite aufzunehmen. Öffne einen anderen Tab oder nimm ein Fenster oder den Bildschirm auf."
 errorDiskFull: "Das Laufwerk ist voll. Gib etwas Speicherplatz frei und versuche es erneut."
 errorEncoder: "Chrome kann dieses Video auf diesem Computer nicht codieren."
+errorSurface: "Geteilt wurde ein Tab, kein Fenster und nicht der Bildschirm. Wähle in Chromes Auswahl ein Fenster oder den gesamten Bildschirm, oder wähle in Reel „Tab“, um einen Tab aufzunehmen."
 optionsLanguageChrome: "Wie Chrome"
 optionsRecording: "Aufnahme"
 optionsAudio: "Ton des Tabs oder Systems"

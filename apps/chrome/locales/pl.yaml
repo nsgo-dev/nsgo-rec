@@ -28,6 +28,7 @@ errorPermission: "Komputer nie pozwala Chrome nagrywać ekranu. Zezwól na Chrom
 errorPage: "Chrome nie pozwala rozszerzeniom nagrywać tej strony. Otwórz inną kartę albo nagraj okno lub ekran."
 errorDiskFull: "Dysk jest pełny. Zwolnij trochę miejsca i spróbuj ponownie."
 errorEncoder: "Chrome nie potrafi zakodować tego wideo na tym komputerze."
+errorSurface: "Udostępniono kartę, a nie okno ani ekran. Wybierz okno lub cały ekran w oknie wyboru Chrome albo wybierz „Karta” w Reel, aby nagrać kartę."
 optionsLanguageChrome: "Jak w Chrome"
 optionsRecording: "Nagrywanie"
 optionsAudio: "Dźwięk karty lub systemu"

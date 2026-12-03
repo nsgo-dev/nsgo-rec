@@ -28,6 +28,7 @@ errorPermission: "Máy tính của bạn không cho phép Chrome ghi màn hình.
 errorPage: "Chrome không cho tiện ích ghi trang này. Hãy mở thẻ khác, hoặc ghi cửa sổ hay màn hình."
 errorDiskFull: "Đĩa đã đầy. Hãy giải phóng một ít dung lượng rồi thử lại."
 errorEncoder: "Chrome không mã hóa được video này trên máy tính này."
+errorSurface: "Nội dung được chia sẻ là một thẻ, không phải cửa sổ hay màn hình. Hãy chọn một cửa sổ hoặc toàn bộ màn hình trong hộp chọn của Chrome, hoặc chọn \"Thẻ\" trong Reel để ghi một thẻ."
 optionsLanguageChrome: "Giống Chrome"
 optionsRecording: "Ghi"
 optionsAudio: "Âm thanh thẻ hoặc hệ thống"

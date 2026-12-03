@@ -247,6 +247,29 @@ test("the screen through Chrome's picker, with the countdown cancelled first", a
   }
 });
 
+// A browser of its own whose picker shares a tab, as one does when the user picks the picker's tab pane (the only one that works while the system's screen recording permission is off).
+test("a tab shared in Chrome's picker for the screen is refused with words of its own, and nothing is kept", async () => {
+  const profile = await newProfile();
+  const t = await launch(unpacked.ext, profile, { pickTab: "content" });
+  try {
+    await setSettings(t, { countdown: 0, source: "screen", tabAudio: false, microphone: false });
+    const page = await t.ctx.newPage();
+    await page.goto(content.url);
+    const before = await files(t);
+    await popupClick(t, page, "start");
+    const s = await waitForState(t, "the refusal", (s) => s.phase === "idle" && s.error !== undefined);
+    expect(s).toMatchObject({ phase: "idle", error: { kind: "record", detail: expect.stringMatching(/^WrongSurfaceError/) } });
+    expect(await files(t)).toEqual(before);
+    expect(await waitFor("the offscreen document to close", async () => ((await offscreenCount(t)) === 0 ? true : undefined))).toBe(true);
+    await t.ext.reload();
+    await t.ext.locator("main h1").waitFor();
+    expect(await t.ext.locator("main").textContent()).toContain("A tab was shared, not a window or the screen.");
+  } finally {
+    await t.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
 test("with the microphone allowed, the popup turns it on and a recording mixes it in", async () => {
   const f = await fakeUi();
   await setSettings(f, { countdown: 0, source: "screen", tabAudio: false, microphone: false });

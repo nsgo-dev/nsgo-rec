@@ -86,6 +86,7 @@ test("errors are told apart by the browser's message", () => {
   expect(classify("Error: Cannot capture a tab with an active stream.")).toBe("page");
   expect(classify("QuotaExceededError: storage quota")).toBe("diskFull");
   expect(classify("EncodingError: Encoder failed")).toBe("encoder");
+  expect(classify("WrongSurfaceError: a tab was shared for window")).toBe("surface");
   expect(classify("NotAllowedError: Permission denied")).toBeNull();
   expect(classify("NotFoundError: Requested device not found")).toBeNull();
 });

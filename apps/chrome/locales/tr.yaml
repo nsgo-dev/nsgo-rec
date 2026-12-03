@@ -28,6 +28,7 @@ errorPermission: "Bilgisayarınız Chrome’un ekranı kaydetmesine izin vermiyo
 errorPage: "Chrome, uzantıların bu sayfayı kaydetmesine izin vermiyor. Başka bir sekme açın ya da bir pencereyi veya ekranı kaydedin."
 errorDiskFull: "Disk dolu. Biraz yer açın ve tekrar deneyin."
 errorEncoder: "Chrome bu videoyu bu bilgisayarda kodlayamıyor."
+errorSurface: "Pencere ya da ekran değil, bir sekme paylaşıldı. Chrome'un seçicisinde bir pencere ya da tüm ekranı seçin ya da bir sekmeyi kaydetmek için Reel'de \"Sekme\"yi seçin."
 optionsLanguageChrome: "Chrome ile aynı"
 optionsRecording: "Kayıt"
 optionsAudio: "Sekme veya sistem sesi"

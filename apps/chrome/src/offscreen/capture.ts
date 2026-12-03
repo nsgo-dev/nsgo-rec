@@ -32,8 +32,24 @@ export function captureTab(streamId: string, audio: boolean, tab?: TabSize): Pro
 }
 
 // A window or screen through Chrome's own picker. The picker opens on its tab pane unless displaySurface hints the pane the user asked for. Whether a system sound track comes back depends on the platform and on the picker's "Share audio".
-export function captureDisplay(source: "window" | "screen", audio: boolean): Promise<MediaStream> {
-  return navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: source === "window" ? "window" : "monitor" }, audio } as DisplayMediaStreamOptions);
+//
+// The hint only picks the pane the picker opens on: its tab pane stays one click away, and it is the only pane that works while the system's screen recording permission is off. A tab shared there is refused with a WrongSurfaceError, which the popup words (errorSurface), rather than recorded as though it were the window or screen asked for. A window shared for screen, or a screen for window, is recorded as shared.
+export async function captureDisplay(source: "window" | "screen", audio: boolean): Promise<MediaStream> {
+  const stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: source === "window" ? "window" : "monitor" }, audio } as DisplayMediaStreamOptions);
+  if (sharedSurface(stream) === "browser") {
+    for (const track of stream.getTracks()) track.stop();
+    throw new WrongSurfaceError(`a tab was shared for ${source}`);
+  }
+  return stream;
+}
+
+// What the user shared in Chrome's picker: "browser" (a tab), "window" or "monitor".
+export function sharedSurface(stream: MediaStream): string | undefined {
+  return (stream.getVideoTracks()[0]?.getSettings() as MediaTrackSettings & { displaySurface?: string }).displaySurface;
+}
+
+export class WrongSurfaceError extends Error {
+  name = "WrongSurfaceError";
 }
 
 // The microphone, or null when it is not available: the extension holds no permission yet (the offscreen document cannot ask; the permission page does), the user blocked it, or there is no device. The recording goes on without it.

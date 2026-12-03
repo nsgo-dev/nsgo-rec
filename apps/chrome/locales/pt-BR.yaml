@@ -28,6 +28,7 @@ errorPermission: "Seu computador não permite que o Chrome grave a tela. Permita
 errorPage: "O Chrome não permite que extensões gravem esta página. Abra outra aba ou grave uma janela ou a tela."
 errorDiskFull: "O disco está cheio. Libere espaço e tente de novo."
 errorEncoder: "O Chrome não consegue codificar este vídeo neste computador."
+errorSurface: "Foi compartilhada uma aba, não uma janela nem a tela. Escolha uma janela ou a tela inteira no seletor do Chrome, ou escolha “Aba” no Reel para gravar uma aba."
 optionsLanguageChrome: "Igual ao Chrome"
 optionsRecording: "Gravação"
 optionsAudio: "Som da aba ou do sistema"
