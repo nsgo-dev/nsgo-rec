@@ -195,22 +195,25 @@ test("the recording type is the first WebM the browser records", () => {
   expect(pickMimeType(() => false)).toBe("");
 });
 
-// Chromium's test for a tab capture that keeps its aspect: both bounds within (1, 8192) and 100 * width / height, in integers, equal for the minimum and the maximum (SelectResolutionPolicyFromCandidates).
-function keepsAspect(b: TabVideoBounds): boolean {
+// Chromium's choice of how a tab capture may change size from its bounds (SelectResolutionPolicyFromCandidates): within (1, 8192), equal bounds fix the resolution, bounds of one aspect (100 * width / height in integers) fix the aspect, anything else lets the frames follow the page within the maximum.
+function policy(b: TabVideoBounds): string {
   const within = (n: number) => n > 1 && n < 8192;
   const approx = (w: number, h: number) => Math.floor((100 * w) / h);
-  return [b.minWidth, b.minHeight, b.maxWidth, b.maxHeight].every(within) && b.minWidth !== b.maxWidth && approx(b.minWidth, b.minHeight) === approx(b.maxWidth, b.maxHeight);
+  if (![b.minWidth, b.minHeight, b.maxWidth, b.maxHeight].every(within)) return "default";
+  if (b.minWidth === b.maxWidth && b.minHeight === b.maxHeight) return "FIXED_RESOLUTION";
+  return approx(b.minWidth, b.minHeight) === approx(b.maxWidth, b.maxHeight) ? "FIXED_ASPECT_RATIO" : "ANY_WITHIN_LIMIT";
 }
 
-test("a tab is captured at its own aspect and size in device pixels, up to 3840 on its longer side", () => {
-  expect(tabVideoBounds({ width: 1600, height: 713 }, 1)).toEqual({ minWidth: 326, minHeight: 145, maxWidth: 1600, maxHeight: 713 });
-  expect(tabVideoBounds({ width: 1512, height: 861 }, 2)).toEqual({ minWidth: 320, minHeight: 182, maxWidth: 3024, maxHeight: 1722 });
-  // Larger than 3840 device pixels: scaled down to it.
-  expect(tabVideoBounds({ width: 2560, height: 1300 }, 2)).toMatchObject({ maxWidth: 3840, maxHeight: 1950 });
-  // Portrait: the height is the longer side.
-  expect(tabVideoBounds({ width: 600, height: 1000 }, 1.5)).toMatchObject({ maxWidth: 900, maxHeight: 1500 });
-  // A tab under 320 device pixels gets a minimum equal to its maximum, which Chrome records at that one size.
-  expect(tabVideoBounds({ width: 300, height: 200 }, 1)).toEqual({ minWidth: 300, minHeight: 200, maxWidth: 300, maxHeight: 200 });
+test("a tab is captured at its page's own size and aspect, bounded by the tab's size in device pixels up to 3840 on each side", () => {
+  expect(tabVideoBounds({ width: 1600, height: 713 }, 1)).toEqual({ minWidth: 2, minHeight: 2, maxWidth: 1600, maxHeight: 714 });
+  expect(tabVideoBounds({ width: 1512, height: 828 }, 2)).toEqual({ minWidth: 2, minHeight: 2, maxWidth: 3024, maxHeight: 1656 });
+  // Larger than 3840 device pixels: each side is bounded, and Chrome scales the page down to fit.
+  expect(tabVideoBounds({ width: 2560, height: 1300 }, 2)).toMatchObject({ maxWidth: TAB_MAX_EDGE, maxHeight: 2600 });
+  expect(tabVideoBounds({ width: 1366, height: 657 }, 1.25)).toMatchObject({ maxWidth: 1708, maxHeight: 822 });
+  // A square maximum has the minimum's approximate aspect, so the minimum moves off it.
+  expect(tabVideoBounds({ width: 800, height: 800 }, 1)).toEqual({ minWidth: 4, minHeight: 2, maxWidth: 800, maxHeight: 800 });
+  // No size from tabs.get: bounded by 3840 on each side only.
+  expect(tabVideoBounds(undefined, 2)).toEqual({ minWidth: 4, minHeight: 2, maxWidth: TAB_MAX_EDGE, maxHeight: TAB_MAX_EDGE });
   const sizes = [
     [1600, 800],
     [1280, 720],
@@ -218,19 +221,26 @@ test("a tab is captured at its own aspect and size in device pixels, up to 3840 
     [1920, 961],
     [2560, 1271],
     [1003, 997],
+    [1000, 1000],
     [599, 1033],
     [375, 667],
     [3000, 400],
     [400, 3000],
     [7777, 333],
+    [1, 1],
   ];
   for (const scale of [1, 1.25, 1.5, 2, 3]) {
     for (const [width, height] of sizes) {
       const b = tabVideoBounds({ width: width!, height: height! }, scale);
-      expect(keepsAspect(b)).toBe(true);
-      expect(Math.max(b.maxWidth, b.maxHeight)).toBe(Math.round(Math.min(TAB_MAX_EDGE, Math.max(width!, height!) * scale)));
-      // The maximum's aspect is the tab's to within the rounding of a pixel.
-      expect(Math.abs(b.maxWidth / b.maxHeight - width! / height!) / (width! / height!)).toBeLessThan(1 / Math.min(b.maxWidth, b.maxHeight));
+      expect(policy(b)).toBe("ANY_WITHIN_LIMIT");
+      for (const [max, css] of [[b.maxWidth, width!], [b.maxHeight, height!]] as const) {
+        expect(max % 2).toBe(0);
+        expect(max).toBeLessThanOrEqual(TAB_MAX_EDGE);
+        // At least the tab's side in device pixels, up to 3840, and less than two pixels more.
+        expect(max).toBeGreaterThanOrEqual(Math.min(TAB_MAX_EDGE, css * scale));
+        expect(max - Math.min(TAB_MAX_EDGE, css * scale)).toBeLessThan(css * scale < 4 ? 4 : 2);
+      }
     }
   }
+  expect(policy(tabVideoBounds(undefined, 1))).toBe("ANY_WITHIN_LIMIT");
 });

@@ -1,7 +1,8 @@
-// The GIF export, run in gif.worker.ts: Mediabunny's CanvasSink gives frames by timestamp, gifenc builds one global palette from frames sampled across the range, and every later frame writes only the pixels that changed, as desktop Reel's gif/export does. gifenc's writeFrame has no frame offset, so an unchanged pixel becomes the transparent index over the previous frame (dispose 1) instead of a cropped rectangle; LZW compresses those runs to almost nothing (ARCHITECTURE.md, Chrome extension, 5).
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from "mediabunny";
+// The GIF export, run in gif.worker.ts: Mediabunny's VideoSampleSink gives frames by timestamp, each drawn at the GIF's size (fit.ts), gifenc builds one global palette from frames sampled across the range, and every later frame writes only the pixels that changed, as desktop Reel's gif/export does. gifenc's writeFrame has no frame offset, so an unchanged pixel becomes the transparent index over the previous frame (dispose 1) instead of a cropped rectangle; LZW compresses those runs to almost nothing (ARCHITECTURE.md, Chrome extension, 5).
+import { ALL_FORMATS, BlobSource, Input, VideoSampleSink, type VideoSample } from "mediabunny";
 import { GIFEncoder, applyPalette, quantize } from "gifenc";
 import { gifSize, gifTimes } from "./estimate";
+import { drawFitted } from "./fit";
 
 export type GifOptions = { fps: number; scale: number; start: number; end: number };
 export type GifResult = { gif: Uint8Array; frames: number; width: number; height: number };
@@ -10,9 +11,15 @@ export type GifResult = { gif: Uint8Array; frames: number; width: number; height
 export const TRANSPARENT = 255;
 const PALETTE_SAMPLES = 8;
 
-function pixels(canvas: HTMLCanvasElement | OffscreenCanvas): Uint8ClampedArray {
-  const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-  return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+// The pixels of sample at the GIF's size, drawn into ctx's canvas; the sample is closed.
+function pixels(ctx: OffscreenCanvasRenderingContext2D, sample: VideoSample): Uint8ClampedArray {
+  const { width, height } = ctx.canvas;
+  try {
+    drawFitted(ctx, sample.toCanvasImageSource(), { width: sample.displayWidth, height: sample.displayHeight }, { width, height });
+  } finally {
+    sample.close();
+  }
+  return ctx.getImageData(0, 0, width, height).data;
 }
 
 // The pixels of index that differ from prev, with every other pixel transparent, to draw over the previous frame.
@@ -72,7 +79,8 @@ export async function encodeGif(file: Blob, o: GifOptions, onProgress?: (done: n
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error("the recording has no video");
     const { width, height } = gifSize(track.displayWidth, track.displayHeight, o.scale);
-    const sink = new CanvasSink(track, { width, height, fit: "fill", poolSize: 1 });
+    const sink = new VideoSampleSink(track);
+    const ctx = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true })!;
     const times = gifTimes(o.start, o.end, o.fps);
     if (times.length === 0) throw new Error("the range is empty");
 
@@ -80,9 +88,9 @@ export async function encodeGif(file: Blob, o: GifOptions, onProgress?: (done: n
     const samples = new Uint8ClampedArray(width * height * 4 * PALETTE_SAMPLES);
     let at = 0;
     for (let i = 0; i < PALETTE_SAMPLES; i++) {
-      const wrapped = await sink.getCanvas(times[Math.floor((i * (times.length - 1)) / Math.max(1, PALETTE_SAMPLES - 1))]!);
-      if (!wrapped) continue;
-      const data = pixels(wrapped.canvas);
+      const sample = await sink.getSample(times[Math.floor((i * (times.length - 1)) / Math.max(1, PALETTE_SAMPLES - 1))]!);
+      if (!sample) continue;
+      const data = pixels(ctx, sample);
       samples.set(data, at);
       at += data.length;
     }
@@ -90,8 +98,8 @@ export async function encodeGif(file: Blob, o: GifOptions, onProgress?: (done: n
     const palette = quantize(samples.subarray(0, at), 255);
     const writer = gifWriter(width, height, palette, o.fps);
     let done = 0;
-    for await (const wrapped of sink.canvasesAtTimestamps(times)) {
-      writer.add(wrapped ? applyPalette(pixels(wrapped.canvas), palette) : null);
+    for await (const sample of sink.samplesAtTimestamps(times)) {
+      writer.add(sample ? applyPalette(pixels(ctx, sample), palette) : null);
       onProgress?.(++done / times.length);
     }
     const { gif, frames } = writer.finish();
