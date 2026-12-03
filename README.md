@@ -8,6 +8,18 @@ Website: [reel.nsgo.dev](https://reel.nsgo.dev)
 
 It sits between the macOS screenshot toolbar, which only saves `.mov` and hides where the file went, and OBS, which is built for streaming. macOS comes first; Windows and Linux follow.
 
+## Screenshots
+
+<p align="center">
+  <img src="apps/website/public/shots/tray-panel-default.png" alt="Reel menu bar panel" width="260">
+  <img src="apps/website/public/shots/hud-bar-bottom.png" alt="Reel recording controls" width="520">
+</p>
+<p align="center">
+  <img src="apps/website/public/shots/editor-default.png" alt="Reel trim and export panel" width="720">
+</p>
+
+The menu bar panel starts a screen, window or region recording and keeps recent captures close at hand. The floating bar stays out of the way while recording, and the editor trims the result before exporting it as MP4 or GIF.
+
 ## Features
 
 - Records a region you drag, a whole display or a single window to MP4 (H.264, or HEVC where the Mac has it), at 30 or 60 fps, with or without the pointer and click highlights.

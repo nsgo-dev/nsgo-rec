@@ -8,6 +8,18 @@
 
 它介于 macOS 截屏工具栏和 OBS 之间：前者只能存 `.mov`，存到哪儿也不好找；后者是为直播做的。先做 macOS，Windows 和 Linux 随后。
 
+## 截图
+
+<p align="center">
+  <img src="apps/website/public/shots/tray-panel-default.png" alt="Reel 菜单栏面板" width="260">
+  <img src="apps/website/public/shots/hud-bar-bottom.png" alt="Reel 录制控制条" width="520">
+</p>
+<p align="center">
+  <img src="apps/website/public/shots/editor-default.png" alt="Reel 裁剪和导出面板" width="720">
+</p>
+
+菜单栏面板可以开始录制屏幕、窗口或区域，也会保留最近的录制。录制时浮动控制条不会挡住内容，处理面板可以先裁剪，再导出 MP4 或 GIF。
+
 ## 功能
 
 - 录制拖出来的区域、整块显示器或单个窗口，存成 MP4（H.264，Mac 支持时也可以选 HEVC），30 或 60 fps，可以选择是否显示指针和点击高亮。
