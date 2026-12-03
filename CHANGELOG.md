@@ -11,7 +11,7 @@
 - A settings page for the language, the countdown, the sound, the microphone, the quality, the format and the GIF options; the extension speaks the desktop app's 16 languages and tells a denied screen recording, a page Chrome does not let it record, a full disk and a missing encoder apart (#45).
 - Nothing leaves your computer: no account, no analytics and no servers, as the privacy policy at reel.nsgo.dev/privacy/ says (#45).
 - Tab recordings without black bars (#51): a tab is recorded at its own shape and its own size in device pixels, up to 3840 pixels on its longer side, instead of at the screen's size, which letterboxed most tabs.
-- Reel for Chrome releases with the desktop app: a `v<version>` tag runs the extension's typecheck, unit tests, build and end-to-end tests on the tagged commit and publishes its tested zip beside the installers, only once every check passes; the extension carries the desktop app's version, and `chrome-v<version>` tags are retired.
+- Reel for Chrome releases with the desktop app (#53): a `v<version>` tag runs the extension's typecheck, unit tests, build and end-to-end tests on the tagged commit and publishes its tested zip beside the installers, only once every check passes; the extension carries the desktop app's version, and `chrome-v<version>` tags are retired.
 
 ## Chrome 0.1.0
 
