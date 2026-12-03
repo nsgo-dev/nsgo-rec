@@ -63,7 +63,7 @@ function toOffscreen(msg: OffscreenMessage): void {
   chrome.runtime.sendMessage(msg).catch(() => undefined);
 }
 
-// The tab's size in CSS pixels, which tabs.get gives without the tabs permission, or undefined for a tab that has none (minimized), which is then recorded letterboxed as Chrome's default.
+// The tab's size in CSS pixels, which tabs.get gives without the tabs permission, or undefined for a tab that has none (minimized). It is the size of the tab's view (WebContents::GetContainerBounds, ExtensionTabUtil::CreateTabObject), not of the page drawn in it, so the capture takes it as a ceiling on the recording's size, never as its shape (tabVideoBounds).
 async function sizeOf(tabId: number): Promise<TabSize | undefined> {
   const { width, height } = await chrome.tabs.get(tabId);
   return width && height ? { width, height } : undefined;

@@ -29,7 +29,7 @@ export type Launched = {
   close(): Promise<void>;
 };
 
-// fakeUi accepts every media prompt (--use-fake-ui-for-media-stream), which grants the microphone but breaks tab capture ("Requested device not found"), so only the microphone test uses it. window sizes the browser window instead of emulating a viewport: tabs.get, which the capture's size comes from, reports the tab's real size and not an emulated viewport.
+// fakeUi accepts every media prompt (--use-fake-ui-for-media-stream), which grants the microphone but breaks tab capture ("Requested device not found"), so only the microphone test uses it. window sizes the browser window instead of emulating a viewport: an emulated viewport draws the page smaller than its tab, whose size from tabs.get bounds the recording's, so Chrome would record the page above its own scale (aspect.spec.ts tests that case on purpose).
 export async function launch(ext: string, profile: string, o: { fakeUi?: boolean; window?: { width: number; height: number } } = {}): Promise<Launched> {
   const ctx = await chromium.launchPersistentContext(profile, {
     channel: "chromium",

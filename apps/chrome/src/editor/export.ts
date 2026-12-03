@@ -9,6 +9,7 @@ import {
   Output,
   StreamTarget,
   WebMOutputFormat,
+  type VideoSample,
   canEncodeAudio,
   canEncodeVideo,
   type AudioCodec,
@@ -16,6 +17,7 @@ import {
 } from "mediabunny";
 import { newId, recordingsDir } from "../shared/recordings";
 import type { Format } from "../shared/settings";
+import { drawFitted, type Size } from "./fit";
 import type { Range } from "./trim";
 import type { GifReply, GifRequest } from "./gif.worker";
 
@@ -114,8 +116,19 @@ async function exportFile(name: string): Promise<FileSystemFileHandle> {
   return (await recordingsDir()).getFileHandle(name, { create: true });
 }
 
-// Converts range of the recording file to WebM or MP4 with codecs. onProgress gets the share done, from 0 to 1.
-export function exportVideo(file: Blob, id: string, format: Exclude<Format, "gif">, range: Range, codecs: Codecs, size: { width: number; height: number }, onProgress: (done: number) => void): ExportJob {
+// Mediabunny's process step for an export encoded at out: a frame of another size is drawn into it by fit.ts, so the encoder always gets out.
+function fitTo(out: Size): (sample: VideoSample) => VideoSample | OffscreenCanvas {
+  const canvas = new OffscreenCanvas(out.width, out.height);
+  const ctx = canvas.getContext("2d")!;
+  return (sample) => {
+    if (sample.displayWidth === out.width && sample.displayHeight === out.height) return sample;
+    drawFitted(ctx, sample.toCanvasImageSource(), { width: sample.displayWidth, height: sample.displayHeight }, out);
+    return canvas;
+  };
+}
+
+// Converts range of the recording file, as probe read it, to WebM or MP4 with codecs. onProgress gets the share done, from 0 to 1.
+export function exportVideo(file: Blob, id: string, format: Exclude<Format, "gif">, range: Range, codecs: Codecs, source: Pick<Probe, "width" | "height" | "videoCodec">, onProgress: (done: number) => void): ExportJob {
   const name = exportName(id, format);
   let conversion: Conversion | null = null;
   let cancelled = false;
@@ -129,13 +142,14 @@ export function exportVideo(file: Blob, id: string, format: Exclude<Format, "gif
         // FileSystemWritableFileStream takes the positioned writes MP4 needs ({type: "write", position, data}).
         target: new StreamTarget(writable as unknown as WritableStream),
       });
-      // H.264 encoders take even sizes only; a tab or window can be an odd number of pixels.
-      const odd = codecs.video === "avc" && (size.width % 2 !== 0 || size.height % 2 !== 0);
+      // The export's size is the recording's first, made even for H.264, whose encoders take even sizes only (a window can be an odd number of pixels). A recording whose video is copied keeps each frame's own size, which VP8 and VP9 carry in the stream; one encoded again is out throughout, its frames fitted into it.
+      const out = codecs.video === "avc" ? { width: even(source.width), height: even(source.height) } : { width: source.width, height: source.height };
+      const encode = codecs.video !== source.videoCodec || out.width !== source.width || out.height !== source.height;
       conversion = await Conversion.init({
         input,
         output,
         trim: { start: range.start, end: range.end },
-        video: { codec: codecs.video, ...(odd ? { width: even(size.width), height: even(size.height), fit: "fill" as const } : {}) },
+        video: { codec: codecs.video, ...(encode ? { process: fitTo(out), processedWidth: out.width, processedHeight: out.height } : {}) },
         audio: codecs.audio ? { codec: codecs.audio } : { discard: true },
         showWarnings: false,
       });
