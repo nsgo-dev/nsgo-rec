@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reel for Chrome's editor shows the recording in a box of the recording's own shape: the box was always 16:9 and capped at 62 % of the window's height, so in a wide window its dark background showed beside the video, which looked like black bars in the recording itself.
 - Reel for Chrome records a tab without black bars at its sides when the page takes less room than the tab, and follows the page when it is resized while recording (#54): 0.2.0 shaped the recording after the tab's size, which pillarboxed such a page. A page much smaller than its tab may be recorded at a higher resolution than its own. MP4 and GIF exports of a recording whose page changed shape fit the later frames inside the first size whole.
 
 ## 0.2.0

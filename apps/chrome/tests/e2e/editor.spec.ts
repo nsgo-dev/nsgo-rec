@@ -144,6 +144,18 @@ test("a stopped recording opens in the editor, which trims, renames and saves We
   expect(playback.to).toBeLessThan(end + 0.3);
   await waitFor("the preview to show paused", async () => ((await editor.getByTestId("preview").getAttribute("aria-pressed")) === "false" ? true : undefined));
 
+  // The preview box has the recording's shape in a wide and in a tall window, so its dark background never shows beside or above the video.
+  for (const size of [{ width: 1900, height: 900 }, { width: 900, height: 1400 }]) {
+    await editor.setViewportSize(size);
+    const shape = await editor.evaluate(() => {
+      const v = document.querySelector("video")!;
+      const box = document.querySelector('[data-testid="preview"]')!.getBoundingClientRect();
+      return { box: box.width / box.height, video: v.videoWidth / v.videoHeight, height: box.height, maxHeight: innerHeight * 0.62 };
+    });
+    expect(Math.abs(shape.box / shape.video - 1)).toBeLessThan(0.01);
+    expect(shape.height).toBeLessThanOrEqual(shape.maxHeight + 1);
+  }
+
   // The title is kept with the recording and names the saved files.
   await editor.getByTestId("title").fill("E2E demo");
   await editor.getByTestId("title").blur();
