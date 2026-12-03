@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import en from "../../src/i18n/en.json";
 import type { Messages } from "../../src/i18n";
-import { Editor, type EditorActions, type EditorProps } from "../../src/editor/Editor";
+import { Editor, previewBox, type EditorActions, type EditorProps } from "../../src/editor/Editor";
 import { bytesText, estimateVideo } from "../../src/editor/estimate";
 import { exportName, pickCodecs, type Probe } from "../../src/editor/export";
 import { clampTo, frameStep, moveHandle, percent, snap, timeAt } from "../../src/editor/trim";
@@ -159,4 +159,8 @@ test("an export under way shows its progress and Cancel instead of Save; a finis
   expect(text(busy)).not.toContain("Save");
   expect(text(render({ saved: "Reel" }))).toContain("Saved to Reel Show in folder Save As… Save");
   expect(text(render({ error: "Reel couldn't export the recording: Error: x" }))).toContain("Reel couldn't export the recording: Error: x");
+});
+
+test("the preview box takes the recording's shape within the column and 62 % of the window's height", () => {
+  expect(previewBox(3024, 1656)).toEqual({ aspectRatio: "3024 / 1656", width: "min(100%, calc(62vh * 3024 / 1656))" });
 });

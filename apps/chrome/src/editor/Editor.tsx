@@ -175,7 +175,12 @@ export function Editor(p: EditorProps) {
   );
 }
 
-function Preview({ t, src, videoRef, playing, actions, onVideoTime, onVideoError }: EditorProps) {
+// The preview takes the recording's own shape, at most the column's width and 62 % of the window's height, so no part of the box shows beside or above the video.
+export function previewBox(width: number, height: number): { aspectRatio: string; width: string } {
+  return { aspectRatio: `${width} / ${height}`, width: `min(100%, calc(62vh * ${width} / ${height}))` };
+}
+
+function Preview({ t, src, probe, videoRef, playing, actions, onVideoTime, onVideoError }: EditorProps) {
   return (
     <button
       type="button"
@@ -183,7 +188,8 @@ function Preview({ t, src, videoRef, playing, actions, onVideoTime, onVideoError
       aria-pressed={playing}
       data-testid="preview"
       onClick={actions.togglePlay}
-      className="group relative flex aspect-video max-h-[62vh] w-full cursor-pointer items-center justify-center overflow-hidden rounded-m bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      style={previewBox(probe.width, probe.height)}
+      className="group relative mx-auto flex cursor-pointer items-center justify-center overflow-hidden rounded-m bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <video ref={videoRef} src={src} playsInline preload="auto" onTimeUpdate={onVideoTime} onError={onVideoError} className="size-full object-contain" />
       {!playing && (
