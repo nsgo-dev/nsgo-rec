@@ -28,6 +28,7 @@ errorPermission: "你的电脑不允许 Chrome 录制屏幕。请在系统的隐
 errorPage: "Chrome 不允许扩展录制此页面。请打开其他标签页，或录制窗口或屏幕。"
 errorDiskFull: "磁盘已满。请释放一些空间后重试。"
 errorEncoder: "Chrome 无法在这台电脑上编码此视频。"
+errorSurface: "共享的是标签页，不是窗口或屏幕。请在 Chrome 的选择框里选窗口或整个屏幕；要录标签页，请在 Reel 里选「标签页」。"
 optionsLanguageChrome: "与 Chrome 相同"
 optionsRecording: "录制"
 optionsAudio: "标签页或系统声音"

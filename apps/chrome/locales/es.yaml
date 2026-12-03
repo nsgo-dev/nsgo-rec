@@ -28,6 +28,7 @@ errorPermission: "Tu ordenador no deja que Chrome grabe la pantalla. Permite Chr
 errorPage: "Chrome no deja que las extensiones graben esta página. Abre otra pestaña o graba una ventana o la pantalla."
 errorDiskFull: "El disco está lleno. Libera algo de espacio y vuelve a intentarlo."
 errorEncoder: "Chrome no puede codificar este vídeo en este ordenador."
+errorSurface: "Se compartió una pestaña, no una ventana ni la pantalla. Elige una ventana o toda la pantalla en el selector de Chrome, o elige «Pestaña» en Reel para grabar una pestaña."
 optionsLanguageChrome: "El de Chrome"
 optionsRecording: "Grabación"
 optionsAudio: "Sonido de la pestaña o del sistema"

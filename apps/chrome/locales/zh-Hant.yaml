@@ -28,6 +28,7 @@ errorPermission: "你的電腦不允許 Chrome 錄製螢幕。請在系統的隱
 errorPage: "Chrome 不允許擴充功能錄製此頁面。請開啟其他分頁，或錄製視窗或螢幕。"
 errorDiskFull: "磁碟已滿。請釋出一些空間後再試一次。"
 errorEncoder: "Chrome 無法在這台電腦上編碼此影片。"
+errorSurface: "共享的是分頁，不是視窗或螢幕。請在 Chrome 的選擇框中選擇視窗或整個螢幕；要錄製分頁，請在 Reel 中選擇「分頁」。"
 optionsLanguageChrome: "與 Chrome 相同"
 optionsRecording: "錄影"
 optionsAudio: "分頁或系統聲音"

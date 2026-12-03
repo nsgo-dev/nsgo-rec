@@ -28,6 +28,7 @@ errorPermission: "Komputer Anda tidak mengizinkan Chrome merekam layar. Izinkan 
 errorPage: "Chrome tidak mengizinkan ekstensi merekam halaman ini. Buka tab lain, atau rekam jendela atau layar."
 errorDiskFull: "Disk penuh. Kosongkan sedikit ruang, lalu coba lagi."
 errorEncoder: "Chrome tidak dapat mengenkode video ini di komputer ini."
+errorSurface: "Yang dibagikan adalah tab, bukan jendela atau layar. Pilih jendela atau seluruh layar di pemilih Chrome, atau pilih \"Tab\" di Reel untuk merekam tab."
 optionsLanguageChrome: "Sama dengan Chrome"
 optionsRecording: "Perekaman"
 optionsAudio: "Suara tab atau sistem"

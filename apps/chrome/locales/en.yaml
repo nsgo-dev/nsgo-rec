@@ -102,6 +102,9 @@ errorDiskFull:
 errorEncoder:
   message: Chrome can't encode this video on this computer.
   description: An error in the popup or the editor when the browser has no encoder for the recording or the export.
+errorSurface:
+  message: A tab was shared, not a window or the screen. Pick a window or the entire screen in Chrome's picker, or choose Tab in Reel to record a tab.
+  description: An error in the popup when the user asked to record a window or the screen but picked a Chrome tab in Chrome's sharing picker. "Tab" is the popup's source choice (popupSourceTab).
 
 # ---- Settings page ----
 

@@ -28,6 +28,7 @@ errorPermission: "Il computer non consente a Chrome di registrare lo schermo. Co
 errorPage: "Chrome non consente alle estensioni di registrare questa pagina. Apri un’altra scheda, oppure registra una finestra o lo schermo."
 errorDiskFull: "Il disco è pieno. Libera un po’ di spazio, poi riprova."
 errorEncoder: "Chrome non sa codificare questo video su questo computer."
+errorSurface: "È stata condivisa una scheda, non una finestra né lo schermo. Scegli una finestra o l’intero schermo nel selettore di Chrome, oppure scegli “Scheda” in Reel per registrare una scheda."
 optionsLanguageChrome: "Come Chrome"
 optionsRecording: "Registrazione"
 optionsAudio: "Audio della scheda o di sistema"

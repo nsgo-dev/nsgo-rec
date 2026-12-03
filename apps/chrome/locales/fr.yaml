@@ -28,6 +28,7 @@ errorPermission: "Votre ordinateur n’autorise pas Chrome à enregistrer l’é
 errorPage: "Chrome ne permet pas aux extensions d’enregistrer cette page. Ouvrez un autre onglet, ou enregistrez une fenêtre ou l’écran."
 errorDiskFull: "Le disque est plein. Libérez de l’espace, puis réessayez."
 errorEncoder: "Chrome ne sait pas encoder cette vidéo sur cet ordinateur."
+errorSurface: "C’est un onglet qui a été partagé, pas une fenêtre ni l’écran. Choisissez une fenêtre ou l’écran entier dans le sélecteur de Chrome, ou choisissez « Onglet » dans Reel pour enregistrer un onglet."
 optionsLanguageChrome: "Comme Chrome"
 optionsRecording: "Enregistrement"
 optionsAudio: "Son de l’onglet ou du système"

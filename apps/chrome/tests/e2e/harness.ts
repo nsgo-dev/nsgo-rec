@@ -29,8 +29,8 @@ export type Launched = {
   close(): Promise<void>;
 };
 
-// fakeUi accepts every media prompt (--use-fake-ui-for-media-stream), which grants the microphone but breaks tab capture ("Requested device not found"), so only the microphone test uses it. window sizes the browser window instead of emulating a viewport: an emulated viewport draws the page smaller than its tab, whose size from tabs.get bounds the recording's, so Chrome would record the page above its own scale (aspect.spec.ts tests that case on purpose).
-export async function launch(ext: string, profile: string, o: { fakeUi?: boolean; window?: { width: number; height: number } } = {}): Promise<Launched> {
+// fakeUi accepts every media prompt (--use-fake-ui-for-media-stream), which grants the microphone but breaks tab capture ("Requested device not found"), so only the microphone test uses it. window sizes the browser window instead of emulating a viewport: an emulated viewport draws the page smaller than its tab, whose size from tabs.get bounds the recording's, so Chrome would record the page above its own scale (aspect.spec.ts tests that case on purpose). pickTab makes Chrome's picker share the tab titled so instead of the entire screen, as a user who picks the picker's tab pane does.
+export async function launch(ext: string, profile: string, o: { fakeUi?: boolean; window?: { width: number; height: number }; pickTab?: string } = {}): Promise<Launched> {
   const ctx = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
     headless: process.env.E2E_HEADED !== "1",
@@ -45,7 +45,7 @@ export async function launch(ext: string, profile: string, o: { fakeUi?: boolean
       ...(o.fakeUi ? ["--use-fake-ui-for-media-stream"] : []),
       ...(o.window ? [`--window-size=${o.window.width},${o.window.height}`] : []),
       "--auto-accept-this-tab-capture",
-      "--auto-select-desktop-capture-source=Entire screen",
+      o.pickTab ? `--auto-select-tab-capture-source-by-title=${o.pickTab}` : "--auto-select-desktop-capture-source=Entire screen",
       "--autoplay-policy=no-user-gesture-required",
       // Sound is rendered and captured, but nothing reaches the speakers of the machine running the tests.
       "--disable-audio-output",

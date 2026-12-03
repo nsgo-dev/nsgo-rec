@@ -28,6 +28,7 @@ errorPermission: "このコンピュータでは Chrome が画面を録画でき
 errorPage: "Chrome では拡張機能でこのページを録画できません。別のタブを開くか、ウインドウや画面を録画してください。"
 errorDiskFull: "ディスクがいっぱいです。空き容量を増やしてから、もう一度お試しください。"
 errorEncoder: "このコンピュータの Chrome ではこの動画をエンコードできません。"
+errorSurface: "共有されたのはタブで、ウインドウや画面ではありません。Chrome の選択画面でウインドウか画面全体を選ぶか、タブを録画するには Reel で「タブ」を選んでください。"
 optionsLanguageChrome: "Chrome と同じ"
 optionsRecording: "録画"
 optionsAudio: "タブまたはシステムの音声"
