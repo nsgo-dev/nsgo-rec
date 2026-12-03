@@ -39,7 +39,7 @@ afterAll(async () => {
 
 type Edges = { width: number; height: number; top: number; bottom: number; left: number; right: number; center: number[]; png?: string };
 
-// The share of near-black pixels in each outermost row and column of a frame, and the color at its center, of the video file name in the extension's OPFS recordings directory (a recording or an export) at second at, or at its last frame for Infinity, decoded by a video element on the extension page. With E2E_SCREENSHOTS the frame is saved there as shot.png.
+// The share of near-black pixels in each outermost row and column of a frame, and the color at the middle of its bottom tenth (below the moving square, which sits at 40 % of the page's height and is 80 px tall, so it never covers that point in a page taller than 160 px), of the video file name in the extension's OPFS recordings directory (a recording or an export) at second at, or at its last frame for Infinity, decoded by a video element on the extension page. With E2E_SCREENSHOTS the frame is saved there as shot.png.
 async function frameEdges(l: Launched, name: string, at: number, shot?: string): Promise<Edges> {
   const edges = await l.ext.evaluate(
     async ([name, at, png]) => {
@@ -68,7 +68,7 @@ async function frameEdges(l: Launched, name: string, at: number, shot?: string):
           for (let i = 0; i < d.length; i += 4) if (Math.max(d[i]!, d[i + 1]!, d[i + 2]!) < 40) n++;
           return n / (w * h);
         };
-        const center = [...g.getImageData(Math.floor(width / 2), Math.floor(height / 2), 1, 1).data.slice(0, 3)];
+        const center = [...g.getImageData(Math.floor(width / 2), Math.floor(height * 0.9), 1, 1).data.slice(0, 3)];
         const edges: Edges = { width, height, top: black(0, 0, width, 1), bottom: black(0, height - 1, width, 1), left: black(0, 0, 1, height), right: black(width - 1, 0, 1, height), center };
         if (png) {
           const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
