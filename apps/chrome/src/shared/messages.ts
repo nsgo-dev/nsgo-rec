@@ -19,12 +19,15 @@ export type BackgroundMessage =
 // A recording that ended. kept: saved or brought back; discarded: waiting for the Undo window to pass; cancelled: stopped during the countdown, nothing written.
 export type Finalized = { id: string; outcome: "kept" | "discarded" | "cancelled"; durationMs: number; chunks: number; bytes: number; error?: string };
 
-// What the worker asks the offscreen document. Only status is answered (with an OffscreenStatus); start reports through ticks.
+// What the worker asks the offscreen document. Only status is answered (with an OffscreenStatus); start reports through ticks. A tab source carries the tab's stream ID and its size, which the capture keeps the aspect of.
 export type OffscreenMessage =
-  | { to: "offscreen"; type: "start"; id: string; source: Source; streamId?: string; countdown: number; tabAudio: boolean; microphone: boolean; videoBitsPerSecond: number }
+  | { to: "offscreen"; type: "start"; id: string; source: Source; streamId?: string; tabSize?: TabSize; countdown: number; tabAudio: boolean; microphone: boolean; videoBitsPerSecond: number }
   | { to: "offscreen"; type: "stop" }
   | { to: "offscreen"; type: "discard" }
   | { to: "offscreen"; type: "status" };
+
+// A tab's size in CSS pixels, from tabs.get.
+export type TabSize = { width: number; height: number };
 
 // The offscreen document's own state, for the worker to resynchronize from after Chrome stopped it.
 export type OffscreenStatus = { state: RecState };
