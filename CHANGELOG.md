@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
-- Reel for Chrome refuses a Chrome tab shared in Chrome's picker when a window or the screen was chosen, and says how to pick a window or the screen instead: 0.2.0 recorded the tab, so a window or screen recording could come out as a recording of the tab with no word why. The picker's tab pane is one click away from the pane Reel opens it on, and it is the only pane that works while the system's screen recording permission for Chrome is off.
-- Reel for Chrome's editor shows the recording in a box of the recording's own shape: the box was always 16:9 and capped at 62 % of the window's height, so in a wide window its dark background showed beside the video, which looked like black bars in the recording itself.
+- The desktop app is unchanged in this release; it fixes Reel for Chrome. Until it is on the Chrome Web Store, download `reel-chrome-0.2.1.zip` from this release, unzip it and load the folder at `chrome://extensions` with Developer mode on, or replace the 0.2.0 folder and press Reload there.
+- Reel for Chrome refuses a Chrome tab shared in Chrome's picker when a window or the screen was chosen, and says how to pick a window or the screen instead: 0.2.0 recorded the tab, so a window or screen recording could come out as a recording of the tab with no word why. The picker's tab pane is one click away from the pane Reel opens it on, and it is the only pane that works while the system's screen recording permission for Chrome is off (#56).
+- Reel for Chrome's editor shows the recording in a box of the recording's own shape: the box was always 16:9 and capped at 62 % of the window's height, so in a wide window its dark background showed beside the video, which looked like black bars in the recording itself (#55).
 - Reel for Chrome records a tab without black bars at its sides when the page takes less room than the tab, and follows the page when it is resized while recording (#54): 0.2.0 shaped the recording after the tab's size, which pillarboxed such a page. A page much smaller than its tab may be recorded at a higher resolution than its own. MP4 and GIF exports of a recording whose page changed shape fit the later frames inside the first size whole.
 
 ## 0.2.0
