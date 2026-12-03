@@ -116,7 +116,7 @@ export const fr: Dict = {
     copyright: '© 2026 Les auteurs de Reel',
     builtWith: 'Conçu avec NSGo',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Enregistrez un onglet, une fenêtre ou l’écran directement dans Chrome, coupez-le et sauvegardez-le en WebM, MP4 ou GIF.', soon: 'Bientôt sur le Chrome Web Store', add: 'Ajouter à Chrome', privacy: 'Politique de confidentialité' },
+  chrome: { title: 'Reel for Chrome', body: 'Enregistrez un onglet, une fenêtre ou l’écran directement dans Chrome, coupez-le et sauvegardez-le en WebM, MP4 ou GIF.', soon: 'Bientôt sur le Chrome Web Store', add: 'Ajouter à Chrome', zip: 'Télécharger le .zip', privacy: 'Politique de confidentialité' },
   privacy: {
     title: 'Politique de confidentialité',
     description: 'Comment Reel, Reel for Chrome et ce site traitent vos données : les enregistrements restent sur votre ordinateur et rien n’est collecté.',

@@ -116,7 +116,7 @@ export const ja: Dict = {
     copyright: '© 2026 Reel の作者一同',
     builtWith: 'NSGo で作られています',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Chrome の中でタブ、ウインドウ、画面を録画し、トリムして WebM、MP4、GIF で保存できます。', soon: 'Chrome ウェブストアで近日公開', add: 'Chrome に追加', privacy: 'プライバシーポリシー' },
+  chrome: { title: 'Reel for Chrome', body: 'Chrome の中でタブ、ウインドウ、画面を録画し、トリムして WebM、MP4、GIF で保存できます。', soon: 'Chrome ウェブストアで近日公開', add: 'Chrome に追加', zip: '.zip をダウンロード', privacy: 'プライバシーポリシー' },
   privacy: {
     title: 'プライバシーポリシー',
     description: 'Reel、Reel for Chrome、このウェブサイトでのデータの扱い：録画はお使いのコンピュータに残り、何も収集しません。',

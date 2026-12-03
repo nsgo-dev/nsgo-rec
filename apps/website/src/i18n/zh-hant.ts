@@ -116,7 +116,7 @@ export const zhHant: Dict = {
     copyright: '© 2026 Reel 作者群',
     builtWith: '以 NSGo 打造',
   },
-  chrome: { title: 'Reel for Chrome', body: '直接在 Chrome 中錄製分頁、視窗或整個螢幕，修剪後儲存為 WebM、MP4 或 GIF。', soon: '即將在 Chrome 線上應用程式商店推出', add: '加到 Chrome', privacy: '隱私權政策' },
+  chrome: { title: 'Reel for Chrome', body: '直接在 Chrome 中錄製分頁、視窗或整個螢幕，修剪後儲存為 WebM、MP4 或 GIF。', soon: '即將在 Chrome 線上應用程式商店推出', add: '加到 Chrome', zip: '下載 .zip', privacy: '隱私權政策' },
   privacy: {
     title: '隱私權政策',
     description: 'Reel、Reel for Chrome 和本網站如何處理你的資料：錄影留在你的電腦上，不收集任何資料。',

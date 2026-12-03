@@ -116,7 +116,7 @@ export const pl: Dict = {
     copyright: '© 2026 Autorzy Reel',
     builtWith: 'Zbudowane w NSGo',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Nagraj kartę, okno lub ekran prosto w Chrome, przytnij nagranie i zapisz jako WebM, MP4 albo GIF.', soon: 'Wkrótce w Chrome Web Store', add: 'Dodaj do Chrome', privacy: 'Polityka prywatności' },
+  chrome: { title: 'Reel for Chrome', body: 'Nagraj kartę, okno lub ekran prosto w Chrome, przytnij nagranie i zapisz jako WebM, MP4 albo GIF.', soon: 'Wkrótce w Chrome Web Store', add: 'Dodaj do Chrome', zip: 'Pobierz .zip', privacy: 'Polityka prywatności' },
   privacy: {
     title: 'Polityka prywatności',
     description: 'Jak Reel, Reel for Chrome i ta strona traktują Twoje dane: nagrania zostają na komputerze i nic nie jest zbierane.',

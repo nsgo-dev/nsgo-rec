@@ -116,7 +116,7 @@ export const th: Dict = {
     copyright: '© 2026 ทีมผู้พัฒนา Reel',
     builtWith: 'สร้างด้วย NSGo',
   },
-  chrome: { title: 'Reel for Chrome', body: 'อัดแท็บ หน้าต่าง หรือหน้าจอได้ใน Chrome เลย แล้วตัดและบันทึกเป็น WebM, MP4 หรือ GIF', soon: 'เร็วๆ นี้ใน Chrome เว็บสโตร์', add: 'เพิ่มใน Chrome', privacy: 'นโยบายความเป็นส่วนตัว' },
+  chrome: { title: 'Reel for Chrome', body: 'อัดแท็บ หน้าต่าง หรือหน้าจอได้ใน Chrome เลย แล้วตัดและบันทึกเป็น WebM, MP4 หรือ GIF', soon: 'เร็วๆ นี้ใน Chrome เว็บสโตร์', add: 'เพิ่มใน Chrome', zip: 'ดาวน์โหลด .zip', privacy: 'นโยบายความเป็นส่วนตัว' },
   privacy: {
     title: 'นโยบายความเป็นส่วนตัว',
     description: 'Reel, Reel for Chrome และเว็บไซต์นี้จัดการข้อมูลของคุณอย่างไร: ไฟล์อัดอยู่บนคอมพิวเตอร์ของคุณ และไม่มีการเก็บข้อมูลใดๆ',

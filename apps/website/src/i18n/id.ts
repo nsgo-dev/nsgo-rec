@@ -116,7 +116,7 @@ export const id: Dict = {
     copyright: '© 2026 Para pengembang Reel',
     builtWith: 'Dibuat dengan NSGo',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Rekam tab, jendela, atau layar langsung di Chrome, lalu pangkas dan simpan sebagai WebM, MP4, atau GIF.', soon: 'Segera hadir di Chrome Web Store', add: 'Tambahkan ke Chrome', privacy: 'Kebijakan privasi' },
+  chrome: { title: 'Reel for Chrome', body: 'Rekam tab, jendela, atau layar langsung di Chrome, lalu pangkas dan simpan sebagai WebM, MP4, atau GIF.', soon: 'Segera hadir di Chrome Web Store', add: 'Tambahkan ke Chrome', zip: 'Unduh .zip', privacy: 'Kebijakan privasi' },
   privacy: {
     title: 'Kebijakan privasi',
     description: 'Cara Reel, Reel for Chrome, dan situs web ini menangani data Anda: rekaman tetap di komputer Anda, dan tidak ada yang dikumpulkan.',

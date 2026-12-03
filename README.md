@@ -65,7 +65,7 @@ go test -tags integration ./recorder/ ./media/
 
 ## Reel for Chrome
 
-`apps/chrome` is Reel for Chrome, a Chrome extension (Chrome 116 or later) that records the current tab, a window or the screen, with the tab's or system's sound and the microphone, trims the recording and saves it as WebM, MP4 or GIF, in the same 16 languages; its settings page sets the countdown, the sound, the quality, the format and GIF options and the language. Its page on the Chrome Web Store is coming; until then, build it with [Bun](https://bun.sh) and load `dist/extension` at `chrome://extensions` with Developer mode on:
+`apps/chrome` is Reel for Chrome, a Chrome extension (Chrome 116 or later) that records the current tab, a window or the screen, with the tab's or system's sound and the microphone, trims the recording and saves it as WebM, MP4 or GIF, in the same 16 languages; its settings page sets the countdown, the sound, the quality, the format and GIF options and the language. Its page on the Chrome Web Store is coming; until then, download `reel-chrome-<version>.zip` from the [latest release](https://github.com/nsgo-dev/reel-app/releases/latest), unzip it and load the folder at `chrome://extensions` with Developer mode on. Each release carries the extension beside the desktop app, with the same version. To build it yourself with [Bun](https://bun.sh), load `dist/extension` instead:
 
 ```sh
 cd apps/chrome

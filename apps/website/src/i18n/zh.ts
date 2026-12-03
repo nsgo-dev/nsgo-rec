@@ -116,7 +116,7 @@ export const zh: Dict = {
     copyright: '© 2026 Reel 作者',
     builtWith: '基于 NSGo 构建',
   },
-  chrome: { title: 'Reel for Chrome', body: '直接在 Chrome 中录制标签页、窗口或整个屏幕，裁剪后保存为 WebM、MP4 或 GIF。', soon: '即将上架 Chrome 应用商店', add: '添加到 Chrome', privacy: '隐私政策' },
+  chrome: { title: 'Reel for Chrome', body: '直接在 Chrome 中录制标签页、窗口或整个屏幕，裁剪后保存为 WebM、MP4 或 GIF。', soon: '即将上架 Chrome 应用商店', add: '添加到 Chrome', zip: '下载 .zip', privacy: '隐私政策' },
   privacy: {
     title: '隐私政策',
     description: 'Reel、Reel for Chrome 和本网站如何处理你的数据：录制内容留在你的电脑上，不收集任何数据。',

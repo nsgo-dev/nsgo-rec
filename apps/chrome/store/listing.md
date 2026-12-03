@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-What to enter in the Chrome Web Store Developer Dashboard for Reel for Chrome, kept with the code so a change to the extension and its listing go together. `tests/unit/store.test.ts` checks it against the manifest: a justification for every permission and no other, the name and summary as the extension's English messages, and the privacy policy's address. The images come from `bun run store` (`tools/store.ts`), which writes them to `artifacts/store/`; the release job uploads them with the zip as the `reel-chrome-store-<version>` artifact.
+What to enter in the Chrome Web Store Developer Dashboard for Reel for Chrome, kept with the code so a change to the extension and its listing go together. `tests/unit/store.test.ts` checks it against the manifest: a justification for every permission and no other, the name and summary as the extension's English messages, and the privacy policy's address. The images come from `bun run store` (`tools/store.ts`), which writes them to `artifacts/store/`; `chrome.yml`'s extension job, which every release runs, uploads them as the `reel-chrome-store-<version>` artifact beside the tested zip, which the release publishes.
 
 The dashboard takes the name and the summary from the package itself, in each of its 16 languages (`_locales/<code>/messages.json`, built from `locales/`). The description below is the English one; the other languages show it too until they get their own.
 

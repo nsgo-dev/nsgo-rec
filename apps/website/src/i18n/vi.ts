@@ -116,7 +116,7 @@ export const vi: Dict = {
     copyright: '© 2026 Các tác giả của Reel',
     builtWith: 'Xây dựng bằng NSGo',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Ghi thẻ, cửa sổ hoặc màn hình ngay trong Chrome, cắt rồi lưu thành WebM, MP4 hoặc GIF.', soon: 'Sắp có trên Cửa hàng Chrome trực tuyến', add: 'Thêm vào Chrome', privacy: 'Chính sách quyền riêng tư' },
+  chrome: { title: 'Reel for Chrome', body: 'Ghi thẻ, cửa sổ hoặc màn hình ngay trong Chrome, cắt rồi lưu thành WebM, MP4 hoặc GIF.', soon: 'Sắp có trên Cửa hàng Chrome trực tuyến', add: 'Thêm vào Chrome', zip: 'Tải .zip', privacy: 'Chính sách quyền riêng tư' },
   privacy: {
     title: 'Chính sách quyền riêng tư',
     description: 'Cách Reel, Reel for Chrome và trang web này xử lý dữ liệu của bạn: bản ghi nằm lại trên máy tính và không có gì bị thu thập.',

@@ -116,7 +116,7 @@ export const ru: Dict = {
     copyright: '© 2026 Авторы Reel',
     builtWith: 'Создано на NSGo',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Записывайте вкладку, окно или экран прямо в Chrome, обрезайте запись и сохраняйте в WebM, MP4 или GIF.', soon: 'Скоро в Интернет-магазине Chrome', add: 'Установить в Chrome', privacy: 'Политика конфиденциальности' },
+  chrome: { title: 'Reel for Chrome', body: 'Записывайте вкладку, окно или экран прямо в Chrome, обрезайте запись и сохраняйте в WebM, MP4 или GIF.', soon: 'Скоро в Интернет-магазине Chrome', add: 'Установить в Chrome', zip: 'Скачать .zip', privacy: 'Политика конфиденциальности' },
   privacy: {
     title: 'Политика конфиденциальности',
     description: 'Как Reel, Reel for Chrome и этот сайт обращаются с вашими данными: записи остаются на компьютере, ничего не собирается.',
