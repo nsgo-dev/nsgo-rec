@@ -1,6 +1,6 @@
 // The service worker: it coordinates recording and holds no media (ARCHITECTURE.md, Chrome extension). It creates the offscreen document, gets the tab's stream ID, forwards Start, Stop and Discard, opens the editor for a recording kept, and mirrors the offscreen document's state into chrome.storage.session and the toolbar badge. Chrome stops an idle worker after 30 seconds, also mid-recording; the offscreen document's next tick starts it again, and resync() picks the state up from the mirror and the offscreen document.
 import { REC } from "../shared/colors";
-import type { BackgroundMessage, Finalized, OffscreenMessage, OffscreenStatus } from "../shared/messages";
+import type { BackgroundMessage, Finalized, OffscreenMessage, OffscreenStatus, TabSize } from "../shared/messages";
 import { cleanup, newId, openEditor, remove, updateMeta } from "../shared/recordings";
 import { loadSettings, VIDEO_BITS, type Source } from "../shared/settings";
 import { activeId, badgeText, isActive, readState, UNDO_MS, writeState, type RecState } from "../shared/state";
@@ -63,6 +63,12 @@ function toOffscreen(msg: OffscreenMessage): void {
   chrome.runtime.sendMessage(msg).catch(() => undefined);
 }
 
+// The tab's size in CSS pixels, which tabs.get gives without the tabs permission, or undefined for a tab that has none (minimized), which is then recorded letterboxed as Chrome's default.
+async function sizeOf(tabId: number): Promise<TabSize | undefined> {
+  const { width, height } = await chrome.tabs.get(tabId);
+  return width && height ? { width, height } : undefined;
+}
+
 async function start(source: Source, tabId: number | undefined): Promise<void> {
   const current = await readState();
   if (isActive(current)) return;
@@ -79,7 +85,8 @@ async function start(source: Source, tabId: number | undefined): Promise<void> {
     // The document must exist before the stream ID is asked for: the ID is single use and expires within seconds.
     await ensureOffscreen();
     const streamId = source === "tab" ? await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId }) : undefined;
-    toOffscreen({ to: "offscreen", type: "start", id, source, streamId, countdown: settings.countdown, tabAudio: settings.tabAudio, microphone: settings.microphone, videoBitsPerSecond: VIDEO_BITS[settings.bitrate] });
+    const tabSize = source === "tab" ? await sizeOf(tabId!) : undefined;
+    toOffscreen({ to: "offscreen", type: "start", id, source, streamId, tabSize, countdown: settings.countdown, tabAudio: settings.tabAudio, microphone: settings.microphone, videoBitsPerSecond: VIDEO_BITS[settings.bitrate] });
   } catch (e) {
     await commit({ phase: "idle", error: { kind: "record", detail: describe(e) } });
     await closeOffscreen();

@@ -29,12 +29,12 @@ export type Launched = {
   close(): Promise<void>;
 };
 
-// fakeUi accepts every media prompt (--use-fake-ui-for-media-stream), which grants the microphone but breaks tab capture ("Requested device not found"), so only the microphone test uses it.
-export async function launch(ext: string, profile: string, o: { fakeUi?: boolean } = {}): Promise<Launched> {
+// fakeUi accepts every media prompt (--use-fake-ui-for-media-stream), which grants the microphone but breaks tab capture ("Requested device not found"), so only the microphone test uses it. window sizes the browser window instead of emulating a viewport: tabs.get, which the capture's size comes from, reports the tab's real size and not an emulated viewport.
+export async function launch(ext: string, profile: string, o: { fakeUi?: boolean; window?: { width: number; height: number } } = {}): Promise<Launched> {
   const ctx = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
     headless: process.env.E2E_HEADED !== "1",
-    viewport: { width: 480, height: 320 },
+    viewport: o.window ? null : { width: 480, height: 320 },
     // Playwright mutes audio by default, and a muted tab would hand tabCapture silence.
     ignoreDefaultArgs: ["--mute-audio"],
     args: [
@@ -43,6 +43,7 @@ export async function launch(ext: string, profile: string, o: { fakeUi?: boolean
       "--enable-unsafe-extension-debugging",
       "--use-fake-device-for-media-stream",
       ...(o.fakeUi ? ["--use-fake-ui-for-media-stream"] : []),
+      ...(o.window ? [`--window-size=${o.window.width},${o.window.height}`] : []),
       "--auto-accept-this-tab-capture",
       "--auto-select-desktop-capture-source=Entire screen",
       "--autoplay-policy=no-user-gesture-required",

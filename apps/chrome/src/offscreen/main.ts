@@ -56,7 +56,7 @@ async function start(req: Extract<OffscreenMessage, { type: "start" }>): Promise
   session = s;
   state = { phase: "starting", id: s.id, source: s.source };
   try {
-    const captured = req.source === "tab" ? await captureTab(req.streamId!, req.tabAudio) : await captureDisplay(req.source, req.tabAudio);
+    const captured = req.source === "tab" ? await captureTab(req.streamId!, req.tabAudio, req.tabSize) : await captureDisplay(req.source, req.tabAudio);
     s.streams.push(captured);
     // Ending the capture outside Reel (Chrome's "Stop sharing", closing the tab) stops the recording normally.
     captured.getVideoTracks()[0]?.addEventListener("ended", () => void stop(false));

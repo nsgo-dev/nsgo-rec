@@ -1,5 +1,9 @@
 # Changelog
 
+## Chrome Unreleased
+
+- Tab recordings without black bars: Reel for Chrome recorded every tab at the screen's size, so a tab of any other shape, as most are, came out letterboxed with black bars above and below the page. A tab is now recorded at its own shape and its own size in device pixels, up to 3840 pixels on its longer side. The E2E test records a wide tab and checks the recording's size and that the page reaches every edge of a decoded frame.
+
 ## Chrome 0.1.0
 
 - Reel for Chrome's groundwork (#42): `apps/chrome` builds a Manifest V3 extension with Vite, CRXJS, React and Tailwind CSS. Its manifest asks for `offscreen`, `tabCapture`, `activeTab`, `storage`, `unlimitedStorage` and `downloads` and suggests Alt+Shift+E as the recording shortcut; its icons are drawn from the app icon, and its colors are the desktop app's, which a test checks against `apps/reel/ui/theme.go` and the website. Its words are built by `tools/i18n.ts` from the desktop app's catalog for the keys in `shared-keys.txt` and from its own `locales/en.yaml`, in English for now; a missing key, a placeholder that differs from English or invalid ICU fails the build. The popup shows the recording shortcut Chrome bound, or that there is none, with a link to Chrome's shortcut settings. `chrome.yml` typechecks, tests, builds and packs it, opens the popup of the packed zip in Chrome for Testing, and uploads the zip as an artifact.
