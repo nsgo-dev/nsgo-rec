@@ -65,7 +65,7 @@ go test -tags integration ./recorder/ ./media/
 
 ## Reel for Chrome
 
-`apps/chrome` 是 Reel for Chrome，一个 Chrome 扩展（Chrome 116 及以上）：录制当前标签页、一个窗口或整个屏幕，可带上标签页或系统的声音和麦克风，裁剪后存成 WebM、MP4 或 GIF，同样支持 16 种语言；设置页可以调倒计时、声音、画质、格式和 GIF 选项以及语言。Chrome 应用商店的页面即将上线；在那之前，用 [Bun](https://bun.sh) 构建，在 `chrome://extensions` 打开开发者模式后加载 `dist/extension`：
+`apps/chrome` 是 Reel for Chrome，一个 Chrome 扩展（Chrome 116 及以上）：录制当前标签页、一个窗口或整个屏幕，可带上标签页或系统的声音和麦克风，裁剪后存成 WebM、MP4 或 GIF，同样支持 16 种语言；设置页可以调倒计时、声音、画质、格式和 GIF 选项以及语言。Chrome 应用商店的页面即将上线；在那之前，从[最新发布](https://github.com/nsgo-dev/reel-app/releases/latest)下载 `reel-chrome-<版本>.zip`，解压后在 `chrome://extensions` 打开开发者模式，加载解压出的文件夹。每次发布都会和桌面版一起附上这个扩展，版本号相同。想自己用 [Bun](https://bun.sh) 构建的话，改为加载 `dist/extension`：
 
 ```sh
 cd apps/chrome

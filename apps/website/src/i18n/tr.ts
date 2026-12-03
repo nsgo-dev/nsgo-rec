@@ -116,7 +116,7 @@ export const tr: Dict = {
     copyright: '© 2026 Reel geliştiricileri',
     builtWith: 'NSGo ile geliştirildi',
   },
-  chrome: { title: 'Reel for Chrome', body: "Bir sekmeyi, pencereyi veya ekranı doğrudan Chrome'da kaydedin, kırpın ve WebM, MP4 ya da GIF olarak kaydedin.", soon: "Yakında Chrome Web Mağazası'nda", add: "Chrome'a ekle", privacy: 'Gizlilik politikası' },
+  chrome: { title: 'Reel for Chrome', body: "Bir sekmeyi, pencereyi veya ekranı doğrudan Chrome'da kaydedin, kırpın ve WebM, MP4 ya da GIF olarak kaydedin.", soon: "Yakında Chrome Web Mağazası'nda", add: "Chrome'a ekle", zip: '.zip dosyasını indir', privacy: 'Gizlilik politikası' },
   privacy: {
     title: 'Gizlilik politikası',
     description: 'Reel, Reel for Chrome ve bu web sitesi verilerinizi nasıl ele alır: kayıtlar bilgisayarınızda kalır ve hiçbir şey toplanmaz.',

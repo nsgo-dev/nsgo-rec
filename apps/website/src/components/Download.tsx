@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 import { CHROME_STORE_URL, RELEASES_URL, REPO_URL, privacyPath, type Dict, type Lang } from '../i18n'
 import { PLATFORMS, useVisitorPlatform, type Platform } from '../platform'
+import { BUILD_RELEASE } from '../build-info'
 import { useLatestRelease } from '../release'
 import { BrowserIcon, DownloadIcon, GitHubIcon } from './icons'
 import { SectionHead } from './SectionHead'
@@ -110,9 +111,11 @@ function PlatformPanel({ t, plat }: { t: Dict; plat: Platform }) {
   )
 }
 
-// Reel for Chrome: "coming soon" until its Chrome Web Store listing is live, then a button to it; its privacy policy either way, which the listing links to.
+// Reel for Chrome: a button to its Chrome Web Store listing once it is live; until then the zip of the latest release, or "coming soon" while that release has none. The release the site was built with stands in while the browser's query loads, as the website is rebuilt for every release. Its privacy policy either way, which the listing links to.
 function ChromeCard({ t, lang }: { t: Dict; lang: Lang }) {
   const c = t.chrome
+  const { data } = useLatestRelease()
+  const zip = (data === undefined ? BUILD_RELEASE : data)?.chromeZip ?? null
   return (
     <div data-testid="chrome-card" className="reveal r3 box-border flex w-full max-w-[640px] flex-wrap items-center gap-x-5 gap-y-4 rounded-[24px] border border-white/95 bg-white/75 px-6 py-5 text-left backdrop-blur-xl" style={{ boxShadow: '0 18px 50px var(--color-glow-soft)' }}>
       <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-soft text-accent">
@@ -129,6 +132,11 @@ function ChromeCard({ t, lang }: { t: Dict; lang: Lang }) {
         <a href={CHROME_STORE_URL} className={smallClass}>
           <DownloadIcon size={14} />
           {c.add}
+        </a>
+      ) : zip ? (
+        <a href={zip.url} className={smallClass}>
+          <DownloadIcon size={14} />
+          {c.zip}
         </a>
       ) : (
         <span className="rounded-[14px] bg-soft px-3 py-1.5 text-[13px] font-bold text-accent">{c.soon}</span>

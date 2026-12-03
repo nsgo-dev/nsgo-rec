@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests the release tooling: tools/ffmpeg.sh against a natives file of its own, tools/publish-release.sh against a stand-in gh that keeps a release's state in files, tools/publish-chrome-release.sh and tools/assert-latest.sh against one that keeps several releases and which is latest, and the workflows' wiring that keeps a tag whose checks fail from publishing and Chrome tags from the desktop release (yq). CI runs it in its tools job, and so does every release through the checks job.
+# Tests the release tooling: tools/ffmpeg.sh against a natives file of its own, tools/publish-release.sh against a stand-in gh that keeps a release's state in files, with Reel for Chrome's zip among the installers, tools/assert-latest.sh against one that keeps several releases and which is latest, and the workflows' wiring that keeps a tag whose checks or extension tests fail from publishing and puts the tested extension on the release (yq). CI runs it in its tools job, and so does every release through the checks job.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -138,7 +138,7 @@ EOF
 chmod +x "$work/bin/gh"
 
 mkdir -p "$work/packages"
-for file in reel-0.2.0-macos-arm64.dmg reel-0.2.0-linux-x64.deb appcast-linux_x64.xml; do
+for file in reel-0.2.0-macos-arm64.dmg reel-0.2.0-linux-x64.deb appcast-linux_x64.xml reel-chrome-0.2.0.zip; do
 	printf '%s' "$file" >"$work/packages/$file"
 done
 printf 'notes' >"$work/notes.md"
@@ -213,7 +213,7 @@ elif [ "$(grep -c '^release upload' "$GH_STATE/log" || true)" -ne 1 ] || grep -q
 	fail "running publish-release.sh on a published release that lacks a file does more than upload it: $(tr '\n' ';' <"$GH_STATE/log")"
 fi
 rm -rf "$work/published"
-for file in reel-0.2.0-macos-arm64.dmg reel-0.2.0-linux-x64.deb appcast-linux_x64.xml; do
+for file in reel-0.2.0-macos-arm64.dmg reel-0.2.0-linux-x64.deb appcast-linux_x64.xml reel-chrome-0.2.0.zip; do
 	printf '%s' "$file" >"$work/packages/$file"
 done
 
@@ -235,11 +235,11 @@ if grep -q '^release create' "$GH_STATE/log"; then
 	fail "publish-release.sh creates a release when looking it up failed for another reason"
 fi
 
-# ---- tools/publish-chrome-release.sh and tools/assert-latest.sh ----
+# ---- tools/assert-latest.sh ----
 
-# A stand-in for gh with several releases, as GitHub keeps them: $GH_STATE/releases/<tag>/ holds a release's files, $GH_STATE/order the tags as created, $GH_STATE/latest the tag of the latest release, and $GH_STATE/log every call. As on GitHub, a release created without --latest=false becomes latest. GH_FAIL_API makes the API call fail.
-mkdir -p "$work/chrome-bin"
-cat >"$work/chrome-bin/gh" <<'EOF'
+# A stand-in for gh with several releases, as GitHub keeps them: $GH_STATE/order holds the tags as created, $GH_STATE/latest the tag of the latest release, and $GH_STATE/log every call. GH_FAIL_API makes the API call fail.
+mkdir -p "$work/latest-bin"
+cat >"$work/latest-bin/gh" <<'GH'
 #!/bin/bash
 set -euo pipefail
 echo "$*" >>"$GH_STATE/log"
@@ -250,36 +250,11 @@ case "$1 $2" in
 	[[ " $* " == *" --jq .tag_name "* ]] || { echo "unexpected gh $*" >&2; exit 2; }
 	cat "$GH_STATE/latest"
 	;;
-"release view")
-	[ -d "$GH_STATE/releases/$3" ] || { echo "release not found" >&2; exit 1; }
-	ls "$GH_STATE/releases/$3"
-	;;
-"release create")
-	tag=$3
-	shift 3
-	[ ! -d "$GH_STATE/releases/$tag" ] || { echo "a release with the same tag name already exists: $tag" >&2; exit 1; }
-	mkdir -p "$GH_STATE/releases/$tag"
-	echo "$tag" >>"$GH_STATE/order"
-	latest=true
-	for arg in "$@"; do
-		case $arg in
-		--latest=false) latest=false ;;
-		--*) ;;
-		*) [ ! -f "$arg" ] || cp "$arg" "$GH_STATE/releases/$tag/" ;;
-		esac
-	done
-	[ "$latest" = false ] || echo "$tag" >"$GH_STATE/latest"
-	;;
-"release upload")
-	[ -d "$GH_STATE/releases/$3" ] || { echo "release not found" >&2; exit 1; }
-	[ ! -f "$GH_STATE/releases/$3/$(basename "$4")" ] || [[ " $* " == *" --clobber "* ]] || { echo "asset under the same name already exists" >&2; exit 1; }
-	cp "$4" "$GH_STATE/releases/$3/"
-	;;
 "release list")
 	tail -r "$GH_STATE/order" 2>/dev/null || tac "$GH_STATE/order"
 	;;
 "release edit")
-	[ -d "$GH_STATE/releases/$3" ] || { echo "release not found" >&2; exit 1; }
+	grep -Fxq "$3" "$GH_STATE/order" || { echo "release not found" >&2; exit 1; }
 	[[ " $* " != *" --latest "* ]] || echo "$3" >"$GH_STATE/latest"
 	;;
 *)
@@ -287,77 +262,45 @@ case "$1 $2" in
 	exit 2
 	;;
 esac
-EOF
-chmod +x "$work/chrome-bin/gh"
+GH
+chmod +x "$work/latest-bin/gh"
 
-chrome_state() {
-	rm -rf "$work/chrome-state"
-	mkdir -p "$work/chrome-state/releases"
-	export GH_STATE="$work/chrome-state"
+# Releases created in the order given, the last one latest.
+latest_state() {
+	rm -rf "$work/latest-state"
+	mkdir -p "$work/latest-state"
+	export GH_STATE="$work/latest-state"
+	: >"$GH_STATE/order"
 	for tag in "$@"; do
-		mkdir -p "$GH_STATE/releases/$tag"
 		echo "$tag" >>"$GH_STATE/order"
 		echo "$tag" >"$GH_STATE/latest"
 	done
 }
-in_chrome_env() {
-	PATH="$work/chrome-bin:$PATH" GITHUB_REPOSITORY=nsgo-dev/reel-app "$@" >/dev/null 2>&1
+assert_latest() {
+	PATH="$work/latest-bin:$PATH" GITHUB_REPOSITORY=nsgo-dev/reel-app "$root/tools/assert-latest.sh" >/dev/null 2>&1
 }
-printf 'zip' >"$work/reel-chrome-0.1.0.zip"
 
-# A Chrome release is published with its zip and leaves the desktop release latest, which tools/assert-latest.sh confirms.
-chrome_state v0.1.0 v0.1.1
-if ! in_chrome_env "$root/tools/publish-chrome-release.sh" chrome-v0.1.0 "$work/notes.md" "$work/reel-chrome-0.1.0.zip"; then
-	fail "publish-chrome-release.sh fails on a tag without a release"
-elif ! cmp -s "$work/reel-chrome-0.1.0.zip" "$GH_STATE/releases/chrome-v0.1.0/reel-chrome-0.1.0.zip"; then
-	fail "publish-chrome-release.sh does not publish the zip"
-elif [ "$(cat "$GH_STATE/latest")" != v0.1.1 ]; then
-	fail "publish-chrome-release.sh makes the Chrome release latest instead of v0.1.1"
-elif ! grep -q -- '--latest=false' "$GH_STATE/log"; then
-	fail "publish-chrome-release.sh creates the release without --latest=false"
-fi
-if ! in_chrome_env "$root/tools/assert-latest.sh"; then
+# A desktop release that is latest passes, the published chrome-v0.1.0 beside it.
+latest_state v0.1.0 chrome-v0.1.0 v0.1.1
+if ! assert_latest; then
 	fail "assert-latest.sh fails while a desktop release is latest"
 fi
 
-# Running it again leaves the published release as it is and does not create a second.
-: >"$GH_STATE/log"
-if ! in_chrome_env "$root/tools/publish-chrome-release.sh" chrome-v0.1.0 "$work/notes.md" "$work/reel-chrome-0.1.0.zip"; then
-	fail "running publish-chrome-release.sh again fails"
-elif grep -q '^release create\|^release upload\|^release edit' "$GH_STATE/log"; then
-	fail "running publish-chrome-release.sh again does more than look the release up: $(tr '\n' ';' <"$GH_STATE/log")"
-fi
-
-# A release never goes out without notes: an empty notes file stops it before anything is created.
-chrome_state v0.1.1
-: >"$work/empty-notes.md"
-if in_chrome_env "$root/tools/publish-chrome-release.sh" chrome-v0.1.0 "$work/empty-notes.md" "$work/reel-chrome-0.1.0.zip"; then
-	fail "publish-chrome-release.sh publishes with an empty notes file"
-elif grep -q '^release create' "$GH_STATE/log" 2>/dev/null; then
-	fail "publish-chrome-release.sh creates a release before checking its notes"
-fi
-
-# A desktop tag is not taken for a Chrome one.
-chrome_state v0.1.1
-if in_chrome_env "$root/tools/publish-chrome-release.sh" v0.1.2 "$work/notes.md" "$work/reel-chrome-0.1.0.zip"; then
-	fail "publish-chrome-release.sh publishes a desktop tag"
-fi
-
-# A Chrome release that took latest is caught: assert-latest.sh fails and gives latest back to the newest desktop release.
-chrome_state v0.1.0 v0.1.1 chrome-v0.1.0
-if in_chrome_env "$root/tools/assert-latest.sh"; then
+# A release that is not a desktop one taking latest is caught: assert-latest.sh fails and gives latest back to the newest desktop release.
+latest_state v0.1.0 v0.1.1 chrome-v0.1.0
+if assert_latest; then
 	fail "assert-latest.sh passes while a Chrome release is latest"
 elif [ "$(cat "$GH_STATE/latest")" != v0.1.1 ]; then
 	fail "assert-latest.sh does not mark the newest desktop release, v0.1.1, latest again"
 fi
 
 # Neither a failed lookup nor a repository without a desktop release passes.
-chrome_state v0.1.1
-if GH_FAIL_API=1 in_chrome_env "$root/tools/assert-latest.sh"; then
+latest_state v0.1.1
+if GH_FAIL_API=1 assert_latest; then
 	fail "assert-latest.sh passes when GitHub cannot be reached"
 fi
-chrome_state chrome-v0.1.0
-if in_chrome_env "$root/tools/assert-latest.sh"; then
+latest_state chrome-v0.1.0
+if assert_latest; then
 	fail "assert-latest.sh passes when there is no desktop release"
 fi
 unset GH_STATE
@@ -378,42 +321,42 @@ fi
 if ! grep -q 'tools/publish-release.sh' <<<"$(yq '.jobs.publish.steps[].run' "$release")"; then
 	fail "release.yml's publish job does not publish with tools/publish-release.sh"
 fi
-# Publish merges every artifact of its prefix, so the packages CI's integration job keeps in the same run must not share it.
-prefix=$(yq '.jobs.publish.steps[] | select(.uses == "actions/download-artifact*") | .with.pattern' "$release")
+# Publish merges every artifact of its prefix, so the packages CI's integration job and the extension job keep in the same run must not share it.
+prefix=$(yq '.jobs.publish.steps[] | select(.uses == "actions/download-artifact*" and has("with") and (.with | has("pattern"))) | .with.pattern' "$release")
 while IFS= read -r name; do
 	# shellcheck disable=SC2053 # the pattern is a glob on purpose
 	if [[ $name == $prefix ]]; then
-		fail "release.yml's publish would take CI's artifact $name ($prefix)"
+		fail "release.yml's publish would take the called workflows' artifact $name ($prefix)"
 	fi
-done < <(yq '.jobs.*.steps[] | select(.uses == "actions/upload-artifact*") | .with.name' "$ci")
-# Reel for Chrome releases from its own tags in chrome.yml, never through release.yml's desktop release, and only after the extension job's tests; its release job publishes with publish-chrome-release.sh, then checks the latest release, and only for a tag (a run by hand is a dry run).
+done < <(yq '.jobs.*.steps[] | select(.uses == "actions/upload-artifact*") | .with.name' "$ci" "$root/.github/workflows/chrome.yml")
+# Reel for Chrome releases with the desktop app: release.yml runs chrome.yml's extension job on the tagged commit, publish waits for it and attaches its tested zip, and the version check holds apps/chrome/package.json to the tag. chrome.yml no longer releases on tags of its own.
 chrome=$root/.github/workflows/chrome.yml
-if [ "$(yq '.on.push.tags | contains(["chrome-v*"])' "$chrome")" != true ]; then
-	fail "chrome.yml does not run for chrome-v* tags"
+# shellcheck disable=SC2016 # a workflow expression, not the shell's
+if [ "$(yq '.on | has("workflow_call")' "$chrome")" != true ] || [ "$(yq '.on.workflow_call.outputs.version.value' "$chrome")" != '${{ jobs.extension.outputs.version }}' ]; then
+	fail "chrome.yml cannot be called by the release workflow with the extension's version as an output"
 fi
-# shellcheck disable=SC2053 # the pattern is a glob on purpose
-for pattern in $(yq '.on.push.tags[]' "$release"); do
-	if [[ chrome-v0.1.0 == $pattern ]]; then
-		fail "release.yml's tag pattern $pattern takes Chrome tags"
-	fi
-done
-if [ "$(yq '.jobs.release.needs' "$chrome")" != extension ]; then
-	fail "chrome.yml's release job does not need the extension job"
+if [ "$(yq '.on.push | has("tags")' "$chrome")" != false ] || [ "$(yq '.jobs | has("release")' "$chrome")" != false ]; then
+	fail "chrome.yml still releases on tags of its own"
 fi
-publish_step=$(yq '.jobs.release.steps[] | select(has("run")) | select(.run | test("tools/publish-chrome-release.sh")) | .if' "$chrome")
-assert_step=$(yq '.jobs.release.steps[] | select(has("run")) | select(.run | test("tools/assert-latest.sh")) | .if' "$chrome")
-if [ "$publish_step" != "github.ref_type == 'tag'" ] || [ "$assert_step" != "github.ref_type == 'tag'" ]; then
-	fail "chrome.yml's release job does not publish with publish-chrome-release.sh and check with assert-latest.sh for tags only ($publish_step, $assert_step)"
+if [ "$(yq '.jobs.chrome.uses' "$release")" != ./.github/workflows/chrome.yml ]; then
+	fail "release.yml has no chrome job running chrome.yml"
 fi
-if [ "$(yq '[.jobs.release.steps[] | select(has("run")) | .run] | to_entries | map(select(.value | test("publish-chrome-release|assert-latest"))) | .[0].value | test("publish-chrome-release")' "$chrome")" != true ]; then
-	fail "chrome.yml checks the latest release before publishing"
+if [ "$(yq '.jobs.publish.needs | contains(["checks", "chrome", "build", "sources"])' "$release")" != true ]; then
+	fail "release.yml's publish job does not need checks, chrome, build and sources"
 fi
-if ! grep -q 'tools/release-notes.sh "Chrome' <<<"$(yq '.jobs.release.steps[].run' "$chrome")"; then
-	fail "chrome.yml's release job does not take its notes from CHANGELOG.md's Chrome section"
+# shellcheck disable=SC2016 # a workflow expression, not the shell's
+if [ "$(yq '[.jobs.publish.steps[] | select(.uses == "actions/download-artifact*") | .with.name] | contains(["reel-chrome-${{ needs.chrome.outputs.version }}"])' "$release")" != true ]; then
+	fail "release.yml's publish job does not take the chrome job's zip"
+fi
+if ! grep -q 'apps/chrome/package.json\|\.\./chrome/package.json' <<<"$(yq '.jobs.build.steps[] | select(.name == "Check the version") | .run' "$release")"; then
+	fail "release.yml's version check does not hold apps/chrome/package.json to the tag"
+fi
+if [ "$(yq '[.jobs.publish.steps[] | select(has("run")) | .run] | to_entries | map(select(.value | test("publish-release.sh|assert-latest.sh"))) | map(.value | test("publish-release.sh") | tostring) | join(",")' "$release")" != true,false ]; then
+	fail "release.yml's publish job does not check the latest release with tools/assert-latest.sh after publishing"
 fi
 # Without a shell set, GitHub runs a step with bash -e and no pipefail, so piping release-notes.sh into another command would hide its failure and publish empty notes.
-if grep -qE 'tools/release-notes\.sh[^|]*\|' <<<"$(yq '.jobs.release.steps[] | select(has("run")) | select(.shell != "bash") | .run' "$chrome")"; then
-	fail "chrome.yml's release job pipes release-notes.sh without pipefail, which hides a missing Chrome section"
+if grep -qE 'tools/release-notes\.sh[^|]*\|' <<<"$(yq '.jobs.*.steps[] | select(has("run")) | select(.shell != "bash") | .run' "$release")"; then
+	fail "release.yml pipes release-notes.sh without pipefail, which hides a missing section"
 fi
 if grep -qE 'ffmpeg-[0-9]+\.[0-9]+' <<<"$(yq '.. | select(tag == "!!str")' "$ci" "$release")"; then
 	fail "a workflow names an FFmpeg release instead of reading it with tools/ffmpeg.sh"

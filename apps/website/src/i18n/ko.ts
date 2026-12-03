@@ -116,7 +116,7 @@ export const ko: Dict = {
     copyright: '© 2026 Reel 개발자',
     builtWith: 'NSGo로 제작',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Chrome 안에서 탭, 윈도우 또는 화면을 녹화하고, 다듬어서 WebM, MP4 또는 GIF로 저장하세요.', soon: 'Chrome 웹 스토어 출시 예정', add: 'Chrome에 추가', privacy: '개인정보처리방침' },
+  chrome: { title: 'Reel for Chrome', body: 'Chrome 안에서 탭, 윈도우 또는 화면을 녹화하고, 다듬어서 WebM, MP4 또는 GIF로 저장하세요.', soon: 'Chrome 웹 스토어 출시 예정', add: 'Chrome에 추가', zip: '.zip 다운로드', privacy: '개인정보처리방침' },
   privacy: {
     title: '개인정보처리방침',
     description: 'Reel, Reel for Chrome, 이 웹사이트가 데이터를 다루는 방식: 녹화는 내 컴퓨터에 남고, 아무것도 수집하지 않습니다.',

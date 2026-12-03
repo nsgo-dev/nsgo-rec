@@ -26,7 +26,7 @@ export const RELEASES_URL = `${REPO_URL}/releases`
 export const NSGO_URL = 'https://github.com/nsgo-dev/nsgo'
 export const ZOOM_ISSUE_URL = `${REPO_URL}/issues/3`
 
-// Reel for Chrome's Chrome Web Store page, null until the listing is live; the download section's Chrome card says "coming soon" until then.
+// Reel for Chrome's Chrome Web Store page, null until the listing is live; until then the download section's Chrome card links to the latest release's zip.
 export const CHROME_STORE_URL: string | null = null
 
 // When the privacy policy last changed, as an ISO date; change it with the policy.

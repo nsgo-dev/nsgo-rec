@@ -93,8 +93,8 @@ export interface Dict {
     copyright: string
     builtWith: string
   }
-  // The card of Reel for Chrome under the download section: soon labels it while the Chrome Web Store listing is not live (CHROME_STORE_URL is null), add is its store button once it is.
-  chrome: { title: string; body: string; soon: string; add: string; privacy: string }
+  // The card of Reel for Chrome under the download section: add is its store button once the Chrome Web Store listing is live (CHROME_STORE_URL); until then zip downloads reel-chrome-<version>.zip from the latest release, and soon labels it while that release has none.
+  chrome: { title: string; body: string; soon: string; add: string; zip: string; privacy: string }
   // The privacy policy (/privacy/ and /<lang>/privacy/), which covers the desktop app, Reel for Chrome and this website, and which the Chrome Web Store listing links to. sections are a heading and its paragraph each; updated labels PRIVACY_UPDATED.
   privacy: {
     title: string

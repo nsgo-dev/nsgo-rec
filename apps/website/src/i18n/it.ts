@@ -116,7 +116,7 @@ export const it: Dict = {
     copyright: '© 2026 Gli autori di Reel',
     builtWith: 'Realizzato con NSGo',
   },
-  chrome: { title: 'Reel for Chrome', body: 'Registra una scheda, una finestra o lo schermo direttamente in Chrome, poi taglia e salva in WebM, MP4 o GIF.', soon: 'Presto sul Chrome Web Store', add: 'Aggiungi a Chrome', privacy: 'Informativa sulla privacy' },
+  chrome: { title: 'Reel for Chrome', body: 'Registra una scheda, una finestra o lo schermo direttamente in Chrome, poi taglia e salva in WebM, MP4 o GIF.', soon: 'Presto sul Chrome Web Store', add: 'Aggiungi a Chrome', zip: 'Scarica .zip', privacy: 'Informativa sulla privacy' },
   privacy: {
     title: 'Informativa sulla privacy',
     description: 'Come Reel, Reel for Chrome e questo sito trattano i tuoi dati: le registrazioni restano sul tuo computer e non viene raccolto nulla.',

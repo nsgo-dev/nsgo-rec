@@ -34,6 +34,8 @@ export interface LatestRelease {
   // ISO 8601 time GitHub published the release.
   publishedAt: string
   assets: ReleaseAssets
+  // Reel for Chrome's zip, reel-chrome-<version>.zip, which releases carry beside the installers from 0.2.0 on; null when the release lacks it. Kept out of assets, the desktop app's downloads.
+  chromeZip: ReleaseAsset | null
 }
 
 const PATTERNS: Record<keyof ReleaseAssets, RegExp> = {
@@ -44,11 +46,15 @@ const PATTERNS: Record<keyof ReleaseAssets, RegExp> = {
   appImage: /-linux-x64\.AppImage$/i,
 }
 
+const CHROME_ZIP = /^reel-chrome-[0-9.]+\.zip$/i
+
+function pickOne(assets: GitHubAsset[], pattern: RegExp): ReleaseAsset | null {
+  const a = assets.find((asset) => pattern.test(asset.name))
+  return a ? { name: a.name, url: a.browser_download_url } : null
+}
+
 function pickAssets(assets: GitHubAsset[]): ReleaseAssets {
-  const pick = (pattern: RegExp) => {
-    const a = assets.find((asset) => pattern.test(asset.name))
-    return a ? { name: a.name, url: a.browser_download_url } : null
-  }
+  const pick = (pattern: RegExp) => pickOne(assets, pattern)
   return { mac: pick(PATTERNS.mac), windows: pick(PATTERNS.windows), deb: pick(PATTERNS.deb), arch: pick(PATTERNS.arch), appImage: pick(PATTERNS.appImage) }
 }
 
@@ -60,7 +66,7 @@ export async function fetchLatestRelease(token?: string): Promise<LatestRelease 
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`GitHub releases: ${res.status}`)
   const release = (await res.json()) as GitHubRelease
-  return { version: release.tag_name, pageUrl: release.html_url, publishedAt: release.published_at, assets: pickAssets(release.assets) }
+  return { version: release.tag_name, pageUrl: release.html_url, publishedAt: release.published_at, assets: pickAssets(release.assets), chromeZip: pickOne(release.assets, CHROME_ZIP) }
 }
 
 export const latestReleaseQuery = queryOptions({
